@@ -30,3 +30,10 @@ Groups in every pass
 - Drama — stand density, repeated faces and the jump when a crowd stands.
 - Exit — empty seats, hazy entrance and a floating sign.
 - Adjusted the rail spectators, brought supporters into the tunnel stand, reduced entrance wash, positioned the entrance panel lower and added a light spill around floodlight clusters. The grandstand remains a view-dependent backdrop.
+
+## 4 · Cast
+- Bench — oversized badges, identical trouser finish and Matt looking away from the speaker.
+- Field — very similar bodies, limited distance detail and reused faces on both teams.
+- Drama — small eyes, detached card in some angled shots and background characters visible between speakers.
+- Exit — still limited to the existing rear walk, small hair silhouette and simple lighting.
+- Reduced the new shirt badges, darkened Liam’s trousers, refined Nicky’s hairline, changed the listening pose and restored bench neighbours around the two speakers. The older rig is still evident, especially in fingers, eyes and profile.

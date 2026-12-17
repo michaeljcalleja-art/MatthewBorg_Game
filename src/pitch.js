@@ -195,10 +195,10 @@ function pitch() {
       circle(0, -53, 9.15, "#fff9", 1.4);
     }
     if (side === 0) {
-      for (let i = -8.25; i < 9.1; i += 0.65)
+      for (let i = -9.075; i < 9.925; i += 0.65)
         for (let z of [0, 5]) line(i, z, i + 0.38, z, 0.081);
       for (let i = 0; i < 5; i += 0.65)
-        for (let x of [-8.25, 9.1]) line(x, i, x, i + 0.38, 0.081);
+        for (let x of [-9.075, 9.925]) line(x, i, x, i + 0.38, 0.081);
     }
    if(Look.cfg.detail){
      for(let z of [5.36,5.49])line(-half,z,half,z,.065,"#394839");
@@ -257,7 +257,7 @@ function pitch() {
     segment(pt(-3.66, 2.44, 0), pt(3.66, 2.44, 0), "#fff", width);
   }
   function dugout(front, center = 0) {
-    for (let i = center ? -3 : -8; i <= (center ? 3 : 9); i++) {
+    for (let i = center ? -3 : -9; i <= (center ? 3 : 10); i++) {
       let x = center + i * 0.85,
         z = 4.65,
         u = x - 0.36,
@@ -459,7 +459,7 @@ function pitch() {
       }
       if (side === 0 && (z > 2.2 || orbit) && !close && !sc) {
         dugout(orbit);
-        dugout(orbit, 11);
+        dugout(orbit, 12.05);
       }
       for (let s of [-1, 1]) {
         let a = half * s;
@@ -585,7 +585,7 @@ function pitch() {
       if (!close && side === 0 && (z > 2.2 || orbit)) {
         for (let j of [-2, 0, 2])
           actors.push({
-            x: 11 + j * 0.85,
+            x: 12.05 + j * 0.85,
             z: 4.65,
             id: j === 0 ? 4 : j < 0 ? 9 : 10,
             clip: "sit",
@@ -664,6 +664,15 @@ function pitch() {
         c.fillRect(0, 0, W, Math.max(0, top));
       }
       if (chatting) {
+        if(g.sitting&&Look.cfg.extras&&W>H){
+          let group=[12,15,13,20].filter(x=>x!==g.chat);
+          for(let j=0;j<group.length;j++){
+            let a=castList[group[j]],right=j%2;
+            let px=W/2+(right?1:-1)*(1.275+(j>>1)*.85)*k;
+            if(px<-.38*k||px>W+.38*k)continue;
+            Cast.draw(c,px,base,k,a[3],seatPose(group[j]),benchClock(group[j],t),right?.26:-.26,a[4],.03)
+          }
+        }
         let p = castList[g.chat],
           space = g.sitting ? k * 0.425 : Math.min(W * 0.219, k * 0.63);
         Cast.draw(
@@ -675,12 +684,12 @@ function pitch() {
           g.sitting
             ? g.answered
               ? "sit-talk"
-              : "scan"
+              : "sit"
             : g.answered
               ? "talk"
               : "idle",
           g.sceneTime,
-          0.78,
+          1.01,
           0,
           0.03,
         );
@@ -698,7 +707,7 @@ function pitch() {
               ? "idle"
               : "talk",
           g.sceneTime,
-          -0.78,
+          -1.02,
           p[4],
           0.03,
         );
@@ -714,7 +723,7 @@ function pitch() {
             p[3],
             seatPose(i),
             benchClock(i, t),
-            i % 4 === 2 ? -0.24 : i % 3 === 0 ? 0.22 : 0,
+            i===23?.31:i===24?-.26:i % 4 === 2 ? -0.24 : i % 3 === 0 ? 0.22 : 0,
             p[4],
             0.03,
           );

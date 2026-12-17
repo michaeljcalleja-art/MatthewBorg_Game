@@ -47,7 +47,7 @@ for(let i=0;i<castList.length;i++){
  chat(i);let t=g.t;step(.1);assert.equal(g.t,t);assert.equal(g.chat,i)
  els.nice.click();els.continue.click();assert.equal(g.chat,null)
 }
-assert.equal(g.chats,23)
+assert.equal(g.chats,25)
 chat(3);els.rude.click();els.continue.click();step(.1);assert.equal(g.cards,1)
 console.log('All speakers, match clock and dissent passed')
 start();g.surprises=[];sit();g.route=85
@@ -71,7 +71,7 @@ hearing("rant",false);
 console.log("Two cautions, tunnel, office and apology passed")
 assert.equal(reserves.length,9);assert.equal(technical.length,3);
 assert.equal(new Set(reserves.map(i=>castList[i][3])).size,9);
-assert.equal(new Set([...benchCrew.map(i=>castList[i][1]),...seats]).size,18)
+assert.equal(new Set([...benchCrew.map(i=>castList[i][1]),...seats]).size,20)
 assert(benchCrew.every(i=>castList[i][5]==="sit"))
 for(let id of Object.keys(pranks)){
  start();g.surprises=[];stage(id);let stalled=g.t;

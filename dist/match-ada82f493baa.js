@@ -146,20 +146,25 @@ const Cast = (() => {
         return ctx.getImageData(0, 0, size, size).data;
       });
     };
-    let file, bodies, heads;
-    [info, motion, file, bodies, heads] = await Promise.all([
+    let file,bodies,heads,extra,nicky,liam,matt;
+    [info,motion,file,bodies,heads,extra,nicky,liam,matt] = await Promise.all([
       get("plays.json").then((r) => r.json()),
       get("plays.bin")
         .then((r) => r.arrayBuffer())
         .then((b) => Float32Array.from(new Int16Array(b), (v) => v / 10000)),
       get("squad.bin").then((r) => r.arrayBuffer()),
       atlas("uniforms", 1024, 7, 3),
-      atlas("faces", 512, 16, 4),
+      atlas("faces",512,16,4),
+      get("officials.bin").then(r=>r.arrayBuffer()),
+      atlas("nicky",1024,1,1),atlas("liam",1024,1,1),
+      Look.q>1?atlas("secretary",2048,1,1):null,
     ]);
+    heads.push(nicky[0],liam[0]);if(matt)heads[1]=matt[0];
     let offset = 0;
     // Each squad member has separate facial geometry and a shared kit material.
-    people = [0, 1, 2, 3, 4, 5, 5, 5, 0, 0, 0, 0, 0, 0, 0, 6].map(
+    people = [0, 1, 2, 3, 4, 5, 5, 5, 0, 0, 0, 0, 0, 0, 0, 6,6,6].map(
       (body, id) => {
+        if(id===16){file=extra;offset=0}
         const [n, m] = new Uint32Array(file, offset, 2);
         const vertices = new Float32Array(file, offset + 8, n * 11);
         const indices = new Uint16Array(file, offset + 8 + n * 44, m);
@@ -205,6 +210,12 @@ const Cast = (() => {
   function pose(id, clip, frame, angle, scale, kit, tilt, shirt) {
     const { vertices: v, indices: tri, tex, head } = people[id];
     const print = jersey(id, kit, shirt);
+    const fine=Look.cfg.actors&&scale>=106,hsize=Math.sqrt(head.length*.25);
+    const seated=["sit","scan","relaxed","nervous","scratch"].includes(clip)||clip.startsWith("sit-");
+    const width=id===17?1.22:id===16?1.015:id===1?1.055:1+.022*((id*17%7)-3);
+    const height=id===17?1.079:id===1?1:id===16?.98:1+.013*((id*3%9)-4);
+    const mouth=/argue|rant|talk|glare/.test(clip)?Math.abs(Math.sin(frame*.39))*.012:0;
+    const blink=((frame+id*11+1)%73)<4;
     const seatedGesture = clip.startsWith("sit-");
     if (seatedGesture) clip = clip.slice(4);
     const stride = info.count * 12,
@@ -242,6 +253,14 @@ const Cast = (() => {
         X = 0,
         Y = 0,
         Z = 0;
+      if(fine&&Look.cfg.motion&&v[j+4]>1&&b<-.069){
+        const eyes=Math.abs(Math.abs(a)-.034);
+        if(eyes<.023&&Math.abs(d-1.687)<.013){
+         if(blink)d+=(1.687-d)*.78;
+         else if(b<-.101)a+=.0018*Math.sin((frame>>3)*3+id)
+        }
+        if(d<1.649&&d>1.564&&Math.abs(a)<.042)d-=mouth*Math.max(0,1-Math.abs(d-1.61)*20);
+      }
       for (let l = j + 5; l < j + 11 && v[l + 1]; l += 2) {
         let k = start + v[l] * 12,
           s = v[l + 1];
@@ -249,9 +268,10 @@ const Cast = (() => {
         Y += (m[k + 4] * a + m[k + 5] * b + m[k + 6] * d + m[k + 7]) * s;
         Z += (m[k + 8] * a + m[k + 9] * b + m[k + 10] * d + m[k + 11]) * s;
       }
-      if (id === 1) {
-        X *= 1.055;
-        Y *= 1.04;
+      X*=width;Y*=1+(width-1)*.77;
+      if(seated)Z+=Math.max(Z-.47,0)*(height-1);else Z*=height;
+      if(fine&&Look.cfg.motion&&v[j+4]<1&&d>.86&&d<1.08&&Math.abs(a)<.25){
+        Y+=.006*Math.sin(frame*.27+12*a+id)*Math.sin((d-.86)*14.28);
       }
       let z = -Y * co - X * si;
       xyz[p] = ox + (X * co - Y * si) * scale;
@@ -343,13 +363,13 @@ const Cast = (() => {
             V = r + dr * f + er * q,
             index =
               V >= 1
-                ? (((V * 512 - 512) | 0) * 512 + ((U * 512) | 0)) * 4
+                ? ((((V-1)*hsize|0)*hsize+((U*hsize)|0))) * 4
                 : (((V * 1024) | 0) * 1024 + ((U * 1024) | 0)) * 4;
           let cloth = V >= 1 ? head : tex,
             R = cloth[index],
             G = cloth[index + 1],
             L = cloth[index + 2];
-          const light =
+          let light =
             baseLight + dl*f+el*q;
           if (kit && V < 1) {
             const center = U > 0.302 && U < 0.698;
@@ -427,6 +447,34 @@ const Cast = (() => {
               L *= 1.55;
             }
           }
+          if(id>=16&&V<1&&R>G*1.81&&G<108){
+           const v=R/158;
+           if(id===16){R=23*v;G=28*v;L=32*v}
+           else{R=14*v;G=97*v;L=181*v}
+           if(U>.535&&U<.559&&V>.577&&V<.615&&Math.abs(U-.547)<Math.min(.012,(.616-V)*.72)){
+             R=246;G=228;L=196;
+             if(V>.582&&V<.606&&Math.abs(U-.547)<.008){R=239;G=91;L=16}
+           }
+          }
+          if(id===17&&V<1&&(V<.44||U>.292&&U<.707&&V>.89)){R*=.49;G*=.52;L*=.61}
+          if(id===16&&V>=1&&v[A*11+2]>1.745&&R>63){
+            const hair=Math.max(.24,1-(v[A*11+2]-1.745)*25);
+            R*=hair;G*=hair;L*=hair
+          }
+          if(fine){
+            const grain=((Math.imul(index>>2,2654435761)>>>24)-128)*.00034;
+            if(V>=1){
+              light=.83*light+.155+grain*.46;
+              if(R>G+16&&R>L+13){R*=1.035;L*=.96}
+              if(Look.light.wet)light*=.9;
+              if(V>1.85&&U<.36&&U>.18){light*=1.075;if(G>110&&U>.25&&U<.262)light+=.14}
+            }else{
+              const rib=(Math.floor(U*390)+Math.floor(V*(kit?513:697)))&1;
+              light+=grain*.85+(rib?.016:-.016);
+              if (Look.light.wet)light=light*.83+.23*Math.max(0,light-1);
+              if(kit&&v[A*11+2]<.21){R*=.78+.04*(id%5); L*=.88+.07*(id%4)}
+            }
+          }
           if (id === 1 && V < 1 && R < 75 && G < 75) {
             R *= 0.78;
             G *= 1.02;
@@ -454,7 +502,7 @@ const Cast = (() => {
         ];
       }
       ctx.strokeStyle = "#111620";
-      ctx.lineWidth = Math.max(1, scale * 0.007);
+      ctx.lineWidth = Math.max(1, scale * 0.0054);
       ctx.lineJoin = "round";
       for (let s of [-1, 1]) {
         if (co > 0) {
@@ -540,7 +588,7 @@ const Cast = (() => {
           : 2;
     let f = Math.floor(((Math.max(0, time) * 30) % length) / step) * step;
     let a = Math.round((angle * (far ? 4 : 12)) / Math.PI) % (far ? 8 : 24),
-      scale = far ? 62 : k < 111 ? 110 : k < 198 ? 198 : k < 320 ? 302 : 375;
+      scale = far ? 62 : k < 111 ? 110 : k < 198 ? 198 : k < 320 ? 302 : [288,355,451,546][Look.q];
     let key = [Look.serial,Math.round(Look.view*4),id, clip, f, a, scale, kit, tilt, shirt].join("/");
     let o = cache.get(key);
     if (!o) {
@@ -982,10 +1030,10 @@ function pitch() {
       circle(0, -53, 9.15, "#fff9", 1.4);
     }
     if (side === 0) {
-      for (let i = -8.25; i < 9.1; i += 0.65)
+      for (let i = -9.075; i < 9.925; i += 0.65)
         for (let z of [0, 5]) line(i, z, i + 0.38, z, 0.081);
       for (let i = 0; i < 5; i += 0.65)
-        for (let x of [-8.25, 9.1]) line(x, i, x, i + 0.38, 0.081);
+        for (let x of [-9.075, 9.925]) line(x, i, x, i + 0.38, 0.081);
     }
    if(Look.cfg.detail){
      for(let z of [5.36,5.49])line(-half,z,half,z,.065,"#394839");
@@ -1044,7 +1092,7 @@ function pitch() {
     segment(pt(-3.66, 2.44, 0), pt(3.66, 2.44, 0), "#fff", width);
   }
   function dugout(front, center = 0) {
-    for (let i = center ? -3 : -8; i <= (center ? 3 : 9); i++) {
+    for (let i = center ? -3 : -9; i <= (center ? 3 : 10); i++) {
       let x = center + i * 0.85,
         z = 4.65,
         u = x - 0.36,
@@ -1246,7 +1294,7 @@ function pitch() {
       }
       if (side === 0 && (z > 2.2 || orbit) && !close && !sc) {
         dugout(orbit);
-        dugout(orbit, 11);
+        dugout(orbit, 12.05);
       }
       for (let s of [-1, 1]) {
         let a = half * s;
@@ -1372,7 +1420,7 @@ function pitch() {
       if (!close && side === 0 && (z > 2.2 || orbit)) {
         for (let j of [-2, 0, 2])
           actors.push({
-            x: 11 + j * 0.85,
+            x: 12.05 + j * 0.85,
             z: 4.65,
             id: j === 0 ? 4 : j < 0 ? 9 : 10,
             clip: "sit",
@@ -1451,6 +1499,15 @@ function pitch() {
         c.fillRect(0, 0, W, Math.max(0, top));
       }
       if (chatting) {
+        if(g.sitting&&Look.cfg.extras&&W>H){
+          let group=[12,15,13,20].filter(x=>x!==g.chat);
+          for(let j=0;j<group.length;j++){
+            let a=castList[group[j]],right=j%2;
+            let px=W/2+(right?1:-1)*(1.275+(j>>1)*.85)*k;
+            if(px<-.38*k||px>W+.38*k)continue;
+            Cast.draw(c,px,base,k,a[3],seatPose(group[j]),benchClock(group[j],t),right?.26:-.26,a[4],.03)
+          }
+        }
         let p = castList[g.chat],
           space = g.sitting ? k * 0.425 : Math.min(W * 0.219, k * 0.63);
         Cast.draw(
@@ -1462,12 +1519,12 @@ function pitch() {
           g.sitting
             ? g.answered
               ? "sit-talk"
-              : "scan"
+              : "sit"
             : g.answered
               ? "talk"
               : "idle",
           g.sceneTime,
-          0.78,
+          1.01,
           0,
           0.03,
         );
@@ -1485,7 +1542,7 @@ function pitch() {
               ? "idle"
               : "talk",
           g.sceneTime,
-          -0.78,
+          -1.02,
           p[4],
           0.03,
         );
@@ -1501,7 +1558,7 @@ function pitch() {
             p[3],
             seatPose(i),
             benchClock(i, t),
-            i % 4 === 2 ? -0.24 : i % 3 === 0 ? 0.22 : 0,
+            i===23?.31:i===24?-.26:i % 4 === 2 ? -0.24 : i % 3 === 0 ? 0.22 : 0,
             p[4],
             0.03,
           );
@@ -2167,8 +2224,8 @@ function sideAt(x) {
   return [3, s - 255, 33, "West goal"];
 }
 const castList = [
-  ["Club chairman", -0.85, 4.65, 2, 0, "sit"],
-  ["Team manager", 0.85, 4.65, 3, 0, "sit"],
+  ["Club chairman", -7.65, 4.65, 2, 0, "sit"],
+  ["Team manager", 8.5, 4.65, 3, 0, "sit"],
   ["No. 18 · Striker", 1.7, 4.65, 0, 1, "sit"],
   ["Fourth official", -3.6, 1.3, 4, 3, "idle"],
   ["Swieqi captain", 3.8, 0.25, 0, 1, "idle"],
@@ -2190,14 +2247,16 @@ const castList = [
   ["No. 17 · Forward", 7.65, 4.65, 12, 1, "sit"],
   ["No. 26 · Centre back", -5.95, 4.65, 13, 1, "sit"],
   ["No. 33 · Right back", -6.8, 4.65, 14, 1, "sit"],
+  ["Nicky Farrugia",-.85,4.65,16,0,"sit"],
+  ["Liam · Head coach",.85,4.65,17,0,"sit"],
 ];
 const seats = [-2.55, 0, 2.55, -5.1],
-  seatMates = [12, 1, 2, 14];
+  seatMates = [12, 23, 2, 14];
 const reserves = [2, 15, 16, 17, 18, 19, 20, 21, 22],
   technical = [12, 13, 14],
-  benchCrew = [...reserves, ...technical, 0, 1];
+  benchCrew = [...reserves, ...technical,0,1,23,24];
 function seatPose(i) {
-  return i === 1
+  return i===23?"relaxed":i===24?"scan":i === 1
     ? "sit"
     : ["sit", "relaxed", "scan", "nervous", "sit", "relaxed", "scan"][i % 7];
 }
@@ -2458,6 +2517,16 @@ const exchanges = [
       "He’s just asked for your table number.",
     ],
   ],
+  [
+   ["Matt, did Inter really ask for my match report? I sent it recorded delivery.","No, Nick. I’m sorry. How much was the postage?","I said send it to Inter. You’ve sent it to the internet.","Funny. I put your name on the invoice.","Two euros. And a Juventus stamp. I’ll call us even."],
+   ["Keep it down, Matt. I’m counting the subs.","Nine, Nick. I’ve checked your sheet.","Nine. Ten if Juventus get their usual penalty.","I counted you too. You’re always first down the tunnel.","Cheers. Keep an eye on number 14 for me."],
+   ["Your Inter mug’s under the bench. I washed it.","You’re a gentleman, Nick. Even for a Juventino.","I wondered why it smelled of Turin and disappointment.","That’s your coffee, Matt. I haven’t put any in yet.","I’ve put the handle on the left. In case you start clapping."]
+  ],
+  [
+   ["Matt, I’ve called a change three times. My winger can only hear you.","Sorry, Liam. I’ll get him ready.","I do project beautifully, don’t I?","He needs a number. You need a seat.","Good. Get the board and stay by me."],
+   ["If those two square up again, you stay here. Understood?","Understood. You take the lads, I’ll get the official.","Shall I take my blazer off, just in case?","You’ll be taking it home. I’m here to coach, Matt.","Exactly. We get our lads out of it. No pushing."],
+   ["What did I say about coaching from the bench?","One voice. Yours. Quite right.","I assumed that was directed at the chap losing eight nil.","It’s directed at the chap blocking my view.","Thank you. Watch the far post with me."]
+  ]
 ];
 function nearby() {
   if (g.sitting) return seatMates[g.seatIndex];
@@ -2489,7 +2558,7 @@ function sit(index) {
       () => take(0),
     );
     for (let [i, label] of [
-      [1, "Between the club officials"],
+      [1, "Between Nicky and Liam"],
       [2, "Beside the players"],
       [3, "Beside the physio"],
       [-1, "Keep standing"],
@@ -2547,7 +2616,7 @@ function chat(i = nearby()) {
     lines = exchanges[i];
   let n = g.turns[i] ?? Math.floor(Math.random() * lines.length);
   g.turns[i] = (n + 1) % lines.length;
-  let [opening, polite, sharp, reply] = lines[n];
+  let [opening, polite, sharp, reply,kind] = lines[n];
   if (i === 5 && g.goals === 8) {
     opening = "Eight lucky goals. You’ve been absolutely gifted this.";
     polite = "Quite. Shall we leave it at eight?";
@@ -2560,6 +2629,7 @@ function chat(i = nearby()) {
   g.sceneTime = 0;
   $("game").classList.add("chatting");
   $("dialogue").hidden = false;
+  $("speaker").className=i===23?"nick":i===24?"liam":"";
   $("speaker").textContent = person[0];
   $("words").textContent = opening;
   $("nice").textContent = "1   “" + polite + "”";
@@ -2571,7 +2641,7 @@ function chat(i = nearby()) {
     g.answered = true;
     g.sceneTime = 0;
     g.rage = Math.max(0, g.rage - (risky ? 39 : 18));
-    let cost = risky
+    let cost = i===23?-15:risky
       ? i === 11 || i === 3 || i === 7
         ? 100
         : g.watch
@@ -2579,7 +2649,7 @@ function chat(i = nearby()) {
           : 30
       : -15;
     g.ref = clamp(g.ref + cost, 0, 100);
-    if (risky) {
+    if (risky&&i!==23) {
       g.reason = i === 5 && g.goals === 8 ? "eight" : "dissent";
       g.cause =
         "Dissent towards the " + person[0].toLowerCase() + ". “" + sharp + "”";
@@ -2590,13 +2660,13 @@ function chat(i = nearby()) {
     $("continue").hidden = false;
     $("words").textContent = risky
       ? reply
-      : [
+      : kind||[
           "Fair enough, Matthew.",
           "Very diplomatic. Are you feeling all right?",
           "See? That’s all I was asking.",
         ][g.chats % 3];
     $("continue").textContent =
-      (risky ? "Suspicion +" + cost : "Rage −18") + "  ·  Back to match";
+      (i===23?"Quiet banter":risky ? "Suspicion +" + cost : "Rage −18") + "  ·  Back to match";
   }
   $("nice").onclick = () => answer(false);
   $("rude").onclick = () => answer(true);
@@ -2624,6 +2694,7 @@ function squad() {
   );
   $("panel").classList.add("roster");
   for (let [label, ids] of [
+    ["Next to Matthew",[23,24]],
     ["Reserves · 9", reserves],
     ["Technical staff", technical],
     ["Club officials", [0, 1]],
@@ -2651,7 +2722,9 @@ function squad() {
         kit,
         0.03,
       );
-      b.append(thumb, name);
+      if(i===23||i===24){
+        const photo=document.createElement("div");photo.className="staffFace "+(i===24?"liam":"");b.append(photo,name)
+      }else b.append(thumb,name);
       b.onclick = () => {
         resume();
         chat(i);

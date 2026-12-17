@@ -10,8 +10,8 @@ function sideAt(x) {
   return [3, s - 255, 33, "West goal"];
 }
 const castList = [
-  ["Club chairman", -0.85, 4.65, 2, 0, "sit"],
-  ["Team manager", 0.85, 4.65, 3, 0, "sit"],
+  ["Club chairman", -7.65, 4.65, 2, 0, "sit"],
+  ["Team manager", 8.5, 4.65, 3, 0, "sit"],
   ["No. 18 · Striker", 1.7, 4.65, 0, 1, "sit"],
   ["Fourth official", -3.6, 1.3, 4, 3, "idle"],
   ["Swieqi captain", 3.8, 0.25, 0, 1, "idle"],
@@ -33,14 +33,16 @@ const castList = [
   ["No. 17 · Forward", 7.65, 4.65, 12, 1, "sit"],
   ["No. 26 · Centre back", -5.95, 4.65, 13, 1, "sit"],
   ["No. 33 · Right back", -6.8, 4.65, 14, 1, "sit"],
+  ["Nicky Farrugia",-.85,4.65,16,0,"sit"],
+  ["Liam · Head coach",.85,4.65,17,0,"sit"],
 ];
 const seats = [-2.55, 0, 2.55, -5.1],
-  seatMates = [12, 1, 2, 14];
+  seatMates = [12, 23, 2, 14];
 const reserves = [2, 15, 16, 17, 18, 19, 20, 21, 22],
   technical = [12, 13, 14],
-  benchCrew = [...reserves, ...technical, 0, 1];
+  benchCrew = [...reserves, ...technical,0,1,23,24];
 function seatPose(i) {
-  return i === 1
+  return i===23?"relaxed":i===24?"scan":i === 1
     ? "sit"
     : ["sit", "relaxed", "scan", "nervous", "sit", "relaxed", "scan"][i % 7];
 }
@@ -301,6 +303,16 @@ const exchanges = [
       "He’s just asked for your table number.",
     ],
   ],
+  [
+   ["Matt, did Inter really ask for my match report? I sent it recorded delivery.","No, Nick. I’m sorry. How much was the postage?","I said send it to Inter. You’ve sent it to the internet.","Funny. I put your name on the invoice.","Two euros. And a Juventus stamp. I’ll call us even."],
+   ["Keep it down, Matt. I’m counting the subs.","Nine, Nick. I’ve checked your sheet.","Nine. Ten if Juventus get their usual penalty.","I counted you too. You’re always first down the tunnel.","Cheers. Keep an eye on number 14 for me."],
+   ["Your Inter mug’s under the bench. I washed it.","You’re a gentleman, Nick. Even for a Juventino.","I wondered why it smelled of Turin and disappointment.","That’s your coffee, Matt. I haven’t put any in yet.","I’ve put the handle on the left. In case you start clapping."]
+  ],
+  [
+   ["Matt, I’ve called a change three times. My winger can only hear you.","Sorry, Liam. I’ll get him ready.","I do project beautifully, don’t I?","He needs a number. You need a seat.","Good. Get the board and stay by me."],
+   ["If those two square up again, you stay here. Understood?","Understood. You take the lads, I’ll get the official.","Shall I take my blazer off, just in case?","You’ll be taking it home. I’m here to coach, Matt.","Exactly. We get our lads out of it. No pushing."],
+   ["What did I say about coaching from the bench?","One voice. Yours. Quite right.","I assumed that was directed at the chap losing eight nil.","It’s directed at the chap blocking my view.","Thank you. Watch the far post with me."]
+  ]
 ];
 function nearby() {
   if (g.sitting) return seatMates[g.seatIndex];
@@ -332,7 +344,7 @@ function sit(index) {
       () => take(0),
     );
     for (let [i, label] of [
-      [1, "Between the club officials"],
+      [1, "Between Nicky and Liam"],
       [2, "Beside the players"],
       [3, "Beside the physio"],
       [-1, "Keep standing"],
@@ -390,7 +402,7 @@ function chat(i = nearby()) {
     lines = exchanges[i];
   let n = g.turns[i] ?? Math.floor(Math.random() * lines.length);
   g.turns[i] = (n + 1) % lines.length;
-  let [opening, polite, sharp, reply] = lines[n];
+  let [opening, polite, sharp, reply,kind] = lines[n];
   if (i === 5 && g.goals === 8) {
     opening = "Eight lucky goals. You’ve been absolutely gifted this.";
     polite = "Quite. Shall we leave it at eight?";
@@ -403,6 +415,7 @@ function chat(i = nearby()) {
   g.sceneTime = 0;
   $("game").classList.add("chatting");
   $("dialogue").hidden = false;
+  $("speaker").className=i===23?"nick":i===24?"liam":"";
   $("speaker").textContent = person[0];
   $("words").textContent = opening;
   $("nice").textContent = "1   “" + polite + "”";
@@ -414,7 +427,7 @@ function chat(i = nearby()) {
     g.answered = true;
     g.sceneTime = 0;
     g.rage = Math.max(0, g.rage - (risky ? 39 : 18));
-    let cost = risky
+    let cost = i===23?-15:risky
       ? i === 11 || i === 3 || i === 7
         ? 100
         : g.watch
@@ -422,7 +435,7 @@ function chat(i = nearby()) {
           : 30
       : -15;
     g.ref = clamp(g.ref + cost, 0, 100);
-    if (risky) {
+    if (risky&&i!==23) {
       g.reason = i === 5 && g.goals === 8 ? "eight" : "dissent";
       g.cause =
         "Dissent towards the " + person[0].toLowerCase() + ". “" + sharp + "”";
@@ -433,13 +446,13 @@ function chat(i = nearby()) {
     $("continue").hidden = false;
     $("words").textContent = risky
       ? reply
-      : [
+      : kind||[
           "Fair enough, Matthew.",
           "Very diplomatic. Are you feeling all right?",
           "See? That’s all I was asking.",
         ][g.chats % 3];
     $("continue").textContent =
-      (risky ? "Suspicion +" + cost : "Rage −18") + "  ·  Back to match";
+      (i===23?"Quiet banter":risky ? "Suspicion +" + cost : "Rage −18") + "  ·  Back to match";
   }
   $("nice").onclick = () => answer(false);
   $("rude").onclick = () => answer(true);
@@ -467,6 +480,7 @@ function squad() {
   );
   $("panel").classList.add("roster");
   for (let [label, ids] of [
+    ["Next to Matthew",[23,24]],
     ["Reserves · 9", reserves],
     ["Technical staff", technical],
     ["Club officials", [0, 1]],
@@ -494,7 +508,9 @@ function squad() {
         kit,
         0.03,
       );
-      b.append(thumb, name);
+      if(i===23||i===24){
+        const photo=document.createElement("div");photo.className="staffFace "+(i===24?"liam":"");b.append(photo,name)
+      }else b.append(thumb,name);
       b.onclick = () => {
         resume();
         chat(i);
