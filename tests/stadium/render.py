@@ -28,7 +28,7 @@ def run(dest,shots,scale=1):
         b.close()
     http.shutdown()
 def photos():
-    return {k:dict(eye=eye,target=at,fov=f,width=w,height=h,weather=condition) for k,(eye,at,f,w,h,condition) in spec['photos'].items()}
+    return {k:dict(eye=eye,target=at,fov=f,width=w,height=h,weather=condition,corner=k=='5') for k,(eye,at,f,w,h,condition) in spec['photos'].items()}
 if __name__=='__main__':
     cl=argparse.ArgumentParser()
     cl.add_argument('dest')

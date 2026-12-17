@@ -50,6 +50,9 @@ def check(b,url,w,h):
            }
         }""")
         assert p.evaluate('!!motionListener&&g.lookPitch<sensorStart.pitch-15'),p.evaluate('[g.lookPitch,sensorStart,!!motionListener]')
+    press('compass')
+    p.evaluate('updateView(.1); capture.render()')
+    assert p.evaluate('g.endSeat&&g.lookPitch===17&&!motionListener')
     press("orbit")
     assert p.evaluate('!g.view&&!g.awayView&&g.lookPitch===0&&g.seatFov===60&&!motionListener')
     p.evaluate('g.venue=1;enableView();updateView(.1)')

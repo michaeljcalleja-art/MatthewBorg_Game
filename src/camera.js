@@ -24,6 +24,7 @@ function stopMotion() {
 function seatTools() {
   const visible = seatedView();
   $("otherBench").hidden = !visible;
+  $("compass").tabIndex = visible ? 0 : -1;
   $("motion").hidden = !visible || !window.DeviceOrientationEvent;
   if (visible)
     $("otherBench").textContent = g.awayView ? "Home view" : "Away view";
@@ -36,6 +37,7 @@ function resetView() {
   g.lookPitch = 0;
   g.seatFov = seatLens().fov;
   g.awayView = false;
+  g.endSeat = false;
   driftX = driftY = driftZoom = 0;
   orbitPointer = pinchPointer = null;
   $("orbit").textContent = "360°";
@@ -90,7 +92,8 @@ function updateView(dt) {
     degrees +
     "°  ·  " +
     (seated
-      ? (g.awayView ? "West" : "East") + " · Drag · Pinch / scroll"
+      ? (g.awayView ? "West" : "East") +
+        (g.endSeat ? " · Back to seat ↩" : " · End seat →")
       : "Drag to turn");
   if ($("compass").textContent !== text) $("compass").textContent = text;
 }
@@ -98,8 +101,30 @@ $("orbit").onclick = toggleView;
 $("otherBench").onclick = () => {
   if (!canPlay() || !seatedView()) return;
   g.awayView = !g.awayView;
+  if (g.endSeat) {
+    g.yaw = Math.PI + ((g.awayView ? -1 : 1) * Math.PI * 100) / 180;
+    stopMotion();
+    driftX = 0;
+  }
   g.auto = false;
   seatTools();
+};
+$("compass").onclick = () => {
+  if (!seatedView() || !canPlay()) return;
+  stopMotion();
+  g.endSeat = !g.endSeat;
+  driftX = driftY = driftZoom = 0;
+  g.auto = false;
+  g.lookPitch = g.endSeat ? 17 : 0;
+  g.yaw =
+    Math.PI + (g.endSeat ? ((g.awayView ? -1 : 1) * Math.PI * 100) / 180 : 0);
+};
+$("compass").onkeydown = (e) => {
+  if (e.key === "Enter" || e.key === " ") {
+    e.preventDefault();
+    e.stopPropagation();
+    $("compass").click();
+  }
 };
 $("motion").onclick = async () => {
   if (!canPlay() || !seatedView()) return;

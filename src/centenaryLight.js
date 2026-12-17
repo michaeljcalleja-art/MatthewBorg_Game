@@ -50,7 +50,10 @@ function stadiumCamera(
   const f = unit(sub(target, eye)),
     right = unit(cross(f, up)),
     above = unit(cross(right, f)),
-    [near, far] = CentenarySpec.lens.clip;
+    [closeClip, far] = CentenarySpec.lens.clip;
+  // Maximise depth precision for decals seen across the full pitch. Keep
+  // the short near distance inside either shelter and the lower terrace.
+  const near = eye[1] > 3.2 || Math.abs(eye[2]) < 29 ? 0.22 : closeClip;
   const k = span ? 1 / span : 1 / Math.tan((fov * Math.PI) / 360);
   const rows = [
     mul(right, k / aspect),

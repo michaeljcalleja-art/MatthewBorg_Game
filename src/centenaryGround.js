@@ -289,7 +289,13 @@ function buildCentenary(v) {
     if (
       u <
       attendance *
-        (attendance > 0.6 ? 1 : Math.abs(x) < roofWidth * 0.5 ? 1.52 : 0.41) *
+        (attendance > 0.6
+          ? 1
+          : Math.abs(x) < roofWidth * 0.5
+            ? 1.79
+            : z > first + depth * 2
+              ? 0.04
+              : 0.26) *
         cluster
     )
       P(x, y + 0.779, z - 0.112, 0.58, 1.07, W, M.fan, 0, Math.floor(v * 12));
@@ -520,12 +526,22 @@ function buildCentenary(v) {
     for (let j = 0; j < 9; j++) {
       const x = i * (tw + (j + 0.5) * adW);
       B(x, adH / 2, run - 0.044, adW, adH, 0.088, D);
-      P(x, adH / 2, run + 0.005, adW - 0.016, adH, W, M.board, 0, ++slot);
+      P(x, adH / 2, run + 0.031, adW - 0.016, adH, W, M.board, 0, ++slot);
     }
     for (let j = 0; j < 16; j++) {
       const z = (j - 7.5) * adW;
       B((goalEnd + 0.05) * i, adH / 2, z, 0.088, adH, adW, D);
-      P(i * goalEnd, adH / 2, z, adW - 0.016, adH, W, M.board, -i * r, ++slot);
+      P(
+        i * (goalEnd - 0.031),
+        adH / 2,
+        z,
+        adW - 0.016,
+        adH,
+        W,
+        M.board,
+        -i * r,
+        ++slot,
+      );
     }
     const x = i * e.fenceX,
       H = e.netHeight;
@@ -584,21 +600,21 @@ function buildCentenary(v) {
     0.115,
     black,
   );
-  P(sx, bottom + sh * 0.648, front + 0.091, ew, eh, W, M.screen);
-  P(sx, bottom + 0.98, front + 0.021, 3.23, 1.42, W, M.decal, 0, 1);
+  P(sx, bottom + sh * 0.648, front + 0.124, ew, eh, W, M.screen);
+  P(sx, bottom + 0.98, front + 0.036, 3.23, 1.42, W, M.decal, 0, 1);
   B(
     0,
     d.banner[1] * 0.5,
-    d.banner[2] - 0.041,
+    d.banner[2] - 0.061,
     d.banner[0],
     d.banner[1],
-    0.072,
+    0.058,
     0x524b4b,
   );
   P(
     0,
     d.banner[1] * 0.5,
-    d.banner[2] - 0.083,
+    d.banner[2] - 0.122,
     d.banner[0],
     d.banner[1],
     W,
@@ -622,6 +638,16 @@ function buildCentenary(v) {
   for (let j of sides)
     T(j * (fw / 2 - 0.03), 0, d.seatZ - 0.593, fh, 0.047, light);
   B(0, 0.546, d.seatZ, fw - 0.25, 0.12, 0.48, D);
+  for (let j of sides) {
+    T(j * 1.14, 0.02, d.seatZ, 0.531, 0.055, S);
+    B(j * 1.14, 0.06, d.seatZ, 0.126, 0.083, 0.79, S, M.steel);
+    L(
+      [j * (fw / 2 - 0.03), fh - 0.058, d.seatZ - 0.593],
+      [j * (fw / 2 - 0.03), fh - 0.058, d.seatZ + 0.7],
+      0.032,
+      S,
+    );
+  }
   for (let j = -1; j <= 1; j++)
     B(
       j * 0.68,

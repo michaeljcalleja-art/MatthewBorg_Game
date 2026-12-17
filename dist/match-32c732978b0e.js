@@ -1,4 +1,4 @@
-const CentenarySpec = {"origin":{"lat":35.8966008,"lon":14.41540265,"bearing":104.458,"metres":1,"groundASL":108.2},"pitch":{"length":100,"width":65,"runL":58.8,"runW":35.45,"line":0.11,"circle":9.15,"spot":0.11,"box":[16.5,40.32],"six":[5.5,18.32],"penalty":11,"corner":1,"goal":[7.32,2.44,2.05,0.12],"net":0.115,"flag":1.55,"roll":4,"apron":[35.45,37.3,0.105],"technical":[19.2,5.25,33.5,38.55],"zone":[6.2,18.1,33.53,36.2]},"stand":{"length":109,"front":37.3,"depth":10.6,"podium":2.6,"barred":[1.06,0.79,1.88,2.57,6],"gate":[3.14,2.29],"doors":[-46.2,-24.42,-14.13,14.13,24.42,46.2],"fire":[-41,-29,-7.85,7.85,29,41],"glass":[1.18,1.67,0.048],"rows":10,"step":[0.76,0.365],"blocks":20,"blockPitch":5.18,"seats":9,"seatPitch":0.455,"bucket":[0.433,0.38,0.43],"seatColors":["#d24949","#517cb2","#f2c243","#fffdf2","#75b395","#252c31"],"fractions":[0.231,0.18,0.119,0.25,0.109,0.111],"seed":61728,"vip":[10.36,4,9.47,1.76],"landing":[3.94,1.84,5.54],"roof":[53.4,35.91,11.01,11.32,0.31],"columns":[-24.3,-16.2,-6.57,6.57,16.2,24.3],"post":0.139,"brace":1.67,"vault":[14,1.91,32,5],"emblem":1.04,"antenna":2.58,"wing":[3.08,6.95],"aisleStart":1.19,"seatingFraction":0.061},"dugout":{"centres":[-12.36,12.36],"front":-36.04,"depth":1.83,"height":2.28,"length":10.9,"posts":6,"steel":0.051,"bolt":0.012,"curveRadius":1.14,"curveSteps":18,"seats":17,"seatPitch":0.613,"seatZ":-37.16,"seat":[0.525,0.49,0.534],"eye":1.2,"eyeForward":0.216,"fourth":[3.35,1.5,2.09],"banner":[13.85,1.01,-35.33],"screen":[0,-39.46,7.76,4.88,2.64,0.51],"display":[6.61,2.55],"bin":[0.54,1.04,0.64],"bins":[-38.3,-6.52,6.52,38.3],"gate":[5.16,1.32,2.33],"bottle":[0.037,0.242],"bag":[0.51,0.244,0.265]},"perimeter":{"wall":[-38.95,2.34,0.31],"block":[0.615,0.286,0.009],"fenceX":59.4,"fenceZ":-39.29,"netHeight":12.55,"poleSpacing":5.82,"mesh":0.156,"blueHeight":3.47,"board":[4.28,1,-35.65,56.27],"masts":[[-63.64,-37.63],[68.29,-37.73],[-63.23,43.13],[66.44,42.99]],"pole":[30.3,0.29,0.161],"bank":[3.63,2.88,6,5],"spares":[[-61.7,-14],[-61.9,22],[61.64,11],[62.5,-24]]},"site":{"radius":340,"ridgeDistance":960,"ridgeStep":2,"ridgeDegrees":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0.23,0.33,0.51,0.44,0.48,0.45,0.44,0.39,0.37,0.36,0.34,0.35,0.31,0.2,0.09,0.03,0,0,0,0,0,0,0,0,0,0,0,0,0,0.04,0,0,0,0.03,0.15,0.26,0.26,0.15,0.08,0.03,0,0.03,0.12,0.1,0.22,0.29,0.27,0.18,0.29,0.4,0.48,0.51,0.49,0.55,0.57,0.61,0.72,0.7,0.7,0.7,0.72,0.78,0.82,0.78,0.83,0.89,1,1.11,1.21,1.31,1.33,1.36,1.43,1.5,1.57,1.64,1.72,1.72,2,1.93,1.98,1.98,2.08,2.15,2.38,2.38,2.39,2.47,2.85,3.06,3.38,3.51,3.52,3.32,3.35,2.94,2.34,1.91,1.95,2.02,2.17,2.21,2.64,3.14,3.64,3.73,3.83,3.74,3.75,3.75,3.76,3.62,3.62,3.27,2.78,2.45,2.18,1.8,1.87,1.77,1.77,1.7,1.7,1.87,2.21,2.25,2.25,2.34,2.43,2.32,2.31,2.27,2.02,1.82,1.61,1.43,1.24,1.25,0.89,0.51,0.37,0.3,0.36,0.33,0.32,0.29,0.12,0.12,0.09,0.16,0.01,0.08,0.12,0.17,0.19,0.1,0,0,0,0],"neighbours":[[-119,-2,100,64,0],[74,-1.5,39.8,16.45,1],[-96,-111,98,56,1]],"shortMasts":[[-61.09,15.37],[-135.3,-46.41],[-64.33,-76.1],[-66.36,-147.6],[-152.38,73.13],[84,24],[83,-23],[-168,34]],"national":[32.6,195.8,99.8,115,14.6],"nationalLights":[[-37.88,112.29],[102.46,109.62],[-40,272],[104,275]],"nationalMastHeight":43,"yard":[0,-68,129,55],"kiosk":[29,-55,5.8,3.45,3.14],"crane":[-42,-154,26,38],"cypress":[-56,60,-43.5,4.55,3.1],"pines":[-172,212,-125,15.5,5.6],"parking":[0,69,122,35],"buildings":[[-32,55,31,7.1,10],[94,6,16,4.5,90],[125,17,40,5.9,80],[158,42,18,7,104],[-228,24,23,6,67]],"walls":[[[-66,-40],[-65,-250],[-58,-255],[108,-166],[167,-134],[212,-109],[194,-39],[84,-41]],[[83,-41],[83,50]],[[47,284],[120,321]],[[154,177],[198,185]]],"paths":[[[-54,-267],[-62,-247],[-57,-97],[-32,-56],[-18,-46],[77,-49],[90,-50],[99,-59]],[[195,196],[142,209],[113,281],[46,320],[-64,279],[-168,242],[-172,81],[-245,71],[-259,51],[-252,3],[-119,-282]],[[131,-214],[119,-188],[-48,-276]],[[-171,81],[170,81]],[[63,78],[64,-62]]]},"conditions":{"summer":["2026-07-07T11:00:00Z",0.23,1],"winter":["2026-01-18T11:00:00Z",0.57,0.91],"cloud":["2026-03-18T13:00:00Z",0.95,0.69],"night":["2026-09-20T18:40:00Z",0.41,0.37],"afternoon":["2026-06-15T13:30:00Z",0.31,1],"golden":["2026-04-21T16:25:00Z",0.35,0.93],"rain":["2026-10-26T14:50:00Z",0.99,0.53]},"lens":{"fov":60,"range":[-70,80],"zoom":[27,83],"clip":[0.018,1900],"pano":4096},"photos":{"1":[[0,1.29,0],[0,3.26,37.3],62.2,1100,804,"winter"],"2":[[-47.5,1.51,29.12],[-17,5.19,40.25],46.8,800,600,"afternoon"],"4":[[0,6.2,39.12],[0.84,-2.13,-23.2],20.6,1345,896,"summer"],"5":[[11,6.56,39.8],[38,1.5,-4],23.8,986,740,"cloud"],"6":[[35.3,6.71,44.26],[11,-5.96,-26],59,1568,720,"winter"]},"artwork":[["CQ","#dddcd3","#9d4753"],["VIA","#be2474","#ffffff"],["MATCHDAY    •    TA’ QALI","#d85375","#ffffff"],["FORTINA  XI","#1b314c","#ffffff"],["TEAMWORK","#243046","#ffffff"],["ISLET","#852953","#ffffff"],["CasaBlu","#ffffff","#477aa2"],["KICK 365","#006c8a","#fffddd"],["GĦALIK","#cec735","#35251a"],["RED SANDS","#b22937","#ffffff"],["MERĦBA","#f0efea","#af2735"],["PitchPost","#202a46","#ffffff"],["CLUB SPORT","#161619","#efefed"],["FORTINA  XI","#1b314c","#ffffff"],["TEAMWORK","#243046","#ffffff"],["ISLET","#852953","#ffffff"],["CasaBlu","#ffffff","#477aa2"],["KICK 365","#006c8a","#fffddd"],["GĦALIK","#cec735","#35251a"],["RED SANDS","#b22937","#ffffff"],["MERĦBA","#f0efea","#af2735"],["PitchPost","#202a46","#ffffff"],["CLUB SPORT","#161619","#efefed"],["FORTINA  XI","#1b314c","#ffffff"],["TEAMWORK","#243046","#ffffff"],["ISLET","#852953","#ffffff"],["CasaBlu","#ffffff","#477aa2"],["KICK 365","#006c8a","#fffddd"],["GĦALIK","#cec735","#35251a"],["RED SANDS","#b22937","#ffffff"],["MERĦBA","#f0efea","#af2735"],["PitchPost","#202a46","#ffffff"],["CLUB SPORT","#161619","#efefed"],["FORTINA  XI","#1b314c","#ffffff"],["TEAMWORK","#243046","#ffffff"],["ISLET","#852953","#ffffff"],["CasaBlu","#ffffff","#477aa2"],["KICK 365","#006c8a","#fffddd"],["GĦALIK","#cec735","#35251a"],["RED SANDS","#b22937","#ffffff"],["MERĦBA","#f0efea","#af2735"],["PitchPost","#202a46","#ffffff"],["CLUB SPORT","#161619","#efefed"],["FORTINA  XI","#1b314c","#ffffff"],["TEAMWORK","#243046","#ffffff"],["ISLET","#852953","#ffffff"],["CasaBlu","#ffffff","#477aa2"],["KICK 365","#006c8a","#fffddd"],["GĦALIK","#cec735","#35251a"],["RED SANDS","#b22937","#ffffff"],["MERĦBA","#f0efea","#af2735"],["PitchPost","#202a46","#ffffff"],["CLUB SPORT","#161619","#efefed"]]};
+const CentenarySpec = {"origin":{"lat":35.8966008,"lon":14.41540265,"bearing":104.458,"metres":1,"groundASL":108.2},"pitch":{"length":100,"width":65,"runL":58.8,"runW":35.45,"line":0.11,"circle":9.15,"spot":0.11,"box":[16.5,40.32],"six":[5.5,18.32],"penalty":11,"corner":1,"goal":[7.32,2.44,2.05,0.12],"net":0.115,"flag":1.55,"roll":4,"apron":[35.45,37.3,0.105],"technical":[19.2,5.25,33.5,38.55],"zone":[6.2,18.1,33.53,36.2]},"stand":{"length":109,"front":37.3,"depth":10.6,"podium":2.6,"barred":[1.06,0.79,1.88,2.57,6],"gate":[3.14,2.29],"doors":[-46.2,-24.42,-14.13,14.13,24.42,46.2],"fire":[-41,-29,-7.85,7.85,29,41],"glass":[1.18,1.67,0.048],"rows":10,"step":[0.76,0.365],"blocks":20,"blockPitch":5.18,"seats":9,"seatPitch":0.455,"bucket":[0.433,0.38,0.43],"seatColors":["#d24949","#517cb2","#f2c243","#fffdf2","#75b395","#252c31"],"fractions":[0.231,0.18,0.119,0.25,0.109,0.111],"seed":61728,"vip":[10.36,4,9.47,1.76],"landing":[3.94,1.84,5.54],"roof":[53.4,35.91,11.01,11.32,0.31],"columns":[-24.3,-16.2,-6.57,6.57,16.2,24.3],"post":0.139,"brace":1.67,"vault":[14,1.91,32,5],"emblem":1.04,"antenna":2.58,"wing":[3.08,6.95],"aisleStart":1.19,"seatingFraction":0.061},"dugout":{"centres":[-12.36,12.36],"front":-36.04,"depth":1.83,"height":2.28,"length":10.9,"posts":6,"steel":0.051,"bolt":0.012,"curveRadius":1.14,"curveSteps":18,"seats":17,"seatPitch":0.613,"seatZ":-37.16,"seat":[0.525,0.49,0.534],"eye":1.2,"eyeForward":0.216,"fourth":[3.35,1.5,2.09],"banner":[13.85,1.01,-35.33],"screen":[0,-39.46,7.76,4.88,2.64,0.51],"display":[6.61,2.55],"bin":[0.54,1.04,0.64],"bins":[-38.3,-6.52,6.52,38.3],"gate":[5.16,1.32,2.33],"bottle":[0.037,0.242],"bag":[0.51,0.244,0.265]},"perimeter":{"wall":[-38.95,2.34,0.31],"block":[0.615,0.286,0.009],"fenceX":59.4,"fenceZ":-39.29,"netHeight":12.55,"poleSpacing":5.82,"mesh":0.156,"blueHeight":3.47,"board":[4.28,1,-35.65,56.27],"masts":[[-63.64,-37.63],[68.29,-37.73],[-63.23,43.13],[66.44,42.99]],"pole":[30.3,0.29,0.161],"bank":[3.63,2.88,6,5],"spares":[[-61.7,-14],[-61.9,22],[61.64,11],[62.5,-24]]},"site":{"radius":340,"ridgeDistance":960,"ridgeStep":2,"ridgeDegrees":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0.23,0.33,0.51,0.44,0.48,0.45,0.44,0.39,0.37,0.36,0.34,0.35,0.31,0.2,0.09,0.03,0,0,0,0,0,0,0,0,0,0,0,0,0,0.04,0,0,0,0.03,0.15,0.26,0.26,0.15,0.08,0.03,0,0.03,0.12,0.1,0.22,0.29,0.27,0.18,0.29,0.4,0.48,0.51,0.49,0.55,0.57,0.61,0.72,0.7,0.7,0.7,0.72,0.78,0.82,0.78,0.83,0.89,1,1.11,1.21,1.31,1.33,1.36,1.43,1.5,1.57,1.64,1.72,1.72,2,1.93,1.98,1.98,2.08,2.15,2.38,2.38,2.39,2.47,2.85,3.06,3.38,3.51,3.52,3.32,3.35,2.94,2.34,1.91,1.95,2.02,2.17,2.21,2.64,3.14,3.64,3.73,3.83,3.74,3.75,3.75,3.76,3.62,3.62,3.27,2.78,2.45,2.18,1.8,1.87,1.77,1.77,1.7,1.7,1.87,2.21,2.25,2.25,2.34,2.43,2.32,2.31,2.27,2.02,1.82,1.61,1.43,1.24,1.25,0.89,0.51,0.37,0.3,0.36,0.33,0.32,0.29,0.12,0.12,0.09,0.16,0.01,0.08,0.12,0.17,0.19,0.1,0,0,0,0],"neighbours":[[-119,-2,100,64,0],[74,-1.5,39.8,16.45,1],[-96,-111,98,56,1]],"shortMasts":[[-61.09,15.37],[-135.3,-46.41],[-64.33,-76.1],[-66.36,-147.6],[-152.38,73.13],[84,24],[83,-23],[-168,34]],"national":[32.6,195.8,99.8,115,14.6],"nationalLights":[[-37.88,112.29],[102.46,109.62],[-40,272],[104,275]],"nationalMastHeight":43,"yard":[0,-68,129,55],"kiosk":[29,-55,5.8,3.45,3.14],"crane":[-42,-154,26,38],"cypress":[-56,60,-43.5,4.55,3.1],"pines":[-172,212,-125,15.5,5.6],"parking":[0,69,122,35],"buildings":[[-32,55,31,7.1,10],[94,6,16,4.5,90],[125,17,40,5.9,80],[158,42,18,7,104],[-228,24,23,6,67]],"walls":[[[-66,-40],[-65,-250],[-58,-255],[108,-166],[167,-134],[212,-109],[194,-39],[84,-41]],[[83,-41],[83,50]],[[47,284],[120,321]],[[154,177],[198,185]]],"paths":[[[-54,-267],[-62,-247],[-57,-97],[-32,-56],[-18,-46],[77,-49],[90,-50],[99,-59]],[[195,196],[142,209],[113,281],[46,320],[-64,279],[-168,242],[-172,81],[-245,71],[-259,51],[-252,3],[-119,-282]],[[131,-214],[119,-188],[-48,-276]],[[-171,81],[170,81]],[[63,78],[64,-62]]]},"conditions":{"summer":["2026-07-07T11:00:00Z",0.23,1],"winter":["2026-01-18T11:00:00Z",0.57,0.91],"cloud":["2026-03-18T13:00:00Z",0.95,0.69],"night":["2026-09-20T18:40:00Z",0.41,0.37],"afternoon":["2026-06-15T13:30:00Z",0.31,1],"golden":["2026-04-21T16:25:00Z",0.35,0.93],"rain":["2026-10-26T14:50:00Z",0.99,0.53]},"lens":{"fov":60,"range":[-70,80],"zoom":[27,83],"clip":[0.055,1900],"pano":4096},"photos":{"1":[[0,1.29,0],[0,3.26,37.3],62.2,1100,804,"winter"],"2":[[-45.7,1.43,28.23],[-18,4.52,41.55],45.4,800,600,"afternoon"],"4":[[0,6.47,39.12],[0.84,-3.39,-23.2],20.6,1345,896,"summer"],"5":[[13,6.6,39.8],[41,2.02,-4],24.3,986,740,"cloud"],"6":[[35.3,6.71,44.26],[11.7,-6.24,-26],60,1568,720,"winter"]},"artwork":[["CQ","#dddcd3","#9d4753"],["VIA","#be2474","#ffffff"],["MATCHDAY    •    TA’ QALI","#d85375","#ffffff"],["FORTINA  XI","#1b314c","#ffffff"],["TEAMWORK","#243046","#ffffff"],["ISLET","#852953","#ffffff"],["CasaBlu","#ffffff","#477aa2"],["KICK 365","#006c8a","#fffddd"],["GĦALIK","#cec735","#35251a"],["RED SANDS","#b22937","#ffffff"],["MERĦBA","#f0efea","#af2735"],["PitchPost","#202a46","#ffffff"],["CLUB SPORT","#161619","#efefed"],["FORTINA  XI","#1b314c","#ffffff"],["TEAMWORK","#243046","#ffffff"],["ISLET","#852953","#ffffff"],["CasaBlu","#ffffff","#477aa2"],["KICK 365","#006c8a","#fffddd"],["GĦALIK","#cec735","#35251a"],["RED SANDS","#b22937","#ffffff"],["MERĦBA","#f0efea","#af2735"],["PitchPost","#202a46","#ffffff"],["CLUB SPORT","#161619","#efefed"],["FORTINA  XI","#1b314c","#ffffff"],["TEAMWORK","#243046","#ffffff"],["ISLET","#852953","#ffffff"],["CasaBlu","#ffffff","#477aa2"],["KICK 365","#006c8a","#fffddd"],["GĦALIK","#cec735","#35251a"],["RED SANDS","#b22937","#ffffff"],["MERĦBA","#f0efea","#af2735"],["PitchPost","#202a46","#ffffff"],["CLUB SPORT","#161619","#efefed"],["FORTINA  XI","#1b314c","#ffffff"],["TEAMWORK","#243046","#ffffff"],["ISLET","#852953","#ffffff"],["CasaBlu","#ffffff","#477aa2"],["KICK 365","#006c8a","#fffddd"],["GĦALIK","#cec735","#35251a"],["RED SANDS","#b22937","#ffffff"],["MERĦBA","#f0efea","#af2735"],["PitchPost","#202a46","#ffffff"],["CLUB SPORT","#161619","#efefed"],["FORTINA  XI","#1b314c","#ffffff"],["TEAMWORK","#243046","#ffffff"],["ISLET","#852953","#ffffff"],["CasaBlu","#ffffff","#477aa2"],["KICK 365","#006c8a","#fffddd"],["GĦALIK","#cec735","#35251a"],["RED SANDS","#b22937","#ffffff"],["MERĦBA","#f0efea","#af2735"],["PitchPost","#202a46","#ffffff"],["CLUB SPORT","#161619","#efefed"]]};
 // Kloppenheim 06, CC0. Baked cosine irradiance and rough specular, RGB linear.
 const outdoorProbe={"sunElevation":0.08283496254582468,"light":[[0.5446,0.7122,0.988,0.2641,0.4027,0.6683],[0.5637,0.7265,0.9939,0.2812,0.4206,0.6851],[0.5836,0.7417,1.0004,0.307,0.4479,0.7114],[0.6014,0.7556,1.0065,0.3359,0.479,0.7422],[0.6139,0.7656,1.0112,0.3592,0.5053,0.7691],[0.6186,0.7697,1.0134,0.3696,0.5185,0.7841],[0.6145,0.767,1.0125,0.364,0.5145,0.7821],[0.6022,0.758,1.0087,0.3449,0.4949,0.764],[0.5842,0.7444,1.0028,0.319,0.4666,0.7359],[0.5638,0.729,0.9961,0.2936,0.4379,0.7064],[0.5445,0.7144,0.9899,0.2739,0.4152,0.6828],[0.5289,0.7025,0.9849,0.2614,0.4008,0.668],[0.5187,0.6946,0.9815,0.2552,0.3936,0.661],[0.5153,0.6916,0.9802,0.2531,0.3912,0.6586],[0.5188,0.6936,0.9808,0.2533,0.3913,0.6584],[0.5289,0.7007,0.9834,0.2559,0.3941,0.6606],[0.4933,0.6501,0.9067,0.3089,0.471,0.7756],[0.5411,0.685,0.9209,0.3511,0.5067,0.7966],[0.5946,0.7264,0.94,0.4673,0.6153,0.8837],[0.6449,0.7676,0.9617,0.6247,0.7659,1.0093],[0.683,0.8006,0.9812,0.7643,0.9029,1.1255],[0.6982,0.8156,0.9914,0.8252,0.9736,1.1927],[0.687,0.8087,0.9894,0.78,0.9499,1.1879],[0.6512,0.781,0.975,0.6585,0.8418,1.1094],[0.5995,0.7396,0.9527,0.5166,0.694,0.9816],[0.5446,0.6956,0.9298,0.402,0.5667,0.8596],[0.497,0.6584,0.9124,0.3356,0.4936,0.7893],[0.4622,0.6315,0.9015,0.3079,0.4691,0.7757],[0.4412,0.6148,0.8954,0.3111,0.4791,0.7979],[0.4348,0.6096,0.8941,0.3303,0.5013,0.8242],[0.4402,0.6131,0.8951,0.3392,0.5088,0.8279],[0.4591,0.6262,0.8988,0.3228,0.4892,0.802],[0.4447,0.5811,0.7965,0.4311,0.6343,0.9755],[0.4984,0.6176,0.8075,0.4791,0.6532,0.9494],[0.5672,0.6694,0.8308,0.6427,0.7897,1.0322],[0.636,0.7259,0.8615,0.9052,1.0215,1.195],[0.6909,0.7753,0.8936,1.1865,1.2622,1.3602],[0.7151,0.8004,0.9129,1.3103,1.379,1.4472],[0.6991,0.7911,0.9103,1.2026,1.3295,1.4344],[0.6462,0.749,0.8857,0.9923,1.1843,1.3661],[0.5725,0.6883,0.8498,0.7541,0.9509,1.2039],[0.4989,0.6282,0.8169,0.5396,0.7225,1.0145],[0.4433,0.5842,0.7961,0.439,0.6214,0.9339],[0.4102,0.5587,0.7879,0.4109,0.6142,0.9617],[0.3954,0.5486,0.7884,0.4388,0.6668,1.0464],[0.3939,0.5502,0.794,0.4861,0.7268,1.1157],[0.4,0.5553,0.7972,0.5038,0.7429,1.1254],[0.4138,0.5628,0.796,0.4698,0.6954,1.0639],[0.3916,0.4985,0.6589,0.4755,0.6304,0.8463],[0.4334,0.5226,0.659,0.4878,0.6024,0.7696],[0.4989,0.5698,0.6772,0.5978,0.6725,0.7806],[0.5715,0.6282,0.7085,0.8229,0.8583,0.8931],[0.6321,0.683,0.7446,1.0538,1.053,1.0232],[0.6593,0.7122,0.7681,1.1136,1.1051,1.0588],[0.6405,0.7016,0.7654,0.9825,1.0096,0.9996],[0.5826,0.6553,0.7377,0.8402,0.9302,0.9782],[0.5048,0.5911,0.6991,0.6645,0.7755,0.8872],[0.433,0.5322,0.6666,0.4759,0.596,0.7603],[0.3859,0.4954,0.6515,0.4301,0.5607,0.7493],[0.365,0.4816,0.6528,0.4484,0.6022,0.8212],[0.3621,0.4852,0.666,0.512,0.6926,0.9339],[0.3669,0.4942,0.6796,0.5754,0.7735,1.0147],[0.369,0.4958,0.6807,0.5831,0.7834,1.0218],[0.3739,0.4938,0.6706,0.5301,0.7144,0.9523],[0.3291,0.4005,0.501,0.2484,0.2885,0.3245],[0.3538,0.4101,0.4916,0.2417,0.2651,0.2882],[0.4029,0.443,0.5004,0.2729,0.2781,0.2813],[0.4637,0.4895,0.5229,0.3483,0.3373,0.3128],[0.5154,0.5351,0.5514,0.4085,0.3922,0.3482],[0.5394,0.5612,0.572,0.4114,0.3979,0.349],[0.5225,0.5524,0.5706,0.3628,0.3506,0.3168],[0.4728,0.5139,0.549,0.3267,0.3295,0.312],[0.4089,0.4619,0.5187,0.2713,0.2903,0.2893],[0.3544,0.4177,0.496,0.213,0.2451,0.2626],[0.3237,0.3953,0.4906,0.2233,0.2587,0.2838],[0.3147,0.3934,0.5008,0.2502,0.2901,0.3224],[0.3206,0.4062,0.5216,0.2855,0.3321,0.3669],[0.3285,0.4182,0.538,0.3148,0.3687,0.3974],[0.3287,0.418,0.5375,0.3161,0.3728,0.4005],[0.3253,0.4081,0.5211,0.2808,0.3322,0.3679],[0.2653,0.2997,0.3438,0.1456,0.1428,0.1365],[0.2735,0.2978,0.3305,0.1386,0.13,0.1213],[0.2995,0.3128,0.3302,0.1362,0.1238,0.1118],[0.3356,0.3385,0.34,0.1269,0.1166,0.1028],[0.367,0.364,0.3534,0.1159,0.1106,0.0973],[0.3818,0.38,0.3649,0.1172,0.1141,0.0992],[0.3718,0.3761,0.3659,0.1161,0.1141,0.0995],[0.3393,0.3527,0.3549,0.1173,0.1181,0.1056],[0.3011,0.3231,0.3395,0.1213,0.1248,0.1135],[0.2732,0.3017,0.3314,0.1325,0.136,0.125],[0.2605,0.2947,0.3348,0.1524,0.1545,0.1444],[0.2601,0.3,0.3477,0.1605,0.1631,0.1538],[0.2686,0.3139,0.3668,0.1584,0.162,0.153],[0.2764,0.3244,0.3801,0.1633,0.1682,0.1593],[0.2766,0.3238,0.3793,0.1713,0.176,0.1688],[0.2698,0.3124,0.364,0.1601,0.1625,0.1569],[0.2077,0.2124,0.2162,0.1636,0.1529,0.1475],[0.2074,0.2071,0.2063,0.1563,0.1418,0.133],[0.2143,0.2095,0.2025,0.1504,0.1336,0.1215],[0.2257,0.2167,0.2037,0.1429,0.1264,0.1126],[0.2356,0.2237,0.2062,0.1396,0.1244,0.11],[0.2401,0.2281,0.2088,0.1457,0.1304,0.1148],[0.2347,0.2257,0.2083,0.1554,0.1399,0.1235],[0.2227,0.2182,0.2055,0.1682,0.1534,0.1377],[0.2107,0.2101,0.2029,0.1873,0.173,0.1588],[0.2041,0.2064,0.2043,0.2084,0.1944,0.1812],[0.2031,0.2084,0.2101,0.2198,0.2074,0.1957],[0.2072,0.2155,0.2199,0.2138,0.2047,0.195],[0.2143,0.2248,0.2308,0.1985,0.1923,0.1848],[0.2186,0.23,0.237,0.1882,0.1833,0.1781],[0.2182,0.229,0.2361,0.1833,0.1779,0.1744],[0.2132,0.2217,0.228,0.1743,0.1669,0.1637],[0.1674,0.1588,0.1478,0.2249,0.2016,0.1885],[0.1662,0.157,0.1457,0.2221,0.1972,0.1826],[0.1661,0.1563,0.1442,0.2213,0.1946,0.1782],[0.1666,0.1564,0.1434,0.2226,0.1941,0.1759],[0.1673,0.1567,0.1431,0.2262,0.1961,0.1763],[0.1677,0.1571,0.1431,0.2319,0.2005,0.1795],[0.1674,0.1571,0.1432,0.2393,0.207,0.1853],[0.1667,0.1569,0.1436,0.2476,0.2151,0.1932],[0.1662,0.1572,0.1445,0.2555,0.2235,0.2022],[0.1662,0.1579,0.1459,0.2611,0.2303,0.2101],[0.1669,0.1593,0.1476,0.2627,0.2337,0.215],[0.1685,0.1612,0.1496,0.2594,0.2326,0.2157],[0.1702,0.1629,0.1513,0.2525,0.2278,0.2129],[0.171,0.1636,0.1521,0.2442,0.2211,0.2078],[0.1707,0.163,0.1516,0.2363,0.214,0.2016],[0.1693,0.1611,0.15,0.2297,0.2073,0.195]]};
 
@@ -4627,7 +4627,13 @@ function buildCentenary(v) {
     if (
       u <
       attendance *
-        (attendance > 0.6 ? 1 : Math.abs(x) < roofWidth * 0.5 ? 1.52 : 0.41) *
+        (attendance > 0.6
+          ? 1
+          : Math.abs(x) < roofWidth * 0.5
+            ? 1.79
+            : z > first + depth * 2
+              ? 0.04
+              : 0.26) *
         cluster
     )
       P(x, y + 0.779, z - 0.112, 0.58, 1.07, W, M.fan, 0, Math.floor(v * 12));
@@ -4858,12 +4864,22 @@ function buildCentenary(v) {
     for (let j = 0; j < 9; j++) {
       const x = i * (tw + (j + 0.5) * adW);
       B(x, adH / 2, run - 0.044, adW, adH, 0.088, D);
-      P(x, adH / 2, run + 0.005, adW - 0.016, adH, W, M.board, 0, ++slot);
+      P(x, adH / 2, run + 0.031, adW - 0.016, adH, W, M.board, 0, ++slot);
     }
     for (let j = 0; j < 16; j++) {
       const z = (j - 7.5) * adW;
       B((goalEnd + 0.05) * i, adH / 2, z, 0.088, adH, adW, D);
-      P(i * goalEnd, adH / 2, z, adW - 0.016, adH, W, M.board, -i * r, ++slot);
+      P(
+        i * (goalEnd - 0.031),
+        adH / 2,
+        z,
+        adW - 0.016,
+        adH,
+        W,
+        M.board,
+        -i * r,
+        ++slot,
+      );
     }
     const x = i * e.fenceX,
       H = e.netHeight;
@@ -4922,21 +4938,21 @@ function buildCentenary(v) {
     0.115,
     black,
   );
-  P(sx, bottom + sh * 0.648, front + 0.091, ew, eh, W, M.screen);
-  P(sx, bottom + 0.98, front + 0.021, 3.23, 1.42, W, M.decal, 0, 1);
+  P(sx, bottom + sh * 0.648, front + 0.124, ew, eh, W, M.screen);
+  P(sx, bottom + 0.98, front + 0.036, 3.23, 1.42, W, M.decal, 0, 1);
   B(
     0,
     d.banner[1] * 0.5,
-    d.banner[2] - 0.041,
+    d.banner[2] - 0.061,
     d.banner[0],
     d.banner[1],
-    0.072,
+    0.058,
     0x524b4b,
   );
   P(
     0,
     d.banner[1] * 0.5,
-    d.banner[2] - 0.083,
+    d.banner[2] - 0.122,
     d.banner[0],
     d.banner[1],
     W,
@@ -4960,6 +4976,16 @@ function buildCentenary(v) {
   for (let j of sides)
     T(j * (fw / 2 - 0.03), 0, d.seatZ - 0.593, fh, 0.047, light);
   B(0, 0.546, d.seatZ, fw - 0.25, 0.12, 0.48, D);
+  for (let j of sides) {
+    T(j * 1.14, 0.02, d.seatZ, 0.531, 0.055, S);
+    B(j * 1.14, 0.06, d.seatZ, 0.126, 0.083, 0.79, S, M.steel);
+    L(
+      [j * (fw / 2 - 0.03), fh - 0.058, d.seatZ - 0.593],
+      [j * (fw / 2 - 0.03), fh - 0.058, d.seatZ + 0.7],
+      0.032,
+      S,
+    );
+  }
   for (let j = -1; j <= 1; j++)
     B(
       j * 0.68,
@@ -5192,7 +5218,10 @@ function stadiumCamera(
   const f = unit(sub(target, eye)),
     right = unit(cross(f, up)),
     above = unit(cross(right, f)),
-    [near, far] = CentenarySpec.lens.clip;
+    [closeClip, far] = CentenarySpec.lens.clip;
+  // Maximise depth precision for decals seen across the full pitch. Keep
+  // the short near distance inside either shelter and the lower terrace.
+  const near = eye[1] > 3.2 || Math.abs(eye[2]) < 29 ? 0.22 : closeClip;
   const k = span ? 1 / span : 1 / Math.tan((fov * Math.PI) / 360);
   const rows = [
     mul(right, k / aspect),
@@ -5711,6 +5740,96 @@ function stadiumRenderer(canvas, scene, images) {
       }
     return true;
   }
+  // For software GL, a head turn needs only a new projection until a corner
+  // ray leaves the previously shaded frustum. All rays start at the same eye.
+  // Walking, switching seats, changing light or editing a sign invalidates it.
+  function stadiumTurnCache(gl, program) {
+    const vertex = `
+  out vec2 p;
+  void main(){
+     p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);
+     gl_Position=vec4(p,0.,1.);
+  }`;
+    const shader = program(
+      vertex,
+      `
+    in vec2 p;
+    uniform sampler2D lastFrame;
+    uniform vec3 forward,right,above,oldForward,oldRight,oldAbove;
+    out vec4 color;
+    void main(){
+      vec3 v=forward+right*p.x+above*p.y;
+      vec2 xy=vec2(dot(v,oldRight),dot(v,oldAbove))/dot(v,oldForward);
+      color=texture(lastFrame,xy*.5+.5);
+    }`,
+    );
+    const surface = gl.createTexture(),
+      target = gl.TEXTURE_2D;
+    gl.useProgram(shader);
+    gl.uniform1i(gl.getUniformLocation(shader, "lastFrame"), 7);
+    gl.activeTexture(gl.TEXTURE7);
+    gl.bindTexture(target, surface);
+    gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(target, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(target, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    const { dot, add, mul } = OfficeMath;
+    const set = (name, axis, d = 1) =>
+      gl.uniform3fv(gl.getUniformLocation(shader, name), mul(axis, d));
+    let held, cacheKey;
+    function fits(cam, k) {
+      if (!held || cacheKey !== k) return false;
+      for (let i of [-1, 1])
+        for (let j of [-1, 1]) {
+          const ray = add(
+            cam.f,
+            add(
+              mul(cam.right, i * cam.lens[0]),
+              mul(cam.above, j * cam.lens[1]),
+            ),
+          );
+          const z = dot(held.f, ray);
+          if (
+            z <= 0 ||
+            Math.abs(dot(held.right, ray)) > z * held.lens[0] * 0.995 ||
+            Math.abs(dot(held.above, ray)) > z * held.lens[1] * 0.995
+          )
+            return false;
+        }
+      return true;
+    }
+    function widen(cam) {
+      const fov = (Math.atan(cam.lens[1] * 2.24) * 360) / Math.PI;
+      return stadiumCamera(
+        cam.eye,
+        add(cam.eye, cam.f),
+        fov,
+        cam.lens[0] / cam.lens[1],
+      );
+    }
+    function save(cam, k) {
+      const { width, height } = gl.canvas;
+      gl.activeTexture(gl.TEXTURE7);
+      gl.bindTexture(target, surface);
+      gl.copyTexImage2D(target, 0, gl.RGB, 0, 0, width, height, 0);
+      held = cam;
+      cacheKey = k;
+    }
+    function show(cam) {
+      gl.useProgram(shader);
+      gl.disable(gl.DEPTH_TEST);
+      set("forward", cam.f);
+      set("right", cam.right, cam.lens[0]);
+      set("above", cam.above, cam.lens[1]);
+      set("oldForward", held.f);
+      set("oldRight", held.right, 1 / held.lens[0]);
+      set("oldAbove", held.above, 1 / held.lens[1]);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    return { fits, widen, save, show };
+  }
+
+  let turning;
   function render(cam, match, opts = {}) {
     const eye = cam.eye,
       weather = opts.weather || Look.cfg.preset;
@@ -5727,6 +5846,7 @@ function stadiumRenderer(canvas, scene, images) {
       revision,
       weather,
       opts.people,
+      opts.turn,
       opts.omit,
       opts.corner,
       opts.cut,
@@ -5738,8 +5858,28 @@ function stadiumRenderer(canvas, scene, images) {
     if (key === last) return false;
     record.frames++;
     last = key;
-    const { sun, cover, exposure, night } = centenaryLight(weather);
     gl.viewport(0, 0, canvas.width, canvas.height);
+    const original = cam;
+    let frameKey;
+    if (opts.turn) {
+      turning ??= stadiumTurnCache(gl, program);
+      frameKey = [
+        ...eye,
+        canvas.width,
+        canvas.height,
+        weather,
+        revision,
+        opts.away,
+        opts.seat,
+      ].join("/");
+      if (turning.fits(cam, frameKey)) {
+        turning.show(cam);
+        record.draws = 1;
+        return true;
+      }
+      cam = turning.widen(cam);
+    }
+    const { sun, cover, exposure, night } = centenaryLight(weather);
     gl.disable(gl.BLEND);
     gl.enable(gl.DEPTH_TEST);
     gl.depthMask(true);
@@ -5816,6 +5956,11 @@ function stadiumRenderer(canvas, scene, images) {
     gl.depthMask(true);
     gl.bindVertexArray(null);
     gl.disable(gl.BLEND);
+    if (opts.turn) {
+      turning.save(cam, frameKey);
+      turning.show(original);
+      record.draws++;
+    }
     record.lastDraws = record.draws;
     record.lastTriangles = record.primitives;
     return true;
@@ -5908,11 +6053,14 @@ function stadiumPass() {
       lastView = current;
     }
     const moving = g.auto || performance.now() < settle;
-    const budget = moving
-      ? renderer.software
-        ? 82000
-        : [278000, 414000, 822000, 1120000][Look.q]
-      : [510000, 945000, 1860000, 2600000][Look.q];
+    opts.turn = !!(renderer.software && opts.people && moving);
+    const budget = opts.turn
+      ? 187000
+      : moving
+        ? renderer.software
+          ? 82000
+          : [278000, 414000, 822000, 1120000][Look.q]
+        : [510000, 945000, 1860000, 2600000][Look.q];
     const factor = Math.min(pixels, Math.sqrt(budget / (w * h)));
     const width = Math.round(w * factor),
       height = Math.round(h * factor);
@@ -6214,12 +6362,13 @@ function pitch() {
   let highCamera = false;
   let bench;
   const centenary = stadiumPass();
-  function architecture(g, view, opts = {}) {
+  function architecture(g, view, opts = {}, cast) {
     const frame = centenary(c, W, H, ratio, g, view, opts);
     if (!frame) return false;
-    plate(["centenary", ...frame.id], () =>
-      c.drawImage(frame.canvas, 0, 0, W, H),
-    );
+    plate(["centenary", ...frame.id, !!cast, Look.serial], () => {
+      c.drawImage(frame.canvas, 0, 0, W, H);
+      if (cast) cast(true, 0, true);
+    });
     return true;
   }
   function walkingCamera(x, z) {
@@ -6792,7 +6941,13 @@ function pitch() {
         const d = CentenarySpec.dugout,
           a = g.yaw - Math.PI;
         const tilt = ((g.lookPitch || 0) * Math.PI) / 180;
-        const seat = g.awayView ? 8 : stadiumSeat(g);
+        const seat = g.endSeat
+          ? g.awayView
+            ? d.seats - 1
+            : 0
+          : g.awayView
+            ? 8
+            : stadiumSeat(g);
         const eye = [
           stadiumSeatX(g.awayView ? 0 : 1, seat),
           d.eye,
@@ -7167,6 +7322,36 @@ function pitch() {
       }
       let index = stadiumSeat(g),
         row = stadiumBench(index);
+      function neighbours(real, clock, outer = false) {
+        for (let i of benchCrew) {
+          if (real && outer !== Math.abs(row.indexOf(i) - index) > 1) continue;
+          let p = castList[i];
+          const offset = real
+            ? (row.indexOf(i) - index) * CentenarySpec.dugout.seatPitch
+            : p[1] - g.x;
+          if (Math.abs(offset * k) > W / 2 + 0.41 * k) continue;
+          Cast.draw(
+            c,
+            W / 2 + offset * k,
+            base,
+            k,
+            p[3],
+            seatPose(i),
+            benchClock(i, clock),
+            i === 23
+              ? 0.31
+              : i === 24
+                ? -0.26
+                : i % 4 === 2
+                  ? -0.24
+                  : i % 3 === 0
+                    ? 0.22
+                    : 0,
+            p[4],
+            0.03,
+          );
+        }
+      }
       if (seatedHere && !g.venue) {
         const d = CentenarySpec.dugout;
         const x = stadiumSeatX(1, index) + (chatting ? 0.5 * d.seatPitch : 0);
@@ -7183,7 +7368,10 @@ function pitch() {
           W / H,
           1 - (2 * (foot - y * size)) / H,
         );
-        surveyed = architecture(g, cam);
+        // The two immediate neighbours breathe on their own clocks. The
+        // outer row shares the cached plate, avoiding a full GL readback
+        // for every change in a substitute's seated pose.
+        surveyed = architecture(g, cam, {}, chatting ? null : neighbours);
       }
       if (seatedHere && !surveyed) {
         skies[g.venue] ??= load("ground" + g.venue + ".jpg");
@@ -7316,33 +7504,7 @@ function pitch() {
             g.sceneTime,
           );
       } else {
-        for (let i of benchCrew) {
-          let p = castList[i];
-          const offset = surveyed
-            ? (row.indexOf(i) - index) * CentenarySpec.dugout.seatPitch
-            : p[1] - g.x;
-          if (Math.abs(offset * k) > W / 2 + 0.41 * k) continue;
-          Cast.draw(
-            c,
-            W / 2 + offset * k,
-            base,
-            k,
-            p[3],
-            seatPose(i),
-            benchClock(i, t),
-            i === 23
-              ? 0.31
-              : i === 24
-                ? -0.26
-                : i % 4 === 2
-                  ? -0.24
-                  : i % 3 === 0
-                    ? 0.22
-                    : 0,
-            p[4],
-            0.03,
-          );
-        }
+        neighbours(surveyed, t);
         Cast.draw(
           c,
           W / 2,
@@ -9513,6 +9675,7 @@ function stopMotion() {
 function seatTools() {
   const visible = seatedView();
   $("otherBench").hidden = !visible;
+  $("compass").tabIndex = visible ? 0 : -1;
   $("motion").hidden = !visible || !window.DeviceOrientationEvent;
   if (visible)
     $("otherBench").textContent = g.awayView ? "Home view" : "Away view";
@@ -9525,6 +9688,7 @@ function resetView() {
   g.lookPitch = 0;
   g.seatFov = seatLens().fov;
   g.awayView = false;
+  g.endSeat = false;
   driftX = driftY = driftZoom = 0;
   orbitPointer = pinchPointer = null;
   $("orbit").textContent = "360°";
@@ -9579,7 +9743,8 @@ function updateView(dt) {
     degrees +
     "°  ·  " +
     (seated
-      ? (g.awayView ? "West" : "East") + " · Drag · Pinch / scroll"
+      ? (g.awayView ? "West" : "East") +
+        (g.endSeat ? " · Back to seat ↩" : " · End seat →")
       : "Drag to turn");
   if ($("compass").textContent !== text) $("compass").textContent = text;
 }
@@ -9587,8 +9752,30 @@ $("orbit").onclick = toggleView;
 $("otherBench").onclick = () => {
   if (!canPlay() || !seatedView()) return;
   g.awayView = !g.awayView;
+  if (g.endSeat) {
+    g.yaw = Math.PI + ((g.awayView ? -1 : 1) * Math.PI * 100) / 180;
+    stopMotion();
+    driftX = 0;
+  }
   g.auto = false;
   seatTools();
+};
+$("compass").onclick = () => {
+  if (!seatedView() || !canPlay()) return;
+  stopMotion();
+  g.endSeat = !g.endSeat;
+  driftX = driftY = driftZoom = 0;
+  g.auto = false;
+  g.lookPitch = g.endSeat ? 17 : 0;
+  g.yaw =
+    Math.PI + (g.endSeat ? ((g.awayView ? -1 : 1) * Math.PI * 100) / 180 : 0);
+};
+$("compass").onkeydown = (e) => {
+  if (e.key === "Enter" || e.key === " ") {
+    e.preventDefault();
+    e.stopPropagation();
+    $("compass").click();
+  }
 };
 $("motion").onclick = async () => {
   if (!canPlay() || !seatedView()) return;

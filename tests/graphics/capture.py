@@ -86,6 +86,11 @@ def main():
                     open_scene(scene,tier)
                     data[scene]=page.evaluate("capture.measure(24)")
                     data[scene]['payload']=page.evaluate("performance.getEntriesByType('resource').reduce((sum,r)=>sum+r.encodedBodySize,performance.getEntriesByType('navigation')[0].encodedBodySize)")
+                    stats=page.evaluate("capture.venueRender||null")
+                    if stats:
+                        data[scene]['lastBuildGlDraws']=stats['lastDraws']
+                        data[scene]['lastBuildTriangles']=stats['lastTriangles']
+                        data[scene]['stadiumBuilds']=stats['frames']
                     print(tier,scene,data[scene]['fps'],flush=True)
                 results['tiers'][tier]=data
                 (out/'metrics.json').write_text(json.dumps(results,indent=2)+'\n')

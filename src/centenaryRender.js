@@ -212,6 +212,96 @@ function stadiumRenderer(canvas, scene, images) {
       }
     return true;
   }
+  // For software GL, a head turn needs only a new projection until a corner
+  // ray leaves the previously shaded frustum. All rays start at the same eye.
+  // Walking, switching seats, changing light or editing a sign invalidates it.
+  function stadiumTurnCache(gl, program) {
+    const vertex = `
+  out vec2 p;
+  void main(){
+     p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);
+     gl_Position=vec4(p,0.,1.);
+  }`;
+    const shader = program(
+      vertex,
+      `
+    in vec2 p;
+    uniform sampler2D lastFrame;
+    uniform vec3 forward,right,above,oldForward,oldRight,oldAbove;
+    out vec4 color;
+    void main(){
+      vec3 v=forward+right*p.x+above*p.y;
+      vec2 xy=vec2(dot(v,oldRight),dot(v,oldAbove))/dot(v,oldForward);
+      color=texture(lastFrame,xy*.5+.5);
+    }`,
+    );
+    const surface = gl.createTexture(),
+      target = gl.TEXTURE_2D;
+    gl.useProgram(shader);
+    gl.uniform1i(gl.getUniformLocation(shader, "lastFrame"), 7);
+    gl.activeTexture(gl.TEXTURE7);
+    gl.bindTexture(target, surface);
+    gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(target, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(target, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    const { dot, add, mul } = OfficeMath;
+    const set = (name, axis, d = 1) =>
+      gl.uniform3fv(gl.getUniformLocation(shader, name), mul(axis, d));
+    let held, cacheKey;
+    function fits(cam, k) {
+      if (!held || cacheKey !== k) return false;
+      for (let i of [-1, 1])
+        for (let j of [-1, 1]) {
+          const ray = add(
+            cam.f,
+            add(
+              mul(cam.right, i * cam.lens[0]),
+              mul(cam.above, j * cam.lens[1]),
+            ),
+          );
+          const z = dot(held.f, ray);
+          if (
+            z <= 0 ||
+            Math.abs(dot(held.right, ray)) > z * held.lens[0] * 0.995 ||
+            Math.abs(dot(held.above, ray)) > z * held.lens[1] * 0.995
+          )
+            return false;
+        }
+      return true;
+    }
+    function widen(cam) {
+      const fov = (Math.atan(cam.lens[1] * 2.24) * 360) / Math.PI;
+      return stadiumCamera(
+        cam.eye,
+        add(cam.eye, cam.f),
+        fov,
+        cam.lens[0] / cam.lens[1],
+      );
+    }
+    function save(cam, k) {
+      const { width, height } = gl.canvas;
+      gl.activeTexture(gl.TEXTURE7);
+      gl.bindTexture(target, surface);
+      gl.copyTexImage2D(target, 0, gl.RGB, 0, 0, width, height, 0);
+      held = cam;
+      cacheKey = k;
+    }
+    function show(cam) {
+      gl.useProgram(shader);
+      gl.disable(gl.DEPTH_TEST);
+      set("forward", cam.f);
+      set("right", cam.right, cam.lens[0]);
+      set("above", cam.above, cam.lens[1]);
+      set("oldForward", held.f);
+      set("oldRight", held.right, 1 / held.lens[0]);
+      set("oldAbove", held.above, 1 / held.lens[1]);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    return { fits, widen, save, show };
+  }
+
+  let turning;
   function render(cam, match, opts = {}) {
     const eye = cam.eye,
       weather = opts.weather || Look.cfg.preset;
@@ -228,6 +318,7 @@ function stadiumRenderer(canvas, scene, images) {
       revision,
       weather,
       opts.people,
+      opts.turn,
       opts.omit,
       opts.corner,
       opts.cut,
@@ -239,8 +330,28 @@ function stadiumRenderer(canvas, scene, images) {
     if (key === last) return false;
     record.frames++;
     last = key;
-    const { sun, cover, exposure, night } = centenaryLight(weather);
     gl.viewport(0, 0, canvas.width, canvas.height);
+    const original = cam;
+    let frameKey;
+    if (opts.turn) {
+      turning ??= stadiumTurnCache(gl, program);
+      frameKey = [
+        ...eye,
+        canvas.width,
+        canvas.height,
+        weather,
+        revision,
+        opts.away,
+        opts.seat,
+      ].join("/");
+      if (turning.fits(cam, frameKey)) {
+        turning.show(cam);
+        record.draws = 1;
+        return true;
+      }
+      cam = turning.widen(cam);
+    }
+    const { sun, cover, exposure, night } = centenaryLight(weather);
     gl.disable(gl.BLEND);
     gl.enable(gl.DEPTH_TEST);
     gl.depthMask(true);
@@ -317,6 +428,11 @@ function stadiumRenderer(canvas, scene, images) {
     gl.depthMask(true);
     gl.bindVertexArray(null);
     gl.disable(gl.BLEND);
+    if (opts.turn) {
+      turning.save(cam, frameKey);
+      turning.show(original);
+      record.draws++;
+    }
     record.lastDraws = record.draws;
     record.lastTriangles = record.primitives;
     return true;
@@ -409,11 +525,14 @@ function stadiumPass() {
       lastView = current;
     }
     const moving = g.auto || performance.now() < settle;
-    const budget = moving
-      ? renderer.software
-        ? 82000
-        : [278000, 414000, 822000, 1120000][Look.q]
-      : [510000, 945000, 1860000, 2600000][Look.q];
+    opts.turn = !!(renderer.software && opts.people && moving);
+    const budget = opts.turn
+      ? 187000
+      : moving
+        ? renderer.software
+          ? 82000
+          : [278000, 414000, 822000, 1120000][Look.q]
+        : [510000, 945000, 1860000, 2600000][Look.q];
     const factor = Math.min(pixels, Math.sqrt(budget / (w * h)));
     const width = Math.round(w * factor),
       height = Math.round(h * factor);

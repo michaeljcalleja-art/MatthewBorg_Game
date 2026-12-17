@@ -5,7 +5,7 @@
     content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"
   /><title>Matthew • Stay on the Bench</title>
 
-  <link rel="preload" href="match-e7f5636af902.js" as="script" />
+  <link rel="preload" href="match-32c732978b0e.js" as="script" />
   <style>
     @font-face {
       font-family: A;
@@ -800,6 +800,12 @@
       border-color: #7afddc;
       color: #7afddc;
     }
+    #views:has(#otherBench:not([hidden])) #compass {
+      cursor:pointer;
+      color:#adffe5;
+      border:1px solid #5dd7bb82;
+      padding:9px 11px;
+    }
     #compass {
       position: absolute;
       top: calc(100% + 6px);
@@ -1560,7 +1566,7 @@
         <button id="squad" title="Talk to anyone · F">Squad</button>
         <button id="otherBench" hidden title="Switch seated viewpoint">Away view</button>
         <button id="motion" hidden title="Use your phone to look around">Gyro</button>
-        <small id="compass" hidden></small>
+        <small id="compass" hidden role="button" title="Switch between your seat and the end seat · Drag to look · Pinch or scroll to zoom"></small>
       </div>
       <div id="strip" hidden aria-live="polite">
         <small id="stripTitle"></small>
@@ -1631,6 +1637,6 @@
     </nav>
     <div id="shade" hidden><article id="panel"></article></div>
 
-    <script src="match-e7f5636af902.js"></script>
+    <script src="match-32c732978b0e.js"></script>
   </body>
 </html>

@@ -39,12 +39,13 @@ function pitch() {
   let highCamera = false;
   let bench;
   const centenary = stadiumPass();
-  function architecture(g, view, opts = {}) {
+  function architecture(g, view, opts = {}, cast) {
     const frame = centenary(c, W, H, ratio, g, view, opts);
     if (!frame) return false;
-    plate(["centenary", ...frame.id], () =>
-      c.drawImage(frame.canvas, 0, 0, W, H),
-    );
+    plate(["centenary", ...frame.id, !!cast, Look.serial], () => {
+      c.drawImage(frame.canvas, 0, 0, W, H);
+      if (cast) cast(true, 0, true);
+    });
     return true;
   }
   function walkingCamera(x, z) {
@@ -617,7 +618,13 @@ function pitch() {
         const d = CentenarySpec.dugout,
           a = g.yaw - Math.PI;
         const tilt = ((g.lookPitch || 0) * Math.PI) / 180;
-        const seat = g.awayView ? 8 : stadiumSeat(g);
+        const seat = g.endSeat
+          ? g.awayView
+            ? d.seats - 1
+            : 0
+          : g.awayView
+            ? 8
+            : stadiumSeat(g);
         const eye = [
           stadiumSeatX(g.awayView ? 0 : 1, seat),
           d.eye,
@@ -992,6 +999,36 @@ function pitch() {
       }
       let index = stadiumSeat(g),
         row = stadiumBench(index);
+      function neighbours(real, clock, outer = false) {
+        for (let i of benchCrew) {
+          if (real && outer !== Math.abs(row.indexOf(i) - index) > 1) continue;
+          let p = castList[i];
+          const offset = real
+            ? (row.indexOf(i) - index) * CentenarySpec.dugout.seatPitch
+            : p[1] - g.x;
+          if (Math.abs(offset * k) > W / 2 + 0.41 * k) continue;
+          Cast.draw(
+            c,
+            W / 2 + offset * k,
+            base,
+            k,
+            p[3],
+            seatPose(i),
+            benchClock(i, clock),
+            i === 23
+              ? 0.31
+              : i === 24
+                ? -0.26
+                : i % 4 === 2
+                  ? -0.24
+                  : i % 3 === 0
+                    ? 0.22
+                    : 0,
+            p[4],
+            0.03,
+          );
+        }
+      }
       if (seatedHere && !g.venue) {
         const d = CentenarySpec.dugout;
         const x = stadiumSeatX(1, index) + (chatting ? 0.5 * d.seatPitch : 0);
@@ -1008,7 +1045,10 @@ function pitch() {
           W / H,
           1 - (2 * (foot - y * size)) / H,
         );
-        surveyed = architecture(g, cam);
+        // The two immediate neighbours breathe on their own clocks. The
+        // outer row shares the cached plate, avoiding a full GL readback
+        // for every change in a substitute's seated pose.
+        surveyed = architecture(g, cam, {}, chatting ? null : neighbours);
       }
       if (seatedHere && !surveyed) {
         skies[g.venue] ??= load("ground" + g.venue + ".jpg");
@@ -1141,33 +1181,7 @@ function pitch() {
             g.sceneTime,
           );
       } else {
-        for (let i of benchCrew) {
-          let p = castList[i];
-          const offset = surveyed
-            ? (row.indexOf(i) - index) * CentenarySpec.dugout.seatPitch
-            : p[1] - g.x;
-          if (Math.abs(offset * k) > W / 2 + 0.41 * k) continue;
-          Cast.draw(
-            c,
-            W / 2 + offset * k,
-            base,
-            k,
-            p[3],
-            seatPose(i),
-            benchClock(i, t),
-            i === 23
-              ? 0.31
-              : i === 24
-                ? -0.26
-                : i % 4 === 2
-                  ? -0.24
-                  : i % 3 === 0
-                    ? 0.22
-                    : 0,
-            p[4],
-            0.03,
-          );
-        }
+        neighbours(surveyed, t);
         Cast.draw(
           c,
           W / 2,
