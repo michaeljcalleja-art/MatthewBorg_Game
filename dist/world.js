@@ -1,5 +1,5 @@
-function world(){
-const T=THREE,scene=new T.Scene(),cam=new T.PerspectiveCamera(53,1,.05,240),renderer=new T.WebGLRenderer({antialias:true}),pi=Math.PI
+function world(canvas){
+const T=THREE,scene=new T.Scene(),cam=new T.PerspectiveCamera(53,1,.05,240),renderer=new T.WebGLRenderer({canvas,antialias:true}),pi=Math.PI
 $('game').prepend(renderer.domElement)
 function size(){cam.aspect=innerWidth/innerHeight;cam.fov=cam.aspect<1?64:50;cam.updateProjectionMatrix();renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight)}
 size();addEventListener('resize',size)
@@ -8,7 +8,11 @@ function put(p,o,x,y,z){p.add(o);o.position.set(x,y,z);return o}
 function group(p,x,y,z){return put(p,new T.Group(),x,y,z)}
 function mesh(p,c,x,y,z,w,h,d,g=cube){let m=typeof c==='object'?c:(mats[c]??=new T.MeshStandardMaterial({color:c})),o=put(p,new T.Mesh(g,m),x,y,z);o.scale.set(w,h,d);return o}
 scene.background=new T.Color(0x82acdb)
-scene.add(new T.HemisphereLight(0xfff6ee,0xb0b6aa,1.65));put(scene,new T.DirectionalLight(0xffd09b,2.1),7,6,-4)
+scene.add(new T.HemisphereLight(0xfff6ee,0xb0b6aa,1.38));let sun=put(scene,new T.DirectionalLight(0xffdfa3,2.45),-10,11,-8)
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap
+sun.castShadow=true;sun.shadow.mapSize.set(1024,1024)
+Object.assign(sun.shadow.camera,{left:-13,right:13,top:13,bottom:-13,near:.2,far:43});sun.shadow.normalBias=.018
+scene.fog=new T.FogExp2(0xffdfbb,.006)
 let skies=[0,1].map(i=>{let tex=new T.TextureLoader().load('ground'+i+'.jpg');tex.colorSpace=T.SRGBColorSpace;return tex})
 let stand=mesh(scene,new T.MeshBasicMaterial({map:skies[0]}),0,14.8,-65,120,40,1,new T.PlaneGeometry())
 for(let s of [-1,1]){let side=mesh(scene,stand.material,s*120,14.8,-65,120,40,1,new T.PlaneGeometry());side.scale.x=-120;stand.material.side=T.DoubleSide}
@@ -20,8 +24,11 @@ for(let x=-51;x<=51;x+=3)mesh(fence,0x3e5364,x,1.02,0,.085,2.04,.085)
 for(let y of [.36,1.96])mesh(fence,0x607b8e,0,y,0,102,.07,.07)
 let tex=document.createElement('canvas');tex.width=tex.height=512;let ctx=tex.getContext('2d')
 for(let i=0;i<512*512;i++){let k=Math.random()*47+(i%512>256?14:0);ctx.fillStyle='rgb('+(52+k)+','+(94+k)+','+(25+k*.6)+')';ctx.fillRect(i%512,i>>9,1,1)}
-let grass=new T.CanvasTexture(tex);grass.colorSpace=T.SRGBColorSpace;grass.wrapS=grass.wrapT=T.RepeatWrapping;grass.repeat.set(14,7);grass.anisotropy=4
-mesh(scene,new T.MeshLambertMaterial({map:grass}),0,-.06,-28,140,.12,76)
+let grass=new T.CanvasTexture(tex)
+let turf=new Image();turf.onload=()=>{ctx.globalAlpha=.85;ctx.drawImage(turf,0,0,512,512);ctx.globalAlpha=1;ctx.globalCompositeOperation='overlay';ctx.fillStyle='#65a643';ctx.fillRect(0,0,512,512);ctx.fillStyle='#aeae99';ctx.fillRect(0,0,256,512);grass.needsUpdate=true};turf.src='turf.jpg'
+grass.colorSpace=T.SRGBColorSpace;grass.wrapS=grass.wrapT=T.RepeatWrapping;grass.repeat.set(14,7);grass.anisotropy=4
+const field=mesh(scene,new T.MeshLambertMaterial({map:grass}),0,-.06,-28,140,.12,76)
+field.receiveShadow=true
 const white=0xfafafa,navy=0x122441,black=0x171925,orange=0xff5400
 function stripe(x,z,w,d){mesh(scene,white,x,.005,z,w,.01,d)}
 stripe(0,-1,110,.1);stripe(6,-33,.1,64)
@@ -64,7 +71,7 @@ mesh(elbow,suit?c:skin,0,-.134,0,.063,.312,.07,tube)
 mesh(elbow,skin,0,-.33,.01,.054,.093,.057,orb)
 limbs.push({leg,knee,arm,elbow,s})
 }
-root.rotation.y=pi
+if(z>-5)body.traverse(o=>{if(o.isMesh)o.castShadow=true});root.rotation.y=pi
 return {root,body,limbs,pose(t,speed,act){
 body.position.y=.022*speed*Math.abs(Math.sin(t))+.005*Math.sin(t*.6)
 for(let {leg,knee,arm,elbow,s} of limbs){
@@ -95,6 +102,5 @@ boss.pose(t*4,0,t>68||g.action?"rant":"");assistant.pose(t*3,0,t>74?"clap":"");l
 cam.position.set(x*.79,3.25,z+(narrow?5.1:5.35));cam.lookAt(x*.88,narrow?1.05:1.8,z-1.4)
 renderer.render(scene,cam)
 let v=new T.Vector3(tx,.53,tz).project(cam),left=(v.x+1)*innerWidth/2,top=(1-v.y)*innerHeight/2,m=$('marker')
-m.style.left=Math.min(innerWidth-76,Math.max(76,left))+'px';m.style.top=Math.min(innerHeight*(narrow?.73:.82),top)+'px'
-m.textContent=(left<60?'◀ ':top>innerHeight-55?'▼ ':'')+g.task+(left>innerWidth-60?' ▶':'')
+markTarget(g,left,top)
 }}

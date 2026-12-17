@@ -1,4 +1,5 @@
 const $=id=>document.getElementById(id),clamp=(n,l,h)=>Math.min(h,Math.max(l,n))
+let raf
 let g,draw,active=false,muted=false,venue=0,ac,keys={},jx=0,jz=0,drag=null,last=0
 const grounds=['Centenary Stadium · Ta’ Qali','Victor Tedesco Stadium · Ħamrun']
 const incidents=[
@@ -22,29 +23,36 @@ function say(msg,vocal=true){$('line').hidden=false;$('line').textContent=msg;g.
 if(vocal&&!muted&&window.speechSynthesis){speechSynthesis.cancel();let u=new SpeechSynthesisUtterance(msg);u.lang='en-GB';u.pitch=.9;let voices=speechSynthesis.getVoices().filter(v=>v.lang==='en-GB');u.voice=voices.find(v=>/Daniel|George|Ryan|Arthur|Male\b/.test(v.name))||voices[0]||null;speechSynthesis.speak(u)}}
 $('sound').onclick=()=>{muted=!muted;if(muted)window.speechSynthesis?.cancel();audioIcon();beep(550)}
 $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{if(active)pauseGame();else modal('Full screen','On this device, use your browser’s Add to Home Screen option for a larger view.','Back',home)}}
-function modal(title,body,label,fn,back=false){active=false;reset();$('shade').hidden=false;$('panel').innerHTML='<small><b>SWIEQI UNITED FC</b></small><h2>'+title+'</h2><p>'+body+'</p><button class=primary id=go>'+label+'</button>'+(back?'<button id=back>Title screen</button>':'');$('go').onclick=fn;if(back)$('back').onclick=home}
+function modal(title,body,label,fn,back=false){active=false;cancelAnimationFrame(raf);reset();$('shade').hidden=false;$('panel').innerHTML='<small><b>SWIEQI UNITED FC</b></small><h2>'+title+'</h2><p>'+body+'</p><button class=primary id=go>'+label+'</button>'+(back?'<button id=back>Title screen</button>':'');$('go').onclick=fn;if(back)$('back').onclick=home}
 function home(){active=false;window.speechSynthesis?.cancel();$('shade').hidden=$('game').hidden=$('pause').hidden=true;$('home').hidden=false;document.body.append($('nav'))}
 $('help').onclick=()=>modal('How to play','Survive 90 match minutes in 90 seconds. Use <b>WASD, arrows or the joystick</b> to move Matthew. Stay inside the dashed box. Step into each turquoise ring to cool down.<br><br><b>C · Clap</b> or <b>B · Berate</b> to vent. Wait until the ref looks away. He can still hear you shout!<br><br>Full rage triggers an outburst. Full suspicion earns a booking. Two yellows and you’re off. Press Esc or Ⅱ to pause.','Kick off',choose,true)
 function choose(){modal('Choose a ground','Play as Matthew, club secretary. Keep him in the technical area for 90 minutes.','Centenary · Ta’ Qali',()=>{venue=0;start()},true);let b=document.createElement('button');b.textContent=grounds[1];b.onclick=()=>{venue=1;start()};$('back').before(b)}
 $('venue').onkeydown=e=>{if(e.key==='Enter')choose()};$('start').onclick=choose;$('venue').onclick=choose
 function start(){
-if(!draw){try{draw=world()}catch(e){console.error(e);modal('3D unavailable','This browser could not start WebGL. Try opening the game in Chrome or Safari with hardware acceleration enabled.','Back',home);return}}
+if(!draw){try{
+ let probe=document.createElement('canvas')
+ if(typeof THREE!=='undefined'&&probe.getContext('webgl2')){
+  try{draw=world(probe)}catch{probe.remove()}
+ }
+ if(!draw)draw=pitch()
+}catch(e){console.error(e);modal('3D unavailable','This browser could not start WebGL. Try opening the game in Chrome or Safari with hardware acceleration enabled.','Back',home);return}}
 if(window.AudioContext){ac??=new AudioContext();ac.resume()}
 window.speechSynthesis?.cancel()
 g={t:0,x:0,z:3,tx:-3,tz:1.4,task:'COOL DOWN',rage:32,ref:0,watch:true,action:'',booking:0,cards:0,goals:0,next:0,angle:Math.PI,until:0,cool:0,story:'Move with WASD, arrows or joystick. Reach the turquoise ring.',cause:'',hits:0,venue}
 $('home').hidden=true;$('game').hidden=$('pause').hidden=false;$('game').append($('nav'));$('line').hidden=true;beep(1800,.45);resume()
 }
-function resume(){$('shade').hidden=true;active=true;last=performance.now();requestAnimationFrame(frame)}
+function resume(){reset();$('shade').hidden=true;active=true;last=performance.now();raf=requestAnimationFrame(frame)}
 function pauseGame(){if(!active)return;window.speechSynthesis?.cancel();modal('Match paused',grounds[venue]+'<br><br>Move into the rings to lower rage. Stay inside the dashed lines. Clap when the ref looks away. Berating always raises suspicion.','Resume',resume,true)}
 $('pause').onclick=pauseGame
-function reset(){keys={};jx=jz=0;drag=null;$('stick').style.transform=''}
+function reset(){keys={};releaseStick()}
+function releaseStick(e){if(e&&e.pointerId!==drag)return;jx=jz=0;drag=null;$('stick').style.transform=''}
 window.onblur=()=>{reset();pauseGame()}
 document.onvisibilitychange=()=>{if(document.hidden)pauseGame()}
-onkeydown=e=>{let k=e.key.toLowerCase();if(e.repeat)return;if(k==='escape'){if(active)pauseGame();else if(!$('game').hidden&&$('go')?.textContent==='Resume')resume()}if(!active)return;keys[k]=1;if(k==='c'||k==='b')vent(k)}
+onkeydown=e=>{let k=e.key.toLowerCase();if(e.repeat)return;if(k==='escape'){if(active)pauseGame();else if(!$('game').hidden&&$('go')?.textContent==='Resume')resume()}if(!active||e.ctrlKey||e.metaKey||e.altKey)return;if(k.startsWith('arrow'))e.preventDefault();keys[k]=1;if(k==='c'||k==='b')vent(k)}
 onkeyup=e=>delete keys[e.key.toLowerCase()]
 function move(e){if(drag!==e.pointerId)return;let r=$('joy').getBoundingClientRect(),x=e.clientX-r.left-r.width/2,z=e.clientY-r.top-r.height/2,d=Math.max(32,Math.hypot(x,z));jx=x/d;jz=z/d;$('stick').style.transform='translate('+jx*30+'px,'+jz*30+'px)'}
-$('joy').onpointerdown=e=>{drag=e.pointerId;$('joy').setPointerCapture(drag);move(e)}
-$('joy').onpointermove=move;$('joy').onlostpointercapture=reset
+$('joy').onpointerdown=e=>{if(drag!==null||!active)return;drag=e.pointerId;$('joy').setPointerCapture(drag);move(e)}
+$('joy').onpointermove=move;$('joy').onpointerup=$('joy').onpointercancel=$('joy').onlostpointercapture=releaseStick
 $('clap').onclick=()=>vent('c');$('rant').onclick=()=>vent('b')
 function vent(k){if(!active||g.cool>0||g.booking>0)return
 let clap=k==='c';g.action=clap?'clap':'rant';g.cool=2.4;g.rage=Math.max(0,g.rage-(clap?24:50));g.ref+=clap?(g.watch?57:0):(g.watch?100:29)
@@ -60,9 +68,10 @@ let dx=jx+(keys.d||keys.arrowright||0)-(keys.a||keys.arrowleft||0),dz=jz+(keys.s
 g.x=clamp(g.x+dx*v,-6.4,6.4);g.z=clamp(g.z+dz*v,-1.6,5.45)
 let ang=d>.1?Math.atan2(dx,dz):Math.PI
 g.angle+=Math.atan2(Math.sin(ang-g.angle),Math.cos(ang-g.angle))*Math.min(1,dt*11)
-let outside=g.z<0||g.z>5||Math.abs(g.x)>6
+
 if(g.t>68&&g.t<74){g.x=clamp(g.x+.98*dt,-6.4,6.4);g.story='8–0. Their bench calls it luck. Move LEFT to resist!'}
 if(g.t>34&&g.t<38){g.z=Math.max(-1.6,g.z-dt*.86);g.story='Penalty denied! Pull BACK from the pitch!'}
+let outside=g.z<0||g.z>5||Math.abs(g.x)>6
 g.rage+=dt*(1.45+g.t*.012)
 if(outside){g.ref+=dt*(g.z<-1?85:39);g.cause='Invading the pitch in a blazer. No warm-up, no shin pads, no invitation.'}
 else if(g.ref<100)g.ref=Math.max(0,g.ref-dt*1.65)
@@ -71,11 +80,11 @@ g.hits++;g.tx=(g.tx<0?1:-1)*(2+Math.random()*3);g.tz=.95+Math.random()*3;g.task=
 if(g.rage>=100){g.ref=100;g.rage=32;g.action='rant';g.cool=2.4;g.cause='Lost his temper and demanded a parliamentary inquiry into a throw-in.';say('This is a constitutional bloody crisis!')}
 if(g.ref>=100&&g.booking<=0){g.cards++;g.booking=2.6;g.ref=0;beep(2100,.5);if(g.cards===1)say('Yellow card · One more and you’re off!',false)}
 draw(g,dt,Math.min(d,1),g.angle)
-$('hud').innerHTML=Math.floor(g.t)+'′ &nbsp; SWI &nbsp;<b>'+g.goals+' – 0</b>&nbsp; VIS '+(g.cards?'🟨':'')
+$('hud').innerHTML=Math.min(90,Math.floor(g.t))+'′ &nbsp; SWI &nbsp;<b>'+g.goals+' – 0</b>&nbsp; VIS '+(g.cards?'🟨':'')
 $('ref').value=g.ref;$('rage').value=g.rage
 $('event').innerHTML='<small style="color:'+(outside||g.watch?'#ff9767':'#55ffe1')+'">'+(outside?'Get back inside the dashed box!':g.watch?'Ref watching · Stay calm':'Ref looking away · Safe to clap')+'</small><br>'+g.story
 $('line').hidden=g.t>g.until
 $('clap').disabled=$('rant').disabled=g.cool>0||g.booking>0
 if(g.cards>=2)end(false);else if(g.t>=90)end(true)
 }
-function frame(now){if(!active)return;step(Math.max(0,Math.min(.1,(now-last)/1000)));last=now;if(active)requestAnimationFrame(frame)}
+function frame(now){if(!active)return;step(Math.max(0,Math.min(.1,(now-last)/1000)));last=now;if(active)raf=requestAnimationFrame(frame)}
