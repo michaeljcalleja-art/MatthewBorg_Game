@@ -93,6 +93,8 @@ const Hearing = (() => {
       aspect,
       portrait,
       compact,
+      headroom,
+      gateFit,
       scale = 1,
       last = 0,
       ticket = 0,
@@ -100,6 +102,8 @@ const Hearing = (() => {
       spent = 0;
     const pointers = new Map();
     let frozen = false;
+    let stalled = false,
+      slowFrames = 0;
     let transition = 0.49,
       sliding = null,
       cardHidden = false;
@@ -107,7 +111,7 @@ const Hearing = (() => {
       const w = set.clientWidth,
         h = set.clientHeight;
       if (!w || !h) return;
-      portrait = w < h;
+      portrait = w <= h;
       compact = !portrait && h < 530;
       const tools = $("officeTools");
       tools.style.top =
@@ -116,17 +120,35 @@ const Hearing = (() => {
           : "";
       width = compact ? w - meeting.offsetWidth : w;
       heightPx = portrait ? h - meeting.offsetHeight : h;
-      heightPx = Math.max(155, heightPx);
+      heightPx = Math.max(1, heightPx);
+      // Reserve the header only where it crosses the speaker. Leave the
+      // dialogue in place on wide screens and protect the chin above it.
+      const edge = Math.min(width, heightPx);
+      const header =
+        tools.offsetLeft + tools.offsetWidth > width / 2 - edge * 0.19
+          ? tools.offsetTop + tools.offsetHeight + 13
+          : 0;
+      const bottom = compact || portrait ? heightPx : meeting.offsetTop;
+      headroom = Math.max(header, 0.075 * edge + (heightPx - edge) * 0.52);
+      gateFit = Math.max(1, Math.min(edge, (bottom - headroom) / 0.66));
       aspect = width / heightPx;
       cv.style.width = width + "px";
       cv.style.height = heightPx + "px";
-      const maxArea =
-        (cv.dataset.backend === "software"
-          ? 390000
-          : [730000, 1480000, 2500000, 3650000][Look.q]) * scale;
+      // Preserve the portrait resolution through the dialogue. On large
+      // screens limit the WebGL framebuffer to UHD. The software path also
+      // stores colour, depth and a second copy of both for the static room.
+      const close = mode === "speaker" || mode === "justin" || mode === "matt";
+      const gpu = cv.dataset.backend === "webgl";
+      const maxArea = gpu
+        ? close
+          ? 8294400
+          : [730000, 1480000, 2500000, 3650000][Look.q] * scale
+        : close
+          ? 2100000
+          : 390000 * scale;
       const d = Math.min(
         devicePixelRatio || 1,
-        [2, 2.65, 3, 3][Look.q],
+        close ? [2, 3, 3, 3][Look.q] : [2, 2.65, 3, 3][Look.q],
         Math.sqrt(maxArea / (width * heightPx)),
       );
       let W = Math.round(width * d),
@@ -140,15 +162,6 @@ const Hearing = (() => {
       const tight = portrait || compact;
       let viewMode =
         mode === "speaker" ? (stage === 1 ? "matt" : "justin") : mode;
-      const shift = portrait
-        ? heightPx < 360
-          ? -0.35
-          : heightPx < 423
-            ? -0.256
-            : -0.148
-        : compact
-          ? -0.13
-          : 0.092;
       if (viewMode === "file")
         return {
           eye: [0.004, 1.242, 0.135],
@@ -188,19 +201,30 @@ const Hearing = (() => {
         ? 0.049 *
           Math.sin(Math.min(1, (elapsed - entered) * 0.44) * Math.PI * 0.5)
         : 0;
-      const lateral = portrait ? -0.402 : compact ? -0.467 : -0.444;
+      // Fit the 24 mm gate to the short edge with an 85 mm portrait lens.
+      // Keep exactly the same camera pose in portrait and landscape. Sensor
+      // shift creates room for the controls without distorting perspective.
       const sway =
         cv.dataset.backend === "webgl" && Look.cfg.cinema
           ? 0.006 * Math.sin(elapsed * 0.78)
           : 0;
+      const eye = [
+        -0.695 + sway,
+        1.362 + sway,
+        d * ((m ? 1.66 : 2.035) - move),
+      ];
+      const focus = [m ? -0.075 : -0.022, 1.182, -0.594 * d];
+      const magnification = (stage === 2 ? 1.025 : 1) / zoom;
+      const focal = (85 / 24) * gateFit * magnification;
+      // Bind-pose crown clearance above the aim point, in metres. Shift
+      // from its projected height instead of scaling either axis separately.
+      const distance = Math.hypot(...OfficeMath.sub(eye, focus));
+      const crown = (focal * (m ? 0.29 : 0.286)) / distance;
       return {
-        eye: [lateral + sway, 1.356 + sway, d * (1.24 - move)],
-        focus: [m ? -0.018 : 0.015, 1.103, -0.74 * d],
-        fov:
-          (tight ? Math.max(30, 22.8 / aspect) : 31.7) *
-          (stage === 2 ? 0.939 : 1) *
-          zoom,
-        shift: stage === 2 ? shift - 0.044 : shift,
+        eye,
+        focus,
+        fov: (360 / Math.PI) * Math.atan((0.5 * heightPx) / focal),
+        shift: 1 - (2 * (headroom + crown)) / heightPx,
       };
     }
     function position() {
@@ -248,7 +272,18 @@ const Hearing = (() => {
       // If WebGL is emulated, use the lighter triangle renderer for this
       // meeting. Switching preserves the camera and the exact dialogue beat.
       let wait = renderer.backlog?.() || 0;
-      if (wait > 440 && !test) {
+      // A single slow shader compilation, wake or rotation must not
+      // permanently remove WebGL lighting. Count distinct stalled frames.
+      if (wait > 440 && !stalled) {
+        stalled = true;
+        slowFrames++;
+      }
+      if (!wait) {
+        if (!stalled) slowFrames = 0;
+        stalled = false;
+      }
+      if (!test && (wait > 2200 || slowFrames >= 3)) {
+        slowFrames = 0;
         renderer.destroy();
         fallback();
         installInput();
@@ -261,7 +296,7 @@ const Hearing = (() => {
           sliding = null;
           if (!stage) {
             const line = caught();
-            linePose={line:officeLine(line)};
+            linePose = { line: officeLine(line) };
             entered = elapsed;
             duration = line.split(" ").length / 2.8;
             change("speaker", true);
@@ -274,8 +309,8 @@ const Hearing = (() => {
         renderer.upload[0](textures[0]);
       }
       let beat = elapsed - entered;
-      justin.animate(elapsed, beat, stage, cheeky, duration - beat,linePose);
-      matt.animate(elapsed, beat, stage, cheeky, duration - beat,linePose);
+      justin.animate(elapsed, beat, stage, cheeky, duration - beat, linePose);
+      matt.animate(elapsed, beat, stage, cheeky, duration - beat, linePose);
       camera = position();
       renderer.render(camera);
     }
@@ -334,6 +369,7 @@ const Hearing = (() => {
         mode === "room" || mode === "orbit",
       );
       set.dataset.view = view;
+      resize();
       $("officeHint").textContent = file
         ? "Tap the file to put it back"
         : "Drag to look around";
@@ -341,7 +377,7 @@ const Hearing = (() => {
     }
     function page(which, answer, words) {
       stage = which;
-      linePose={line:officeLine(words)};
+      linePose = { line: officeLine(words) };
       cheeky = answer;
       entered = elapsed;
       duration = Math.max(2.25, words.split(" ").length / 2.8);
@@ -456,6 +492,7 @@ const Hearing = (() => {
       });
     }
     on(window, "resize", resize);
+    on(window, "orientationchange", resize);
     const observer = new ResizeObserver(() => {
       resize();
       render();
