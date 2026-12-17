@@ -12,7 +12,7 @@ function sideAt(x) {
 const castList = [
   ["Club chairman", -0.85, 4.65, 2, 0, "sit"],
   ["Team manager", 0.85, 4.65, 3, 0, "sit"],
-  ["Swieqi substitute", 2.55, 4.65, 0, 1, "sit"],
+  ["No. 18 · Striker", 2.55, 4.65, 0, 1, "sit"],
   ["Fourth official", -3.6, 1.3, 4, 3, "idle"],
   ["Swieqi captain", 3.8, 0.25, 0, 1, "idle"],
   ["Opposition coach", 12.35, 1.65, 3, 0, "idle"],
@@ -22,8 +22,28 @@ const castList = [
   ["Club treasurer", 171.45, 2, 2, 0, "idle"],
   ["Opposition keeper", 256.45, 1.3, 4, 2, "idle"],
   ["Referee", 0, -1.6, 0, 3, "idle"],
+  ["Assistant coach", -1.7, 4.65, 5, 0, "sit"],
+  ["Keeper coach", -3.4, 4.65, 6, 0, "sit"],
+  ["Physio", -4.25, 4.65, 7, 0, "sit"],
+  ["No. 10 · Playmaker", 3.4, 4.65, 4, 1, "sit"],
+  ["No. 14 · Left back", 4.25, 4.65, 8, 1, "sit"],
+  ["No. 22 · Winger", 5.1, 4.65, 9, 1, "sit"],
+  ["No. 31 · Keeper", 5.95, 4.65, 10, 1, "sit"],
+  ["No. 21 · Midfielder", 6.8, 4.65, 11, 1, "sit"],
+  ["No. 17 · Forward", 7.65, 4.65, 12, 1, "sit"],
+  ["No. 26 · Centre back", -5.95, 4.65, 13, 1, "sit"],
+  ["No. 33 · Right back", -6.8, 4.65, 14, 1, "sit"],
 ];
-const seats = [-2.55, 0, 1.7];
+const seats = [-2.55, 0, 1.7, -5.1],
+  seatMates = [12, 1, 2, 14];
+const reserves = [2, 15, 16, 17, 18, 19, 20, 21, 22],
+  technical = [12, 13, 14],
+  benchCrew = [...reserves, ...technical, 0, 1];
+function seatPose(i) {
+  return i === 1
+    ? "sit"
+    : ["sit", "relaxed", "scan", "nervous", "sit", "relaxed", "scan"][i % 7];
+}
 const exchanges = [
   [
     [
@@ -193,9 +213,97 @@ const exchanges = [
       "I can always add another six minutes.",
     ],
   ],
+  [
+    [
+      "Matt, I need the substitution board.",
+      "Here. I’ll tell the fourth official.",
+      "I’ve put his IQ on it. Hold it up.",
+      "He’s asking why both sides say zero.",
+    ],
+  ],
+  [
+    [
+      "Will you leave the keeper alone at corners?",
+      "Of course. Let him concentrate.",
+      "He flaps more than the bloody flag. Shall we tether him?",
+      "That’s my son, Matthew.",
+    ],
+  ],
+  [
+    [
+      "Are you actually injured or just wasting time?",
+      "A touch of cramp. I’ll sit down.",
+      "I’ve strained my dignity carrying this bloody club.",
+      "Ice it. For the rest of the season.",
+    ],
+  ],
+  [
+    [
+      "Shall I warm up, Matt?",
+      "Yes, we need a little invention.",
+      "Try inventing a pass that finds a team-mate.",
+      "I’ll aim for the technical area.",
+    ],
+  ],
+  [
+    [
+      "Their right winger’s quick, isn’t he?",
+      "Show him onto his weaker foot.",
+      "You’d know. You’ve watched him disappear often enough.",
+      "Fancy a race in those brogues?",
+    ],
+  ],
+  [
+    [
+      "I can beat their full back.",
+      "Good lad. Get the ball across early.",
+      "You couldn’t beat an egg with a bloody whisk.",
+      "Manager says you’re on omelette duty.",
+    ],
+  ],
+  [
+    [
+      "Any advice for the shoot-out?",
+      "Stand tall. Wait for the kick.",
+      "Take a book. At this rate their penalty lands on Tuesday.",
+      "The referee wants a word about your timing.",
+    ],
+  ],
+  [
+    [
+      "They’re man-marking me already.",
+      "Drag him wide and make room.",
+      "How touching. Someone’s finally noticed you.",
+      "I’ll put you down as my emergency contact.",
+    ],
+  ],
+  [
+    [
+      "The lino says my first touch is poor.",
+      "Let the ball do the talking.",
+      "He can see that from here but missed an entire handball?",
+      "That’s him coming over now.",
+    ],
+  ],
+  [
+    [
+      "Should we hold a high line?",
+      "Yes, step up together.",
+      "By all means. Bring a chair for their permanently offside striker.",
+      "He’d like the one you’re about to vacate.",
+    ],
+  ],
+  [
+    [
+      "Their coach says I look nervous.",
+      "Watch his winger and you’ll be fine.",
+      "His tactics are on a napkin. I’d be nervous eating there.",
+      "He’s just asked for your table number.",
+    ],
+  ],
 ];
 function nearby() {
-  if (g.sitting) return [0, 1, 2][g.seatIndex];
+  if (g.sitting) return seatMates[g.seatIndex];
   let best = Infinity,
     id = 0;
   castList.forEach((p, i) => {
@@ -208,7 +316,7 @@ function nearby() {
   return id;
 }
 function sit(index) {
-  if (!active) return;
+  if (!canPlay()) return;
   if (g.sitting) {
     g.sitting = false;
     g.z = 2.15;
@@ -220,12 +328,13 @@ function sit(index) {
     modal(
       "Take a seat",
       "Pick your spot in the home dugout. Sitting slows the rise in rage.",
-      "Quiet end",
+      "Beside the coach",
       () => take(0),
     );
     for (let [i, label] of [
-      [1, "Beside the chairman"],
+      [1, "Between the club officials"],
       [2, "Beside the players"],
+      [3, "Beside the physio"],
       [-1, "Keep standing"],
     ]) {
       let b = document.createElement("button");
@@ -235,6 +344,7 @@ function sit(index) {
     }
   } else take(index);
   function take(i) {
+    resetView();
     g.seatIndex = i;
     g.x = seats[i];
     g.z = 4.65;
@@ -246,7 +356,7 @@ function sit(index) {
   }
 }
 function travel() {
-  if (!active) return;
+  if (!canPlay()) return;
   modal(
     "Walk the ground",
     "Choose a destination. Steer at any time to take control.",
@@ -275,7 +385,7 @@ function travel() {
   }
 }
 function chat(i = nearby()) {
-  if (!active || g.booking > 0 || g.chat !== null) return;
+  if (!canPlay() || g.booking > 0) return;
   const person = castList[i],
     lines = exchanges[i];
   let n = g.turns[i] ?? Math.floor(Math.random() * lines.length);
@@ -312,8 +422,11 @@ function chat(i = nearby()) {
           : 30
       : -15;
     g.ref = clamp(g.ref + cost, 0, 100);
-    g.cause =
-      "Dissent towards the " + person[0].toLowerCase() + ". “" + sharp + "”";
+    if (risky) {
+      g.reason = "dissent";
+      g.cause =
+        "Dissent towards the " + person[0].toLowerCase() + ". “" + sharp + "”";
+    }
     say(risky ? sharp : polite);
     g.until = 0;
     $("nice").hidden = $("rude").hidden = true;
@@ -342,3 +455,52 @@ function chat(i = nearby()) {
 $("sit").onclick = () => sit();
 $("talk").onclick = () => chat();
 $("walk").onclick = travel;
+
+// A second route into bench conversations makes every seat reachable on touch.
+function squad() {
+  if (!canPlay() || g.booking > 0 || !g.sitting) return;
+  modal(
+    "Home dugout",
+    "Choose someone to talk to.",
+    "Back to the bench",
+    resume,
+  );
+  $("panel").classList.add("roster");
+  for (let [label, ids] of [
+    ["Reserves · 9", reserves],
+    ["Technical staff", technical],
+    ["Club officials", [0, 1]],
+  ]) {
+    const heading = document.createElement("h3");
+    heading.textContent = label;
+    const list = document.createElement("div");
+    list.className = "portraits";
+    $("go").before(heading, list);
+    for (let i of ids) {
+      const [name, , , id, kit] = castList[i];
+      const b = document.createElement("button"),
+        thumb = document.createElement("canvas");
+      thumb.width = 192;
+      thumb.height = 120;
+      Cast.draw(
+        thumb.getContext("2d"),
+        96,
+        407,
+        218,
+        id,
+        "idle",
+        i * 0.07,
+        i % 2 ? 0.26 : -0.26,
+        kit,
+        0.03,
+      );
+      b.append(thumb, name);
+      b.onclick = () => {
+        resume();
+        chat(i);
+      };
+      list.append(b);
+    }
+  }
+}
+$("squad").onclick = squad;

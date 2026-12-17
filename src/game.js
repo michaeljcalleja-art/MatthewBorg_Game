@@ -54,11 +54,15 @@ function say(msg, vocal = true) {
   $("line").hidden = false;
   $("line").textContent = msg;
   g.until = g.t + 3;
-  if (vocal && !muted && window.speechSynthesis) {
+  if (vocal) speak(msg);
+}
+function speak(msg, president = false) {
+  if (!muted && window.speechSynthesis) {
     speechSynthesis.cancel();
     let u = new SpeechSynthesisUtterance(msg);
     u.lang = "en-GB";
-    u.pitch = 0.9;
+    u.pitch = president ? 0.74 : 0.94;
+    u.rate = president ? 1.06 : 1;
     let voices = speechSynthesis.getVoices().filter((v) => v.lang === "en-GB");
     u.voice =
       voices.find((v) => /Daniel|George|Ryan|Arthur|Male\b/.test(v.name)) ||
@@ -69,7 +73,10 @@ function say(msg, vocal = true) {
 }
 $("sound").onclick = () => {
   muted = !muted;
-  if (muted) window.speechSynthesis?.cancel();
+  if (muted) {
+    window.speechSynthesis?.cancel();
+    if (ambient) ambient.gain.value = 0;
+  }
   audioIcon();
   beep(550);
 };
@@ -79,7 +86,7 @@ $("full").onclick = async () => {
     else await document.documentElement.requestFullscreen();
   } catch {
     if (active) pauseGame();
-    else
+    else if (!g?.hearing)
       modal(
         "Full screen",
         "On this device, use your browser’s Add to Home Screen option for a larger view.",
@@ -94,6 +101,8 @@ function modal(title, body, label, fn, back = false) {
   cancelAnimationFrame(raf);
   reset();
   $("shade").hidden = false;
+  $("panel").className = "";
+  $("panel").scrollTop = 0;
   $("panel").innerHTML =
     "<small><b>SWIEQI UNITED FC</b></small><h2>" +
     title +
@@ -111,12 +120,13 @@ function home() {
   window.speechSynthesis?.cancel();
   $("shade").hidden = $("game").hidden = $("pause").hidden = true;
   $("home").hidden = false;
+  $("office").hidden = true;
   document.body.append($("nav"));
 }
 $("help").onclick = () =>
   modal(
     "How to play",
-    "Survive 90 match minutes in 90 seconds. Use <b>WASD, arrows or the joystick</b> to move Matthew. Keep off the playing surface. Follow the mint marker to cool down.<br><br><b>E · Sit or stand</b> at the dugout. <b>T · Talk</b> to the nearest person. Choose a reply with 1 or 2. <b>G · Walk</b> to a spot around the ground.<br><br><b>C · Clap</b> or <b>B · Berate</b> to vent. Wait until the ref looks away. He can still hear you shout!<br><br>Full rage triggers an outburst. Full suspicion earns a booking. Two yellows and you’re off. Press Esc or the pause icon to pause.",
+    "Survive 90 match minutes in 90 seconds. Use <b>WASD, arrows or the joystick</b> to move Matthew. Keep off the playing surface. Follow the mint marker to cool down.<br><br><b>E · Sit or stand</b> at the dugout. <b>T · Talk</b> to the nearest person. Choose a reply with 1 or 2. <b>G · Walk</b> to a spot around the ground.<br><br><b>C · Clap</b> or <b>B · Berate</b> to vent. Wait until the ref looks away. He can still hear you shout!<br><br>Press <b>M · Mischief</b> for more ways to get into trouble. Two cautions or one red means a trip to the president’s office. Full rage triggers an outburst. Full suspicion earns a caution.<br><br>Drag the view or hold Q/R to orbit. Press V or tap 360° for a hands-free spin. Press again to reset. Open Squad while seated to talk to anyone on the bench. Esc pauses play.",
     "Kick off",
     choose,
     true,
@@ -151,7 +161,8 @@ $("start").onclick = choose;
 $("venue").onclick = choose;
 function start() {
   if (!draw) draw = pitch();
-  $("game").classList.remove("chatting");
+  $("game").classList.remove("chatting", "sequence", "hearing");
+  $("office").hidden = $("strip").hidden = true;
   $("dialogue").hidden = true;
   if (window.AudioContext)
     try {
@@ -179,6 +190,13 @@ function start() {
   window.speechSynthesis?.cancel();
   g = {
     t: 0,
+    scene: null,
+    hearing: false,
+    quips: {},
+    reason: "",
+    view: false,
+    yaw: 0,
+    auto: false,
     surprises: [
       2 + Math.floor(Math.random() * 3),
       6 + Math.floor(Math.random() * 3),
@@ -208,11 +226,12 @@ function start() {
     angle: Math.PI,
     until: 0,
     cool: 0,
-    story: "Talk to the manager or stand up and walk the touchline.",
+    story: "Meet the squad, try Mischief or drag to look around.",
     cause: "",
     hits: 0,
     venue,
   };
+  resetView();
   $("home").hidden = true;
   $("game").hidden = $("pause").hidden = false;
   $("game").append($("nav"));
@@ -242,6 +261,7 @@ function pauseGame() {
 $("pause").onclick = pauseGame;
 function reset() {
   keys = {};
+  orbitPointer = null;
   releaseStick();
 }
 function releaseStick(e) {
@@ -260,11 +280,22 @@ document.onvisibilitychange = () => {
 onkeydown = (e) => {
   let k = e.key.toLowerCase();
   if (e.repeat) return;
+  if (g?.hearing) {
+    if (!$("answerJustin").hidden && (k === "1" || k === "2")) {
+      e.preventDefault();
+      $(k === "1" ? "sorry" : "excuse").click();
+    } else if (k === "enter" && !$("officeNext").hidden) {
+      e.preventDefault();
+      $("officeNext").click();
+    }
+    return;
+  }
   if (k === "escape") {
     if (active) pauseGame();
     else if (!$("game").hidden && $("go")?.textContent === "Resume") resume();
   }
   if (!active || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (g.scene) return;
   if (g.chat !== null) {
     if (k === "1" && !g.answered) $("nice").click();
     if (k === "2" && !g.answered) $("rude").click();
@@ -274,6 +305,9 @@ onkeydown = (e) => {
     }
     return;
   }
+  if (k === "m") return mischief();
+  if (k === "v") return toggleView();
+  if (k === "f") return squad();
   if (k === "e") return sit();
   if (k === "t") return chat();
   if (k === "g") return travel();
@@ -293,7 +327,7 @@ function move(e) {
   $("stick").style.transform = "translate(" + jx * 30 + "px," + jz * 30 + "px)";
 }
 $("joy").onpointerdown = (e) => {
-  if (drag !== null || !active) return;
+  if (drag !== null || !canPlay()) return;
   drag = e.pointerId;
   $("joy").setPointerCapture(drag);
   move(e);
@@ -306,32 +340,24 @@ $("joy").onpointerup =
 $("clap").onclick = () => vent("c");
 $("rant").onclick = () => vent("b");
 function vent(k) {
-  if (!active || g.cool > 0 || g.booking > 0) return;
+  if (!canPlay() || g.cool > 0 || g.booking > 0) return;
   let clap = k === "c";
   g.action = clap ? "clap" : "rant";
   g.cool = 2.4;
   g.rage = Math.max(0, g.rage - (clap ? 24 : 50));
   g.ref += clap ? (g.watch ? 57 : 0) : g.watch ? 100 : 29;
-  g.cause = clap
-    ? "Sarcastic applause. Apparently the referee knows what irony is."
-    : g.goals === 8
-      ? "Berating the opposition bench at 8–0. A genuine threat to the result."
-      : "Offering the opposition bench some unsolicited professional development.";
-  say(
-    clap
-      ? [
-          "Oh, splendid. Absolutely bloody splendid.",
-          "Bravo, sir. A triumph of incompetence.",
-          "Magnificent. Have you considered refereeing?",
-        ][g.next % 3]
+  g.reason = clap ? "clap" : g.goals === 8 ? "eight" : "rant";
+  const quip = remark(g.reason);
+  g.cause =
+    (clap
+      ? "Sarcastic applause. "
       : g.goals === 8
-        ? "You’re eight nil down, you insufferable little bellend!"
-        : [
-            "You absolute, unmitigated buffoon!",
-            "Sit down, you pompous little shit.",
-            "I shall be putting this in the bloody minutes.",
-          ][g.next % 3],
-  );
+        ? "Berating the opposition bench at 8–0. "
+        : "Dissent. ") +
+    "“" +
+    quip +
+    "”";
+  say(quip);
 }
 function end(win) {
   beep(win ? 1750 : 290, 0.65);
@@ -339,7 +365,13 @@ function end(win) {
     win ? "Against all odds" : "Sent off!",
     win
       ? "Matthew has completed 90 minutes. The disciplinary committee has cancelled lunch."
-      : "<b>" + Math.floor(g.t) + "′ · SECOND YELLOW</b><br>" + g.cause,
+      : "<b>" +
+          Math.floor(g.t) +
+          (g.straight ? "′ · STRAIGHT RED" : "′ · SECOND YELLOW") +
+          "</b><br>" +
+          g.cause +
+          "<br><br><b>Justin’s verdict</b><br>" +
+          g.assignment,
     "Play again",
     start,
     true,
@@ -356,10 +388,20 @@ function end(win) {
     " conversations";
 }
 function step(dt) {
+  if (g.scene) {
+    sceneStep(dt);
+    return;
+  }
+  if (g.hearing) return;
   if (g.chat !== null) {
     g.sceneTime += dt;
     draw(g, dt, 0, g.angle);
     return;
+  }
+  updateView(dt);
+  if (g.ref >= 100 && g.booking <= 0) {
+    book();
+    if (g.scene) return;
   }
   g.t += dt;
   if (ambient)
@@ -400,7 +442,15 @@ function step(dt) {
       jx + (keys.d || keys.arrowright || 0) - (keys.a || keys.arrowleft || 0),
     dz = jz + (keys.s || keys.arrowdown || 0) - (keys.w || keys.arrowup || 0),
     d = Math.hypot(dx, dz);
-  if (d > 0.1) g.route = null;
+  if (d > 0.1) {
+    g.route = null;
+    if (g.view) {
+      g.auto = false;
+      const a = Math.cos(g.yaw),
+        b = Math.sin(g.yaw);
+      [dx, dz] = [dx * a + dz * b, -dx * b + dz * a];
+    }
+  }
   if (g.sitting && d > 0.2) {
     g.sitting = false;
     g.z = 2.15;
@@ -420,7 +470,7 @@ function step(dt) {
     (dt * (g.route !== null ? 5.5 : keys.shift ? 4.5 : 2.2)) / Math.max(1, d);
   if (!g.sitting) {
     g.x = wrap(g.x + dx * v);
-    g.z = clamp(g.z + dz * v, -1.6, Math.abs(g.x) < 4 ? 3.75 : 5.25);
+    g.z = clamp(g.z + dz * v, -1.6, g.x > -7.3 && g.x < 15 ? 3.75 : 5.25);
   }
   let ang = d > 0.1 ? Math.atan2(dx, dz) : g.angle;
   g.angle +=
@@ -441,7 +491,9 @@ function step(dt) {
   let who = nearby();
   let label = g.sitting ? "Stand · E" : "Sit · E";
   if ($("sit").textContent !== label) $("sit").textContent = label;
-  $("talk").disabled = g.booking > 0;
+  $("talk").disabled = $("squad").disabled = g.booking > 0;
+  $("squad").hidden = !g.sitting;
+  $("mischief").disabled = g.cool > 0 || g.booking > 0;
   let destination =
     g.route === null
       ? g.sitting
@@ -457,6 +509,7 @@ function step(dt) {
 
   g.rage += dt * (1.45 + g.t * 0.012);
   if (outside) {
+    g.reason = "invasion";
     g.ref += dt * 65;
     g.cause =
       "Invading the pitch in a blazer. No warm-up, no shin pads, no invitation.";
@@ -477,16 +530,14 @@ function step(dt) {
     g.rage = 32;
     g.action = "rant";
     g.cool = 2.4;
-    g.cause =
-      "Lost his temper and demanded a parliamentary inquiry into a throw-in.";
-    say("This is a constitutional bloody crisis!");
+    g.reason = "rage";
+    const outburst = remark("rage");
+    g.cause = "Lost his temper. “" + outburst + "”";
+    say(outburst);
   }
   if (g.ref >= 100 && g.booking <= 0) {
-    g.cards++;
-    g.booking = 2.6;
-    g.ref = 0;
-    beep(2100, 0.5);
-    if (g.cards === 1) say("Yellow card · One more and you’re off!", false);
+    book();
+    if (g.scene) return;
   }
   draw(g, dt, Math.min(d, 1), g.angle);
   let scoreboard =
@@ -518,8 +569,7 @@ function step(dt) {
   }
   $("line").hidden = g.t > g.until;
   $("clap").disabled = $("rant").disabled = g.cool > 0 || g.booking > 0;
-  if (g.cards >= 2) end(false);
-  else if (g.t >= 90) end(true);
+  if (g.t >= 90) end(true);
 }
 function frame(now) {
   if (!active) return;

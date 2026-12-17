@@ -14,33 +14,76 @@ const Cast = (() => {
       if (!r.ok) throw Error(path);
       return r;
     };
-    const loadActor = async (name, id) => {
-      let img = new Image();
-      img.src = "cast/" + name + ".jpg";
-      let file = await (await get(id + ".bin")).arrayBuffer(),
-        count = new Uint32Array(file, 0, 1)[0];
-      await img.decode();
-      let canvas = document.createElement("canvas");
-      canvas.width = 1024;
-      canvas.height = 2048;
-      let ctx = canvas.getContext("2d");
-      ctx.drawImage(img, 0, 0);
-      return {
-        vertices: new Float32Array(file, 4, count * 11),
-        indices: new Uint16Array(file, 4 + count * 44),
-        tex: ctx.getImageData(0, 0, 1024, 2048).data,
-      };
+    const atlas = async (name, size, count, cols) => {
+      const image = new Image();
+      image.src = "cast/" + name + ".jpg";
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = size;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      return Array.from({ length: count }, (_, i) => {
+        ctx.drawImage(image, -(i % cols) * size, -Math.floor(i / cols) * size);
+        return ctx.getImageData(0, 0, size, size).data;
+      });
     };
-    [info, motion, people] = await Promise.all([
-      get("motion.json").then((r) => r.json()),
-      get("motion.bin")
+    let file, bodies, heads;
+    [info, motion, file, bodies, heads] = await Promise.all([
+      get("plays.json").then((r) => r.json()),
+      get("plays.bin")
         .then((r) => r.arrayBuffer())
-        .then((b) => new Float32Array(b)),
-      Promise.all(["301", "008", "020", "016", "300"].map(loadActor)),
+        .then((b) => Float32Array.from(new Int16Array(b), (v) => v / 10000)),
+      get("squad.bin").then((r) => r.arrayBuffer()),
+      atlas("uniforms", 1024, 7, 3),
+      atlas("faces", 512, 16, 4),
     ]);
+    let offset = 0;
+    // Each squad member has separate facial geometry and a shared kit material.
+    people = [0, 1, 2, 3, 4, 5, 5, 5, 0, 0, 0, 0, 0, 0, 0, 6].map(
+      (body, id) => {
+        const [n, m] = new Uint32Array(file, offset, 2);
+        const vertices = new Float32Array(file, offset + 8, n * 11);
+        const indices = new Uint16Array(file, offset + 8 + n * 44, m);
+        offset = (offset + 8 + n * 44 + m * 2 + 3) & ~3;
+        return { vertices, indices, tex: bodies[body], head: heads[id] };
+      },
+    );
+  }
+  // Jersey numbers and crest are mapped to the shirt UVs, so they deform with the torso.
+  const badges = new Map();
+  function jersey(id, kit) {
+    if (!kit) return;
+    const number = [18, 0, 0, 0, 10, 0, 0, 0, 14, 22, 31, 21, 17, 26, 33][id];
+    if (badges.has(number)) return badges.get(number);
+    let sheet = document.createElement("canvas");
+    sheet.width = sheet.height = 256;
+    const brush = sheet.getContext("2d");
+    brush.textAlign = "center";
+    brush.fillStyle = "white";
+    brush.font = "bold 47px Arial";
+    brush.save();
+    brush.translate(128, 70);
+    brush.rotate(Math.PI);
+    brush.fillText(number, 0, 16, 65);
+    brush.restore();
+    brush.font = "bold 11px Arial";
+    brush.fillText("SWIEQI", 128, 172, 71);
+    brush.fillStyle = "#fff";
+    brush.beginPath();
+    brush.moveTo(143, 140);
+    brush.lineTo(155, 140);
+    brush.lineTo(154, 151);
+    brush.lineTo(149, 155);
+    brush.lineTo(144, 151);
+    brush.fill();
+    brush.fillStyle = "#172644";
+    brush.fillRect(146, 143, 7, 6);
+    const data = brush.getImageData(0, 0, 256, 256).data;
+    badges.set(number, data);
+    return data;
   }
   function pose(id, clip, frame, angle, scale, kit, tilt) {
-    const { vertices: v, indices: tri, tex } = people[id];
+    const { vertices: v, indices: tri, tex, head } = people[id];
+    const print = jersey(id, kit);
     const seatedGesture = clip.startsWith("sit-");
     if (seatedGesture) clip = clip.slice(4);
     const stride = info.count * 12,
@@ -85,10 +128,45 @@ const Cast = (() => {
         Y += (m[k + 4] * a + m[k + 5] * b + m[k + 6] * d + m[k + 7]) * s;
         Z += (m[k + 8] * a + m[k + 9] * b + m[k + 10] * d + m[k + 11]) * s;
       }
+      if (id === 1) {
+        X *= 1.055;
+        Y *= 1.04;
+      }
       let z = -Y * co - X * si;
       xyz[p] = ox + (X * co - Y * si) * scale;
       xyz[p + 1] = oy - (Z - z * tilt) * scale;
       xyz[p + 2] = z * scale;
+    }
+    // Average the face normals on the posed mesh before lighting. Use the
+    // depth-buffer projection for both the surface and its per-vertex light.
+    let normals = new Float32Array(xyz.length),
+      lightAt = new Float32Array(xyz.length / 3);
+    for (let j = 0; j < tri.length; j += 3) {
+      let a = tri[j] * 3,
+        b = tri[j + 1] * 3,
+        d = tri[j + 2] * 3;
+      const x = xyz[b] - xyz[a],
+        y = xyz[b + 1] - xyz[a + 1],
+        z = xyz[b + 2] - xyz[a + 2],
+        u = xyz[d] - xyz[a],
+        v = xyz[d + 1] - xyz[a + 1],
+        r = xyz[d + 2] - xyz[a + 2],
+        dx = y * r - z * v,
+        dy = z * u - x * r,
+        dz = x * v - y * u;
+      for (let l = j; l < j + 3; l++) {
+        const i = tri[l] * 3;
+        normals[i] += dx;
+        normals[i + 1] += dy;
+        normals[i + 2] += dz;
+      }
+    }
+    for (let i = 0; i < normals.length; i += 3) {
+      const x = normals[i],
+        y = normals[i + 1],
+        z = normals[i + 2],
+        inv = 1 / (Math.sqrt(x * x + y * y + z * z) || 1);
+      lightAt[i / 3] = (0.46 * x + 0.72 * y + 0.56 * z) * inv;
     }
     let depth = new Float32Array(w * h);
     depth.fill(-100000);
@@ -116,12 +194,10 @@ const Cast = (() => {
         z2 = xyz[d + 2] - z;
       let det = x1 * y2 - x2 * y1;
       if (Math.abs(det) < 0.0001) continue;
-      let nx = y1 * z2 - z1 * y2,
-        ny = z1 * x2 - x1 * z2;
-      let sun =
-        ((0.48 * nx + 0.72 * ny + 0.4 * det) * Math.sign(det)) /
-        Math.sqrt(nx * nx + ny * ny + det * det);
-      let light = 0.85 + 0.36 * Math.max(-0.45, sun);
+      let sign = Math.sign(det),
+        baseLight = sign * lightAt[A],
+        dl = sign * lightAt[B] - baseLight,
+        el = sign * lightAt[C] - baseLight;
       let u = v[A * 11 + 3],
         r = v[A * 11 + 4],
         du = v[B * 11 + 3] - u,
@@ -143,36 +219,88 @@ const Cast = (() => {
           depth[pos] = D;
           let U = u + du * f + eu * q,
             V = r + dr * f + er * q,
-            index = (((V * 1024) | 0) * 1024 + ((U * 1024) | 0)) * 4;
-          let R = tex[index],
-            G = tex[index + 1],
-            L = tex[index + 2];
-          if (
-            kit &&
-            V < 1 &&
-            ((U > 0.28 && U < 0.72 && V < 0.87) || (V > 0.3 && V < 0.55))
-          ) {
-            let lum = 0.68 + G / 510;
-            if (V < 0.3 && G > 118 && U > 0.39 && U < 0.61) {
-              R = G = L = 240;
-            } else if (kit === 1) {
-              R = 238 * lum;
-              G = 86 * lum;
-              L = 12 * lum;
-            } else if (kit === 2) {
-              R = 23 * lum;
-              G = 99 * lum;
-              L = 226 * lum;
-            } else {
-              R = 211 * lum;
-              G = 240 * lum;
-              L = 20 * lum;
+            index =
+              V >= 1
+                ? (((V * 512 - 512) | 0) * 512 + ((U * 512) | 0)) * 4
+                : (((V * 1024) | 0) * 1024 + ((U * 1024) | 0)) * 4;
+          let cloth = V >= 1 ? head : tex,
+            R = cloth[index],
+            G = cloth[index + 1],
+            L = cloth[index + 2];
+          const light =
+            0.87 + 0.35 * Math.max(-0.52, baseLight + dl * f + el * q);
+          if (kit && V < 1) {
+            const center = U > 0.302 && U < 0.698;
+            if ((center && V < 0.855) || (V > 0.31 && V < 0.56)) {
+              let lum = 0.79 + Math.min(1, G / 165) * 0.24;
+              let label =
+                print[(((V * 256) | 0) * 256 + ((U * 256) | 0)) * 4 + 3];
+              if (
+                V < 0.049 ||
+                (Math.abs(U - 0.5) > 0.166 && center) ||
+                (!center && (V < 0.332 || V > 0.535))
+              ) {
+                R = 21;
+                G = 35;
+                L = 57;
+              } else if (label > 75 && (kit === 1 || V < 0.49)) {
+                R = G = L = 246;
+              } else if (kit === 1) {
+                R = 242 * lum;
+                G = 95 * lum;
+                L = 19 * lum;
+              } else if (kit === 2) {
+                R = 24 * lum;
+                G = 90 * lum;
+                L = 193 * lum;
+              } else {
+                R = 224 * lum;
+                G = 241 * lum;
+                L = 41 * lum;
+              }
+            } else if (
+              (V < 0.21 || V > 0.86) &&
+              G > 135 &&
+              Math.abs(R - G) < 30
+            ) {
+              R = G = 27;
+              L = 41;
+            } else if (id === 4 || id === 9 || id === 12) {
+              R *= 0.81;
+              G *= 0.78;
+              L *= 0.73;
+            }
+          } else if (id >= 5 && id <= 7 && V < 1) {
+            if ((U < 0.33 || U > 0.67) && V < 0.44) {
+              let v = 8 + G * 0.19;
+              R = v;
+              G = v + 1;
+              L = v + 5;
+            } else if ((U > 0.33 && U < 0.67) || (V > 0.44 && V < 0.8)) {
+              if (G < 104) {
+                R = 14 + G * 0.18;
+                G = 69 + G * 0.49;
+                L = 142 + G * 0.89;
+              } else if (
+                R > 100 &&
+                G > 105 &&
+                L > 108 &&
+                Math.abs(U - 0.5) > 0.008
+              ) {
+                R *= 0.14;
+                G *= 0.47;
+                L *= 0.94;
+              }
+            } else if (id !== 5 && V > 0.8 && R > G + 10) {
+              R *= 1.32;
+              G *= 1.46;
+              L *= 1.55;
             }
           }
           if (id === 1 && V < 1 && R < 75 && G < 75) {
-            R *= 0.84;
+            R *= 0.78;
             G *= 1.02;
-            L *= 1.53;
+            L *= 1.36;
           }
           let n = pos * 4;
           out[n] = R * light * 1.06;
@@ -224,17 +352,52 @@ const Cast = (() => {
         ctx.stroke();
       }
     }
-    return { surface, ox, oy, scale };
+    // Hand attachment for the referee’s card and Matthew’s bottle.
+    const k = start + 56 * 12;
+    let x = m[k] * -0.615 - m[k + 1] * 0.087 + m[k + 2] * 1.012 + m[k + 3],
+      y = m[k + 4] * -0.615 - m[k + 5] * 0.087 + m[k + 6] * 1.012 + m[k + 7],
+      z = m[k + 8] * -0.615 - m[k + 9] * 0.087 + m[k + 10] * 1.012 + m[k + 11];
+    // Crop transparent margins out of the pose cache.
+    let left = w,
+      top = h,
+      right = 0,
+      bottom = 0;
+    for (let i = 0; i < xyz.length; i += 3) {
+      left = Math.min(left, xyz[i]);
+      top = Math.min(top, xyz[i + 1]);
+      right = Math.max(right, xyz[i]);
+      bottom = Math.max(bottom, xyz[i + 1]);
+    }
+    let cut = document.createElement("canvas");
+    left = Math.max(0, Math.floor(left) - 3);
+    top = Math.max(0, Math.floor(top) - 3);
+    cut.width = Math.ceil(right) - left + 4;
+    cut.height = Math.ceil(bottom) - top + 4;
+    cut.getContext("2d").drawImage(surface, -left, -top);
+    surface.width = surface.height = 1;
+    return {
+      surface: cut,
+      ox: ox - left,
+      oy: oy - top,
+      scale,
+      hx: x * co - y * si,
+      hy: -(z + (y * co + x * si) * tilt),
+    };
   }
   function draw(ctx, x, y, k, id, clip, time, angle, kit = 0, tilt = 0.22) {
-    let far = k < 66,
-      step = far ? 3 : clip === "idle" || clip === "sit" ? 4 : 2;
-    let f =
-      Math.floor(
-        ((time * 30) % info.clips[clip.replace("sit-", "")][1]) / step,
-      ) * step;
-    let a = Math.round((angle * (far ? 4 : 12)) / Math.PI),
-      scale = far ? 62 : k < 155 ? 150 : 280;
+    const motionName = clip.replace("sit-", "");
+    const length = info.clips[motionName][1];
+    if (["trip", "kick", "bottle", "tumble", "card", "whistle"].includes(clip))
+      time = Math.min(time, (length - 1) / 30);
+    let far = k < 61,
+      step = far
+        ? 3
+        : ["sit", "relaxed", "scan", "nervous", "idle"].includes(clip)
+          ? 5
+          : 2;
+    let f = Math.floor(((Math.max(0, time) * 30) % length) / step) * step;
+    let a = Math.round((angle * (far ? 4 : 12)) / Math.PI) % (far ? 8 : 24),
+      scale = far ? 62 : k < 111 ? 110 : k < 198 ? 198 : k < 320 ? 302 : 375;
     let key = [id, clip, f, a, scale, kit, tilt].join("/");
     let o = cache.get(key);
     if (!o) {
@@ -256,6 +419,7 @@ const Cast = (() => {
       o.surface.width * s,
       o.surface.height * s,
     );
+    return [x + o.hx * k, y + o.hy * k];
   }
   return {
     prepare: () =>

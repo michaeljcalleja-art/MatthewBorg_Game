@@ -3,12 +3,20 @@ function pitch() {
   const canvas = document.createElement("canvas"),
     c = canvas.getContext("2d", { alpha: false });
   $("game").prepend(canvas);
+  wireView(canvas);
   const load = (src) => {
     let i = new Image();
     i.src = src;
     return i;
   };
-  const bench = load("bench.jpg");
+  const bench = load("bench.jpg"),
+    tunnel = load("tunnel.webp");
+  for (const name of ["office", "reply", "warning"]) load(name + ".webp");
+  let yaw = 0,
+    co = 1,
+    si = 0,
+    dist = 5,
+    lastYaw;
   const skies = [0, 1].map((i) => load("ground" + i + ".jpg")),
     grass = load("turf.jpg");
   let side = 0,
@@ -39,11 +47,36 @@ function pitch() {
   resize();
   addEventListener("resize", resize);
   // Off-axis perspective frustum keeps the architecture vertical.
+  function depth(x, z) {
+    return dist - ((x - cx) * si + (z - cz + dist) * co);
+  }
   function project(x, y, z) {
-    let k = F / Math.max(0.1, cz - z);
-    return [W / 2 + (x - cx) * k, horizon + (cy - y) * k, k];
+    let k = F / Math.max(0.08, depth(x, z));
+    return [
+      W / 2 + ((x - cx) * co - (z - cz + dist) * si) * k,
+      horizon + (cy - y) * k,
+      k,
+    ];
+  }
+  // Clip polygons against the rotating camera before dividing by depth.
+  function clip(points) {
+    let result = [],
+      a = points[points.length - 1],
+      da = depth(a[0], a[2]) - 0.22;
+    for (let b of points) {
+      let db = depth(b[0], b[2]) - 0.22;
+      if (da < 0 !== db < 0) {
+        let t = da / (da - db);
+        result.push(a.map((n, i) => n + t * (b[i] - n)));
+      }
+      if (db >= 0) result.push(b);
+      a = b;
+      da = db;
+    }
+    return result;
   }
   function poly(points, color) {
+    if (yaw) points = clip(points);
     c.beginPath();
     for (let p of points) {
       let [x, y] = project(...p);
@@ -68,6 +101,22 @@ function pitch() {
     );
   }
   function circle(x, z, r, col, width = 0) {
+    if (depth(x, z) < -r) return;
+    if (yaw && width && depth(x, z) < r + 0.22) {
+      for (let i = 0; i < 48; i++) {
+        const a = (i * Math.PI) / 24,
+          b = ((i + 1) * Math.PI) / 24;
+        line(
+          x + Math.cos(a) * r,
+          z + Math.sin(a) * r,
+          x + Math.cos(b) * r,
+          z + Math.sin(b) * r,
+          r > 0.9 ? 0.1 : 0.027,
+          col,
+        );
+      }
+      return;
+    }
     c.beginPath();
     for (let i = 0; i <= 64; i++) {
       let t = (i * Math.PI) / 32,
@@ -84,7 +133,7 @@ function pitch() {
     }
   }
   function turf() {
-    let edge = project(0, 0, -66)[1],
+    let edge = horizon + (cy * F) / (cz + 66),
       grad = c.createLinearGradient(0, edge, 0, H);
     grad.addColorStop(0, "#8b9c40");
     grad.addColorStop(0.48, "#537727");
@@ -111,20 +160,26 @@ function pitch() {
         pixels = buffer.data;
         lastX = NaN;
       }
-      if (lastX !== cx || lastZ !== cz) {
+      if (lastX !== cx || lastZ !== cz || lastYaw !== yaw) {
         let w = layer.width,
           h = layer.height;
         for (let row = 0, j = 0; row < h; row++) {
           let k = (row + 0.5) / h,
             depth = (cy * F) / (k * (H - horizon)),
             scale = (depth / F) * 48,
-            base = (((cz - depth) * 48) & 511) * 512;
+            originX = (cx + (dist - depth) * si) * 48 - W * 0.5 * scale * co,
+            originZ =
+              (cz - dist + (dist - depth) * co) * 48 + W * 0.5 * scale * si,
+            stepX = (W * scale * co) / w,
+            stepZ = (-W * scale * si) / w;
           let red = 127 - 84 * k,
             green = 148 - 72 * k,
             blue = 54 - 28 * k;
           for (let i = 0; i < w; i++, j += 4) {
             let index =
-              4 * (base + (((i / w - 0.5) * W * scale + cx * 48) & 511));
+              4 *
+              (((originZ + i * stepZ) & 511) * 512 +
+                ((originX + i * stepX) & 511));
             let v = (map[index + 1] - 81) * (0.42 + 0.75 * k);
             pixels[j] = red + v;
             pixels[j + 1] = green + v;
@@ -135,6 +190,7 @@ function pitch() {
         ground.putImageData(buffer, 0, 0);
         lastX = cx;
         lastZ = cz;
+        lastYaw = yaw;
       }
       c.drawImage(
         layer,
@@ -153,8 +209,8 @@ function pitch() {
         [
           [x, 0, -66],
           [x + 5, 0, -66],
-          [x + 5, 0, cz - 0.2],
-          [x, 0, cz - 0.2],
+          [x + 5, 0, yaw ? -1 : cz - 0.2],
+          [x, 0, yaw ? -1 : cz - 0.2],
         ],
         "#fff99c12",
       );
@@ -193,13 +249,23 @@ function pitch() {
       circle(0, -53, 9.15, "#fff9", 1.4);
     }
     if (side === 0) {
-      for (let i = -6; i < 6; i += 0.65)
+      for (let i = -7.5; i < 8.2; i += 0.65)
         for (let z of [0, 5]) line(i, z, i + 0.38, z, 0.065);
       for (let i = 0; i < 5; i += 0.65)
-        for (let x of [-6, 6]) line(x, i, x, i + 0.38, 0.065);
+        for (let x of [-7.5, 8.2]) line(x, i, x, i + 0.38, 0.065);
     }
   }
   function segment(a, b, color, width) {
+    if (yaw) {
+      const da = depth(a[0], a[2]) - 0.35,
+        db = depth(b[0], b[2]) - 0.35;
+      if (da < 0 && db < 0) return;
+      if (da < 0 || db < 0) {
+        const cut = a.map((n, i) => n + ((b[i] - n) * da) / (da - db));
+        if (da < 0) a = cut;
+        else b = cut;
+      }
+    }
     let p = project(...a),
       q = project(...b);
     c.beginPath();
@@ -233,11 +299,40 @@ function pitch() {
     segment(pt(-3.66, 2.44, 0), pt(3.66, 2.44, 0), "#fff", width);
   }
   function dugout(front, center = 0) {
-    for (let i = -4; i <= 4; i++) {
+    for (let i = center ? -3 : -8; i <= (center ? 3 : 9); i++) {
       let x = center + i * 0.85,
         z = 4.65,
         u = x - 0.36,
         v = x + 0.36;
+      if (depth(x, z) < 2.3) continue;
+      if (front && co < -0.18 && bench.naturalWidth) {
+        // Project a seat-width strip of the curved shelter into each bay.
+        const slices = 14,
+          sw = (bench.naturalWidth * 0.122) / slices;
+        for (let j = 0; j < slices; j++) {
+          const u = x - 0.425 + (j * 0.85) / slices,
+            p = project(u, 0, 4.74),
+            q = project(u + 0.85 / slices, 0, 4.74);
+          const left = Math.min(p[0], q[0]),
+            width = Math.abs(p[0] - q[0]);
+          if (left > W || left + width < 0) continue;
+          let k = (p[2] + q[2]) / 2,
+            yy = (p[1] + q[1]) / 2;
+          c.drawImage(
+            bench,
+            (0.439 + (((i + 14) % 7) - 3) * 0.122) * bench.naturalWidth +
+              sw * (slices - j - 1),
+            0,
+            sw + 0.2,
+            bench.naturalHeight,
+            left,
+            yy - k * 2.07,
+            width + 0.85,
+            2.26 * k,
+          );
+        }
+        continue;
+      }
       poly(
         [
           [u, 0.48, z],
@@ -270,16 +365,16 @@ function pitch() {
         [
           [u, 0.5, z - 0.2],
           [v, 0.5, z - 0.2],
-          [v, 1.04, z - 0.3],
-          [v - 0.09, 1.14, z - 0.3],
-          [u + 0.09, 1.14, z - 0.3],
-          [u, 1.04, z - 0.3],
+          [v, 1.04, z + 0.3],
+          [v - 0.09, 1.14, z + 0.3],
+          [u + 0.09, 1.14, z + 0.3],
+          [u, 1.04, z + 0.3],
         ],
         "#de5014",
       );
       segment(
-        [u + 0.05, 1.07, z - 0.29],
-        [v - 0.05, 1.07, z - 0.29],
+        [u + 0.05, 1.07, z + 0.29],
+        [v - 0.05, 1.07, z + 0.29],
         "#ffa555",
         3,
       );
@@ -296,13 +391,21 @@ function pitch() {
     lift = 0,
     card = false,
   }) {
+    if (depth(x, z) < 2.12) return;
     let [px, py, k] = project(x, 0, z);
-    if (px < -k || px > W + k) return;
+    if (px < -k * 0.68 || px > W + k * 0.68 || py - 2 * k > H) return;
+    if (
+      id !== 1 &&
+      depth(x, z) < dist - 0.48 &&
+      Math.abs(px - W * 0.5) < 0.44 * k &&
+      py - 1.65 * k < H * 0.72
+    )
+      return;
     c.save();
     c.translate(px, py);
     c.scale(k, k);
     c.save();
-    c.transform(1, 0, 0.75, 0.21, 0, 0);
+    c.transform(1, 0, 0.68 * co - 0.5 * si, 0.21, 0, 0);
     c.fillStyle = "#0c150b65";
     c.beginPath();
     c.ellipse(0.02, 0.69, 0.22, 0.94, 0, 0, 7);
@@ -325,47 +428,69 @@ function pitch() {
       }
     } else {
       c.restore();
-      Cast.draw(c, px, py, k, id, clip, time, angle, kit, k > 85 ? 0.22 : 0.09);
+      const hand = Cast.draw(
+        c,
+        px,
+        py,
+        k,
+        id,
+        clip,
+        time,
+        angle - yaw,
+        kit,
+        k > 85 ? 0.19 : 0.09,
+      );
       if (card) {
-        c.fillStyle = "#ffe511";
-        c.fillRect(px - k * 0.05, py - k * 2.03, k * 0.12, k * 0.19);
+        cardInHand(c, hand, k, false);
       }
       return;
     }
     c.restore();
   }
   function scene(g, dt, speed, angle) {
-    const { t, watch, action } = g;
+    let { t, watch, action } = g;
+    const sc = g.scene;
+    if (sc?.id === "exit" && sc.t >= 2.25) {
+      throughTunnel(c, W, H, sc.t - 2.25, tunnel);
+      return;
+    }
+    if (sc) t += sc.t;
+    const orbit = g.view && g.chat === null && !sc;
+    yaw = orbit ? g.yaw : 0;
+    co = Math.cos(yaw);
+    si = Math.sin(yaw);
     let narrow = W < H,
       place = sideAt(g.x),
       x = place[1],
       z = g.z,
-      close = g.sitting || g.chat !== null;
+      close = (g.sitting && !orbit) || g.chat !== null;
     side = place[0];
     half = place[2];
     phase += dt * speed;
     cx = x;
-    cz = z + (narrow ? 5.6 : 5.16);
+    dist = orbit ? (narrow ? 5.95 : 5.56) : narrow ? 5.6 : 5.16;
+    cz = z + dist;
     horizon = H * (narrow ? 0.362 : 0.306);
     cy = narrow ? 2.95 : 2.67;
     const tx = x + delta(g.tx, g.x),
       tz = g.tz;
-    if (!g.sitting) {
+    if (!g.sitting || orbit) {
       let bg = skies[g.venue],
-        edge = project(0, 0, -66)[1],
+        edge = horizon + (cy * F) / (cz + 66),
         w = Math.max(W * 1.16, H * 1.78),
         bh = w / 3;
       c.fillStyle = "#89bbe3";
       c.fillRect(0, 0, W, H);
       if (bg.complete && bg.naturalWidth) {
-        let shift = (-cx * w) / 140;
-        for (let i = -1; i <= 1; i++) {
+        let shift = (-cx * w) / 140 + (yaw * w) / Math.PI;
+        shift -= Math.round(shift / (2 * w)) * w;
+        for (let i = -2; i <= 2; i++) {
           c.save();
           c.translate(
             W / 2 + shift + i * w,
             edge - bh * (g.venue ? 0.815 : 0.868),
           );
-          if (i) c.scale(-1, 1);
+          if (i % 2) c.scale(-1, 1);
           c.drawImage(bg, -w / 2, 0, w, bh);
           c.restore();
         }
@@ -375,9 +500,9 @@ function pitch() {
         goal(-52, -34, -1);
         goal(52, -34, 1);
       }
-      if (side === 0 && z > 2.2 && !close) {
-        dugout(false);
-        dugout(false, 11);
+      if (side === 0 && (z > 2.2 || orbit) && !close && !sc) {
+        dugout(orbit);
+        dugout(orbit, 11);
       }
       for (let s of [-1, 1]) {
         let a = half * s;
@@ -392,7 +517,7 @@ function pitch() {
         );
       }
 
-      if (!close && Math.abs(x - tx) < 20) {
+      if (!sc && !g.sitting && !close && Math.abs(x - tx) < 20) {
         circle(tx, tz, 0.84, "#08cbba40");
         circle(tx, tz, 0.85, "#80ffdb", 2.6);
         circle(tx, tz, 0.7 + 0.06 * Math.sin(t * 4), "#c5fff2aa", 1);
@@ -432,11 +557,16 @@ function pitch() {
             : 21 - Math.floor((i - 2) / 6) * 20 + Math.cos(t * 0.8 + i) * 5;
         match(u, v, i % 2 ? 4 : 0, 1 + (i % 2), i);
       }
+      if (sc) {
+        actors.sort((a, b) => a.z - b.z).forEach(actor);
+        incidentShot(c, W, H, sc);
+        return;
+      }
       castList.forEach(([name, u, v, id, kit, clip], i) => {
         if (
           sideAt(u)[0] !== side ||
           (close && (clip === "sit" || i === g.chat)) ||
-          (clip === "sit" && z < 2.2)
+          (clip === "sit" && z < 2.2 && !orbit)
         )
           return;
         let a = i === 11 ? 1.7 + Math.sin(t * 0.8) * 1.35 : sideAt(u)[1];
@@ -445,8 +575,18 @@ function pitch() {
           z: v,
           id,
           kit,
-          clip: i === 11 && g.booking > 0 ? "rant" : clip,
-          time: t + i * 0.41,
+          clip:
+            i === 11 && g.booking > 0
+              ? "card"
+              : clip === "sit"
+                ? seatPose(i)
+                : clip,
+          time:
+            i === 11 && g.booking > 0
+              ? 2.93 - g.booking
+              : clip === "sit"
+                ? benchClock(i, t)
+                : t + i * 0.41,
           angle:
             clip === "sit" || (i === 11 && !watch)
               ? Math.PI
@@ -454,7 +594,7 @@ function pitch() {
           card: i === 11 && g.booking > 0,
         });
       });
-      if (!close && side === 0 && z > 2.2) {
+      if (!close && side === 0 && (z > 2.2 || orbit)) {
         for (let j of [-2, 0, 2])
           actors.push({
             x: 11 + j * 0.85,
@@ -472,16 +612,16 @@ function pitch() {
           z,
           id: 1,
           clip:
-            action ||
+            (g.sitting ? (action ? "sit-" + action : "sit") : action) ||
             (speed > 0.1
               ? g.route !== null || keys.shift
                 ? "run"
                 : "walk"
               : "idle"),
           time: action ? 2.4 - g.cool + 0.37 : speed > 0.1 ? phase * 1.42 : t,
-          angle: action ? 2.38 : angle,
+          angle: g.sitting ? Math.PI : action ? 2.38 : angle,
         });
-      actors.sort((a, b) => a.z - b.z).forEach(actor);
+      actors.sort((a, b) => depth(b.x, b.z) - depth(a.x, a.z)).forEach(actor);
       if (half === 33) goal(0, -1, 0);
       let shade = c.createLinearGradient(0, 0, W, H);
       shade.addColorStop(0, "#ffd88020");
@@ -519,7 +659,7 @@ function pitch() {
           c.drawImage(skies[g.venue], 0, 0, 1536, 330, 0, 0, W, top + 1);
         }
         if (bench.complete && bench.naturalWidth) {
-          for (let i = -1; i <= 1; i++)
+          for (let i = -2; i <= 2; i++)
             c.drawImage(
               bench,
               center - width * 0.5 + i * width,
@@ -540,7 +680,13 @@ function pitch() {
           base,
           k,
           1,
-          g.sitting ? "shrug" : g.answered ? "talk" : "idle",
+          g.sitting
+            ? g.answered
+              ? "sit-talk"
+              : "scan"
+            : g.answered
+              ? "talk"
+              : "idle",
           g.sceneTime,
           0.78,
           0,
@@ -552,24 +698,31 @@ function pitch() {
           base,
           k,
           p[3],
-          g.sitting ? "sit" : g.answered ? "idle" : "talk",
+          g.sitting
+            ? g.answered
+              ? "sit"
+              : "sit-talk"
+            : g.answered
+              ? "idle"
+              : "talk",
           g.sceneTime,
           -0.78,
           p[4],
           0.03,
         );
       } else {
-        for (let i of [0, 1, 2]) {
+        for (let i of benchCrew) {
           let p = castList[i];
+          if (Math.abs((p[1] - g.x) * k) > W / 2 + 0.51 * k) continue;
           Cast.draw(
             c,
             W / 2 + (p[1] - g.x) * k,
             base,
             k,
             p[3],
-            "sit",
-            t + i,
-            0.11,
+            seatPose(i),
+            benchClock(i, t),
+            i % 4 === 2 ? -0.24 : i % 3 === 0 ? 0.22 : 0,
             p[4],
             0.03,
           );
@@ -588,20 +741,24 @@ function pitch() {
         );
       }
     }
-    $("marker").hidden = close || g.route !== null;
+    $("marker").hidden = close || g.sitting || g.route !== null;
     let p = project(tx, 0.45, tz);
-    if (!$("marker").hidden) markTarget(g, p[0], p[1]);
+    if (!$("marker").hidden) {
+      const a = Math.atan2(tz - z, tx - x) + yaw;
+      if (depth(tx, tz) < 1) p[0] = W * (0.5 + Math.cos(a));
+      markTarget(g, p[0], p[1], a);
+    }
   }
   return scene;
 }
-function markTarget(g, left, top) {
+function markTarget(g, left, top, direction) {
   let m = $("marker"),
     w = innerWidth,
     h = innerHeight;
   let dx = delta(g.tx, g.x),
     dz = g.tz - g.z,
     off = left < 75 || left > w - 75 || top > h * 0.77;
-  let direction = Math.atan2(dz, dx);
+
   m.style.left =
     clamp(left, Math.min(w * 0.25, 85), w - Math.min(w * 0.25, 85)) + "px";
   m.style.top = (off ? h * 0.54 : Math.min(h * 0.71, top)) + "px";
@@ -609,4 +766,9 @@ function markTarget(g, left, top) {
   if (m.textContent !== label) m.textContent = label;
   m.classList.toggle("off", off);
   m.style.setProperty("--direction", direction + "rad");
+}
+
+// Seated breathing needs fewer distinct frames than a sprint, especially on phones.
+function benchClock(i, t) {
+  return (Math.floor((t + i * 0.41) * 4) % 12) / 4;
 }
