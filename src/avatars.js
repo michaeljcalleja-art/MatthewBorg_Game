@@ -4,6 +4,7 @@
 const Cast = (() => {
   let renderClose,
     dressed,
+    mainBase, mainMid, plain,
     info,
     motion,
     people,
@@ -20,7 +21,8 @@ const Cast = (() => {
       which = [];
     for (let i = 0; i < v.length; i += 11) {
       const head = v[i + 4] >= 1;
-      const f = head ? 24 : 20;
+      const neck=v[i+2]>1.45 && v[i+2]<1.59 && Math.abs(v[i])<.115;
+      const f = neck ? 10000 : head ? 24 : 20;
       const key = [
         Math.round(v[i] * f),
         Math.round(v[i + 1] * f),
@@ -51,7 +53,7 @@ const Cast = (() => {
     const progress = (value) => {
       completed++;
       document.getElementById("start").textContent =
-        "Loading squad " + Math.floor((100 * completed) / 10) + "%";
+        "Loading squad " + Math.floor((100 * completed) / 11) + "%";
       return value;
     };
     const get = async (path) => {
@@ -71,8 +73,8 @@ const Cast = (() => {
         return ctx.getImageData(0, 0, size, size).data;
       });
     };
-    let file, bodies, heads, extra, nicky, liam, matt, relief;
-    [info, motion, file, bodies, heads, extra, nicky, liam, matt, relief] =
+    let file, bodies, heads, extra, nicky, liam, matt, relief, suit;
+    [info, motion, file, bodies, heads, extra, nicky, liam, matt, relief, suit] =
       await Promise.all(
         [
           get("plays.json").then((r) => r.json()),
@@ -89,6 +91,7 @@ const Cast = (() => {
           atlas("liam", 1024, 1, 1),
           atlas("main-face.webp", 2048, 1, 1),
           atlas("main-relief.webp",2048,1,1),
+          atlas("main-suit.webp",2048,1,1),
         ].map((job) => Promise.resolve(job).then(progress)),
       );
     heads.push(nicky[0], liam[0]);
@@ -110,12 +113,18 @@ const Cast = (() => {
     );
     people[1] = fitMainHead(people[1]);
     people[1].relief=relief[0];
+    people[1].tex=suit[0];
     dressed = people.map(fitNeck);
     for (let i of [16, 17])
       dressed[i].tex = officialKit(people[i].tex, i === 17, bodies[0]);
     for (let i = 0; i < people.length; i++) people[i].far = lod(dressed[i]);
-    dressed[1] = fitSpectacles(dressed[1], info.head);
-    for (const id of [1, 16, 17]) {
+    mainBase = fitMainSuit(dressed[1]);
+    dressed[1] = addMainHair(mainBase,info.head);
+    mainMid = addMainHair(mainBase,info.head,true,1);
+    // Keep distinct seam vertices and the frame silhouette in the lowest LOD.
+    people[1].far=addMainHair(lod(mainBase),info.head,true,0);
+    mainMid.smooth=jointFilter(mainMid.vertices,mainMid.indices,3);
+    for (let id=0;id<dressed.length;id++) {
       const rig = dressed[id];
       rig.smooth = jointFilter(rig.vertices, rig.indices, 3);
     }
@@ -161,12 +170,14 @@ const Cast = (() => {
     return data;
   }
   function pose(id, clip, frame, angle, scale, kit, tilt, shirt, direct) {
+    const rig = scale <= 62 ? people[id].far : id===1 && scale<232 ? mainMid : dressed[id];
     const {
       vertices: v,
       indices: tri,
       tex,
       head,
-    } = scale <= 62 ? people[id].far : dressed[id];
+    } = rig;
+    const texWidth = Math.sqrt(tex.length / 4);
     const print = jersey(id, kit, shirt);
     const wet = Look.light.wet,
       lutR = Look.luts[0],
@@ -183,7 +194,7 @@ const Cast = (() => {
         : id === 16
           ? 1.015
           : id === 1
-            ? 1.055
+            ? 1.05
             : 1 + 0.022 * (((id * 17) % 7) - 3);
     const height =
       id === 17
@@ -283,10 +294,10 @@ const Cast = (() => {
         X = 0,
         Y = 0,
         Z = 0;
-      if (id >= 16 && v[j + 4] < 1 && a > 0.22 && d > 1.015) {
+      if (id >= 16 && v[j + 4] < 1 && Math.abs(a) > 0.22 && d > 1.015) {
         const fullness =
-          Math.min(1, (a - 0.22) * 10) *
-          Math.min(1, Math.max(0, (0.605 - a) * 8));
+          Math.min(1, (Math.abs(a) - 0.22) * 10) *
+          Math.min(1, Math.max(0, (0.605 - Math.abs(a)) * 8));
         b += (b + 0.011) * 0.18 * fullness;
       }
       if (id === 16 && v[j + 4] > 1) {
@@ -315,10 +326,11 @@ const Cast = (() => {
       if (seated) {
         // The narrow seat is lower than the motion capture chair.
         Z -= 0.044 * Math.min(1, Math.max(0, Z * 2.35));
-        if (Z < 1.1 && Math.abs(X) > 0.24)
-          X =
-            Math.sign(X) *
-            (0.24 + 0.062 * Math.tanh((Math.abs(X) - 0.24) / 0.062));
+        if (Z < 1.19 && Math.abs(X) > 0.24) {
+          const sleeve = Math.sign(X) * (0.24 + 0.062 * Math.tanh((Math.abs(X) - 0.24) / 0.062));
+          // Feather the seated arm-rest correction into the upper sleeve.
+          X += (sleeve-X)*Math.min(1,(1.19-Z)/.18);
+        }
       }
       Y *= 1 + (width - 1) * 0.77 * fit;
       if (seated) Z += Math.max(Z - 0.47, 0) * (height - 1);
@@ -341,7 +353,7 @@ const Cast = (() => {
       xyz[p + 1] = oy - (Z - z * tilt) * scale;
       xyz[p + 2] = z * scale;
     }
-    if (fine && dressed[id].smooth) dressed[id].smooth(xyz);
+    if (fine && rig.smooth) rig.smooth(xyz);
     // Keep the whole body above its receiving plane, including the last
     // frames of the forward fall. Retain the vertical motion of the run.
     if (clip === "tumble" && frame >= 25) {
@@ -375,7 +387,7 @@ const Cast = (() => {
         normals[i + 2] += dz;
       }
     }
-    if (fine) dressed[id].blendNormals(normals);
+    if (scale>62) rig.blendNormals(normals);
     // Hand attachment for the referee’s card and Matthew’s bottle.
     const k = start + 56 * 12;
     let x = m[k] * -0.615 - m[k + 1] * 0.087 + m[k + 2] * 1.012 + m[k + 3],
@@ -435,6 +447,7 @@ const Cast = (() => {
         kit,
         print,
         people[id].relief,
+        rig.lensIndexCount || 0,
       );
     if (!gpu) {
       for (let i = 0; i < normals.length; i += 3) {
@@ -457,7 +470,7 @@ const Cast = (() => {
       let ctx = surface.getContext("2d"),
         image = ctx.createImageData(w, h),
         out = image.data;
-      for (let t = 0; t < tri.length; t += 3) {
+      for (let t = 0; t < tri.length - (rig.lensIndexCount || 0); t += 3) {
         let A = tri[t],
           B = tri[t + 1],
           C = tri[t + 2],
@@ -503,15 +516,16 @@ const Cast = (() => {
               index =
                 V >= 1
                   ? ((((V - 1) * hsize) | 0) * hsize + ((U * hsize) | 0)) * 4
-                  : (((V * 1024) | 0) * 1024 + ((U * 1024) | 0)) * 4;
+                  : (((V * texWidth) | 0) * texWidth + ((U * texWidth) | 0)) * 4;
             let cloth = V >= 1 ? head : tex,
               R = cloth[index],
               G = cloth[index + 1],
               L = cloth[index + 2];
             if (U < 0 && id === 1) {
-              R = 21;
-              G = 24;
-              L = 27;
+              const hair=U < -3.5, hinge=U===-2;
+              R = hair ? 46 : hinge ? 155 : 16;
+              G = hair ? 37 : hinge ? 162 : 22;
+              L = hair ? 32 : hinge ? 163 : 32;
             }
             let light = baseLight + dl * f + el * q;
             if (kit && V < 1) {
@@ -620,11 +634,6 @@ const Cast = (() => {
                   L *= 0.88 + 0.07 * (id % 4);
                 }
               }
-            }
-            if (id === 1 && V < 1 && R < 75 && G < 75) {
-              R *= 0.78;
-              G *= 1.02;
-              L *= 1.36;
             }
             let n = pos * 4;
             const row = Math.min(255, Math.max(0, (light * 140) | 0)) << 8;
@@ -791,7 +800,10 @@ const Cast = (() => {
     get closeRenderer() {
       return renderClose ? "webgl2" : "cpu";
     },
-    officeRig: () => ({ matt: people[1], polo: people[16], info, motion }),
+    officeRig: (glasses=true) => ({
+      matt: glasses ? dressed[1] : (plain ??= addMainHair(mainBase,info.head,false)),
+      polo: people[16], info, motion
+    }),
     draw,
   };
 })();

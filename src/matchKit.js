@@ -147,42 +147,6 @@ function officialKit(tex, coach, arms) {
   return c.getImageData(0, 0, n, n).data;
 }
 
-// Attach the same solid rims used in the office to the animated head bone.
-// A reserved negative U identifies the frames for the close-range shader.
-function fitSpectacles(matt, bone) {
-  const detail = headDetails(false),
-    n = matt.vertices.length / 11;
-  const vertices = new Float32Array(
-    matt.vertices.length + (11 * detail.data.length) / 12,
-  );
-  vertices.set(matt.vertices);
-  const indices = new Uint16Array(matt.indices.length + detail.indices.length);
-  indices.set(matt.indices);
-  indices.set(
-    detail.indices.map((i) => n + i),
-    matt.indices.length,
-  );
-  for (
-    let i = 0, p = matt.vertices.length;
-    i < detail.data.length;
-    i += 12, p += 11
-  ) {
-    vertices.set(
-      [
-        detail.data[i],
-        detail.data[i + 1],
-        detail.data[i + 2],
-        -1,
-        0.5,
-        bone,
-        1,
-      ],
-      p,
-    );
-  }
-  return { ...matt, vertices, indices };
-}
-
 function jointFilter(v, tri, spacing, president = false) {
   const count = v.length / 11;
   // Build adjacency by position to retain the UV seam while fairing each
@@ -369,6 +333,113 @@ function fitNeck(source) {
       }
     }
   }
+  // Sports Male 01's throat was compressed into one plane for the
+  // formal shirt. Redistribute the interior of that patch between
+  // the fitted rim and the underside of the jaw. Keep UV twins and
+  // the two edge rings fixed as a unit. Do this once in bind space.
+  if (mixed && body.length === 22 && v.length === 4485 * 11) {
+    const patch = new Map();
+    for (const group of corners) {
+      if (!group || fixed.has(group)) continue;
+      const j = group[0] * 11;
+      if (v[j + 4] < 1 || v[j + 2] >= 1.55) continue;
+      patch.set(ids[group[0]], { group, near: new Set(), faces: [] });
+    }
+    const cross = (a, b, c, data) => {
+      const x = data[b] - data[a],
+        y = data[b + 1] - data[a + 1],
+        z = data[b + 2] - data[a + 2],
+        u = data[c] - data[a],
+        w = data[c + 1] - data[a + 1],
+        r = data[c + 2] - data[a + 2];
+      return [y * r - z * w, z * u - x * r, x * w - y * u];
+    };
+    for (let i = 0; i < t.length; i += 3) {
+      for (let l = 0; l < 3; l++) {
+        const a = t[i + l],
+          b = t[i + ((l + 1) % 3)],
+          c = t[i + ((l + 2) % 3)];
+        const node = patch.get(ids[a]);
+        if (!node) continue;
+        node.near.add(corners[ids[b]][0] * 11);
+        node.near.add(corners[ids[c]][0] * 11);
+        node.faces.push([b * 11, c * 11, ...cross(a * 11, b * 11, c * 11, v)]);
+      }
+    }
+    for (let pass = 0; pass < 12; pass++) {
+      for (const { group, near, faces } of patch.values()) {
+        const j = group[0] * 11;
+        let x = 0,
+          y = 0,
+          z = 0,
+          neck = 0,
+          head = 0;
+        for (const k of near) {
+          x += vertices[k];
+          y += vertices[k + 1];
+          z += vertices[k + 2];
+          for (let l = k + 5; l < k + 11; l += 2) {
+            if (vertices[l] === 4) neck += vertices[l + 1];
+            if (vertices[l] === 5) head += vertices[l + 1];
+          }
+        }
+        let dx = x / near.size - vertices[j],
+          dy = y / near.size - vertices[j + 1],
+          dz = z / near.size - vertices[j + 2];
+        // Retain the thickness of the throat as the rings relax.
+        const reach = Math.min(1, Math.max(0, (-vertices[j + 1] - 0.008) * 60));
+        const radius = Math.hypot(vertices[j], vertices[j + 1]) || 1;
+        const outward = 0.28 * Math.max(0, 0.055 - radius) * reach;
+        dx += (vertices[j] * outward) / radius;
+        dy += (vertices[j + 1] * outward) / radius;
+        // Clip the proposed displacement to the unflipped side of
+        // every incident triangle, leaving a small numerical margin.
+        for (let sweep = 0; sweep < 9; sweep++) {
+          let safe = true;
+          for (const [b, c, nx, ny, nz] of faces) {
+            const ux = vertices[b] - vertices[c],
+              uy = vertices[b + 1] - vertices[c + 1],
+              uz = vertices[b + 2] - vertices[c + 2];
+            const gx = uy * nz - uz * ny,
+              gy = uz * nx - ux * nz,
+              gz = ux * ny - uy * nx;
+            const margin =
+              (vertices[j] + dx - vertices[b]) * gx +
+              (vertices[j + 1] + dy - vertices[b + 1]) * gy +
+              (vertices[j + 2] + dz - vertices[b + 2]) * gz -
+              0.003 * (nx * nx + ny * ny + nz * nz);
+            if (margin < 0) {
+              const d = margin / (gx * gx + gy * gy + gz * gz + 1e-28);
+              dx -= gx * d;
+              dy -= gy * d;
+              dz -= gz * d;
+              safe = false;
+            }
+          }
+          if (safe) break;
+        }
+        neck /= near.size;
+        head *= 0.96 / near.size;
+        for (const i of group) {
+          vertices.set([3, 1 - neck - head, 4, neck, 5, head], 11 * i + 5);
+          vertices[11 * i] += dx * 0.7;
+          vertices[11 * i + 1] += dy * 0.7;
+          vertices[11 * i + 2] += dz * 0.7;
+        }
+      }
+    }
+  }
+  // UV cuts on an otherwise smooth head and hand need one shading normal.
+  // Leave the two mouth rows, the fitted collar and garment folds independent.
+  const cuts = new Map();
+  for (let j = 0; j < v.length; j += 11) {
+    if (v[j+4] >= 1 ? v[j+4]>1.69 : Math.abs(v[j]) < .58) continue;
+    if (fixed.has(corners[ids[j/11]])) continue;
+    const key = [v[j],v[j+1],v[j+2],v[j+4]>=1].join("/");
+    if(!cuts.has(key)) cuts.set(key,[]);
+    cuts.get(key).push(j/11);
+  }
+  for(const seam of cuts.values()) if(seam.length>1) smooth.push(seam);
   function blendNormals(normals, stride = 3, offset = 0) {
     for (const seam of smooth) {
       let x = 0,

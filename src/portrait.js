@@ -108,11 +108,9 @@ void main(){
     n=skinRelief(n,P,faceUV,surface.rg);
     rough=surface.b;
   }
-  if(actor==1){
-    if(!head&&base.r<.36&&base.g<.37)base*=vec3(.77,.91,1.1);
-
-  }
-  if(rim)base=vec3(.065,.085,.12);
+  bool wool=actor==1&&!head&&!rim&&base.b>base.r;
+  if(wool)n=woolNormal(n,uv);
+  if(rim)base=uv.x< -3.5?vec3(.18,.145,.12):uv.x< -1.5?vec3(.59,.62,.65):vec3(.05,.074,.12);
   bool eyes=head&&uv.y>1.85&&uv.x>.177&&uv.x<.36;
   float skin=smoothstep(.03,.12,base.r-base.b)*smoothstep(.19,.48,base.r);
   if(kit!=0&&!head)skin=0.;
@@ -135,7 +133,21 @@ void main(){
   vec3 result=(albedo*diffuse+sheen*vis+(.007+.012*bounce)*edge*vec3(.87,.94,1.)) * grade*ao;
   if(eyes)result*=actor>=16?vec3(1.,.85,.71):vec3(1.12);
   result=mix(result,mix(result,film(result*.71),.37),contrast);
-  color=vec4(pow(max(vec3(0.),result),vec3(1./2.2)),1.);
+  if(wool)result+=vec3(.024,.031,.047)*edge;
+  float opacity=1.;
+  if(actor==1&&uv.x< -3.5){
+    float hair=uv.x+5.;
+    float edgeProfile=min(hair,1.-hair);
+    opacity=smoothstep(.0,.2,edgeProfile)*smoothstep(.0,.17,min(uv.y,.95-uv.y));
+    opacity*=.83+.24*cos(hair*31.+sin(uv.y*8.));
+    if(opacity<.14)discard;
+  }
+  if(actor==1 && abs(uv.x+3.)<.1) {
+    float pane=pow(max(0.,dot(n,normalize(vec3(.29,.32,.9)))),14.);
+    color=vec4(.88,.93,.97,.014+.085*pane);
+    return;
+  }
+  color=vec4(pow(max(vec3(0.),result),vec3(1./2.2)),opacity);
 }`;
   const program = gl.createProgram();
   for (const [type, src] of [
@@ -262,6 +274,7 @@ void main(){
     kit,
     print,
     relief,
+    glass,
   ) => {
     if (lost || gl.isContextLost()) return false;
     const w = cut.width,
@@ -290,7 +303,7 @@ void main(){
       gl.useProgram(shadowProg);
       project(su);
       gl.uniform1i(su.shadow, 1);
-      gl.drawElements(gl.TRIANGLES, tri.length, gl.UNSIGNED_SHORT, 0);
+      gl.drawElements(gl.TRIANGLES, tri.length-glass, gl.UNSIGNED_SHORT, 0);
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, w, h);
@@ -318,7 +331,17 @@ void main(){
     texture(tex, 1);
     texture(print || empty, 2);
     texture(relief || empty,4);
-    gl.drawElements(gl.TRIANGLES, tri.length, gl.UNSIGNED_SHORT, 0);
+    if(id===1)gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+    gl.drawElements(gl.TRIANGLES, tri.length-glass, gl.UNSIGNED_SHORT, 0);
+    if(id===1)gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+    if(glass){
+      gl.enable(gl.BLEND);
+      gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+      gl.depthMask(false);
+      gl.drawElements(gl.TRIANGLES,glass,gl.UNSIGNED_SHORT,(tri.length-glass)*2);
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
+    }
     cut
       .getContext("2d")
       .drawImage(target, 0, target.height - h, w, h, 0, 0, w, h);

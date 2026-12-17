@@ -1,61 +1,11 @@
 // Use the same rig, skin weights, UVs and 30 Hz clips as the touchline.
 // Attach geometry in head space so the spectacles follow gaze and nods.
-function headDetails(president) {
-  if (president) return presidentDetails();
-  const extra = officeMesh(),
-    { pipe, round } = extra;
-  const tint = 0x111824,
-    r = 0.00273;
-  for (let side of [-1, 1]) {
-    let last;
-    for (let j = 0; j <= 32; j++) {
-      const a = (j * Math.PI) / 16;
-      const p =
-          side *
-          (0.036 +
-            0.0295 * Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** 0.48),
-        y =
-          1.685 +
-          0.017 * Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** 0.57;
-      const point = [p, -0.136 + 0.021 * Math.pow(p / 0.073, 2), y];
-      if (last) pipe(last, point, r, r, tint, 7, 6, false);
-      last = point;
-    }
-    pipe(
-      [side * 0.066, -0.117, 1.694],
-      [side * 0.085, -0.064, 1.694],
-      r * 1.28,
-      r * 1.45,
-      tint,
-      7,
-      7,
-    );
-    pipe(
-      [side * 0.085, -0.064, 1.694],
-      [side * 0.082, 0.014, 1.684],
-      r * 1.5,
-      r * 1.55,
-      tint,
-      7,
-      7,
-    );
-    round(side * 0.066, -0.117, 1.694, 0.003, 0.003, 0.003, 0x9b846c, 7, 6);
-  }
-  pipe([-0.01, -0.137, 1.694], [0.01, -0.137, 1.694], r, r, tint, 7, 8);
-  // Fit the bridge to the secretary's brow. Leave the hooks at the ears.
-  for (let i = 0; i < extra.data.length; i += 12)
-    extra.data[i + 1] +=
-      0.0065 *
-      Math.max(0, Math.min(1, (-extra.data[i + 1] - 0.02) * 11)) *
-      Math.min(1, Math.max(0.22, (extra.data[i + 2] - 1.67) * 50));
-  return extra.pack();
-}
 function officeCharacter(rig, president) {
-  const source = president ? rig.polo : fitNeck(rig.matt);
+  const source = president ? rig.polo : rig.matt;
   const { vertices: v } = source,
     tri = source.indices.slice(),
     { motion, info } = rig;
-  const details = headDetails(president),
+  const details = president ? presidentDetails() : officeMesh().pack(),
     count = v.length / 11;
   const side = president ? 1 : -1,
     offset = 12 * count;
@@ -84,6 +34,12 @@ function officeCharacter(rig, president) {
     data[p + 7] = v[j + 4] - (head ? 1 : 0);
     data[p + 8] = (president ? 1 : 3) + (head ? 0 : 1);
     data[p + 9] = data[p + 10] = data[p + 11] = 1;
+    if (!president && v[j+3] < 0) {
+      const u=v[j+3], hair=u < -3.5;
+      data[p+8] = hair ? 17 : u===-3 ? 14 : 15;
+      if(hair){ data[p+6] = u+5; data[p+7] /= .95; }
+      data.set(hair ? [.176,.142,.121] : u===-2 ? [.62,.65,.68] : [.052,.075,.117],p+9);
+    }
   }
   if (president) fitPresident(bind, v);
   const outfit = president && presidentOutfit(bind, v, data, tri, rig);
@@ -400,15 +356,9 @@ function officeClothes(rig) {
     return cv;
   };
   const black = presidentClothMap(rig);
-  const blue = new Uint8ClampedArray(rig.matt.tex);
-  for (let p = 0; p < blue.length; p += 4)
-    if (blue[p] < 80 && blue[p + 1] < 80) {
-      blue[p] *= 0.8;
-      blue[p + 2] *= 1.36;
-    }
   return {
     black,
-    blue: from(blue, 1024),
+    blue: from(rig.matt.tex, 2048),
     relief: from(rig.matt.relief,2048),
     face: from(rig.matt.head, Math.sqrt(rig.matt.head.length / 4)),
   };

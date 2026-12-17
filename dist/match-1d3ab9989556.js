@@ -643,42 +643,6 @@ function officialKit(tex, coach, arms) {
   return c.getImageData(0, 0, n, n).data;
 }
 
-// Attach the same solid rims used in the office to the animated head bone.
-// A reserved negative U identifies the frames for the close-range shader.
-function fitSpectacles(matt, bone) {
-  const detail = headDetails(false),
-    n = matt.vertices.length / 11;
-  const vertices = new Float32Array(
-    matt.vertices.length + (11 * detail.data.length) / 12,
-  );
-  vertices.set(matt.vertices);
-  const indices = new Uint16Array(matt.indices.length + detail.indices.length);
-  indices.set(matt.indices);
-  indices.set(
-    detail.indices.map((i) => n + i),
-    matt.indices.length,
-  );
-  for (
-    let i = 0, p = matt.vertices.length;
-    i < detail.data.length;
-    i += 12, p += 11
-  ) {
-    vertices.set(
-      [
-        detail.data[i],
-        detail.data[i + 1],
-        detail.data[i + 2],
-        -1,
-        0.5,
-        bone,
-        1,
-      ],
-      p,
-    );
-  }
-  return { ...matt, vertices, indices };
-}
-
 function jointFilter(v, tri, spacing, president = false) {
   const count = v.length / 11;
   // Build adjacency by position to retain the UV seam while fairing each
@@ -865,6 +829,113 @@ function fitNeck(source) {
       }
     }
   }
+  // Sports Male 01's throat was compressed into one plane for the
+  // formal shirt. Redistribute the interior of that patch between
+  // the fitted rim and the underside of the jaw. Keep UV twins and
+  // the two edge rings fixed as a unit. Do this once in bind space.
+  if (mixed && body.length === 22 && v.length === 4485 * 11) {
+    const patch = new Map();
+    for (const group of corners) {
+      if (!group || fixed.has(group)) continue;
+      const j = group[0] * 11;
+      if (v[j + 4] < 1 || v[j + 2] >= 1.55) continue;
+      patch.set(ids[group[0]], { group, near: new Set(), faces: [] });
+    }
+    const cross = (a, b, c, data) => {
+      const x = data[b] - data[a],
+        y = data[b + 1] - data[a + 1],
+        z = data[b + 2] - data[a + 2],
+        u = data[c] - data[a],
+        w = data[c + 1] - data[a + 1],
+        r = data[c + 2] - data[a + 2];
+      return [y * r - z * w, z * u - x * r, x * w - y * u];
+    };
+    for (let i = 0; i < t.length; i += 3) {
+      for (let l = 0; l < 3; l++) {
+        const a = t[i + l],
+          b = t[i + ((l + 1) % 3)],
+          c = t[i + ((l + 2) % 3)];
+        const node = patch.get(ids[a]);
+        if (!node) continue;
+        node.near.add(corners[ids[b]][0] * 11);
+        node.near.add(corners[ids[c]][0] * 11);
+        node.faces.push([b * 11, c * 11, ...cross(a * 11, b * 11, c * 11, v)]);
+      }
+    }
+    for (let pass = 0; pass < 12; pass++) {
+      for (const { group, near, faces } of patch.values()) {
+        const j = group[0] * 11;
+        let x = 0,
+          y = 0,
+          z = 0,
+          neck = 0,
+          head = 0;
+        for (const k of near) {
+          x += vertices[k];
+          y += vertices[k + 1];
+          z += vertices[k + 2];
+          for (let l = k + 5; l < k + 11; l += 2) {
+            if (vertices[l] === 4) neck += vertices[l + 1];
+            if (vertices[l] === 5) head += vertices[l + 1];
+          }
+        }
+        let dx = x / near.size - vertices[j],
+          dy = y / near.size - vertices[j + 1],
+          dz = z / near.size - vertices[j + 2];
+        // Retain the thickness of the throat as the rings relax.
+        const reach = Math.min(1, Math.max(0, (-vertices[j + 1] - 0.008) * 60));
+        const radius = Math.hypot(vertices[j], vertices[j + 1]) || 1;
+        const outward = 0.28 * Math.max(0, 0.055 - radius) * reach;
+        dx += (vertices[j] * outward) / radius;
+        dy += (vertices[j + 1] * outward) / radius;
+        // Clip the proposed displacement to the unflipped side of
+        // every incident triangle, leaving a small numerical margin.
+        for (let sweep = 0; sweep < 9; sweep++) {
+          let safe = true;
+          for (const [b, c, nx, ny, nz] of faces) {
+            const ux = vertices[b] - vertices[c],
+              uy = vertices[b + 1] - vertices[c + 1],
+              uz = vertices[b + 2] - vertices[c + 2];
+            const gx = uy * nz - uz * ny,
+              gy = uz * nx - ux * nz,
+              gz = ux * ny - uy * nx;
+            const margin =
+              (vertices[j] + dx - vertices[b]) * gx +
+              (vertices[j + 1] + dy - vertices[b + 1]) * gy +
+              (vertices[j + 2] + dz - vertices[b + 2]) * gz -
+              0.003 * (nx * nx + ny * ny + nz * nz);
+            if (margin < 0) {
+              const d = margin / (gx * gx + gy * gy + gz * gz + 1e-28);
+              dx -= gx * d;
+              dy -= gy * d;
+              dz -= gz * d;
+              safe = false;
+            }
+          }
+          if (safe) break;
+        }
+        neck /= near.size;
+        head *= 0.96 / near.size;
+        for (const i of group) {
+          vertices.set([3, 1 - neck - head, 4, neck, 5, head], 11 * i + 5);
+          vertices[11 * i] += dx * 0.7;
+          vertices[11 * i + 1] += dy * 0.7;
+          vertices[11 * i + 2] += dz * 0.7;
+        }
+      }
+    }
+  }
+  // UV cuts on an otherwise smooth head and hand need one shading normal.
+  // Leave the two mouth rows, the fitted collar and garment folds independent.
+  const cuts = new Map();
+  for (let j = 0; j < v.length; j += 11) {
+    if (v[j+4] >= 1 ? v[j+4]>1.69 : Math.abs(v[j]) < .58) continue;
+    if (fixed.has(corners[ids[j/11]])) continue;
+    const key = [v[j],v[j+1],v[j+2],v[j+4]>=1].join("/");
+    if(!cuts.has(key)) cuts.set(key,[]);
+    cuts.get(key).push(j/11);
+  }
+  for(const seam of cuts.values()) if(seam.length>1) smooth.push(seam);
   function blendNormals(normals, stride = 3, offset = 0) {
     for (const seam of smooth) {
       let x = 0,
@@ -890,6 +961,12 @@ function fitNeck(source) {
 
 ;
 const skinSurfaceGLSL = `
+vec3 woolNormal(vec3 n,vec2 coord) {
+ vec2 phase=coord*vec2(1230.,1560.);
+ float filterWidth=length(fwidth(phase));
+ vec2 yarn=sin(phase*6.28318)*cos(phase.yx*6.28318);
+ return normalize(n+vec3(yarn,.0)*.09*(1.-smoothstep(.2,.82,filterWidth)));
+}
 vec3 skinRelief(vec3 n,vec3 p,vec2 coord,vec2 slopes) {
    vec3 dx=dFdx(p),dy=dFdy(p);
    vec2 a=dFdx(coord),b=dFdy(coord);
@@ -1010,11 +1087,9 @@ void main(){
     n=skinRelief(n,P,faceUV,surface.rg);
     rough=surface.b;
   }
-  if(actor==1){
-    if(!head&&base.r<.36&&base.g<.37)base*=vec3(.77,.91,1.1);
-
-  }
-  if(rim)base=vec3(.065,.085,.12);
+  bool wool=actor==1&&!head&&!rim&&base.b>base.r;
+  if(wool)n=woolNormal(n,uv);
+  if(rim)base=uv.x< -3.5?vec3(.18,.145,.12):uv.x< -1.5?vec3(.59,.62,.65):vec3(.05,.074,.12);
   bool eyes=head&&uv.y>1.85&&uv.x>.177&&uv.x<.36;
   float skin=smoothstep(.03,.12,base.r-base.b)*smoothstep(.19,.48,base.r);
   if(kit!=0&&!head)skin=0.;
@@ -1037,7 +1112,21 @@ void main(){
   vec3 result=(albedo*diffuse+sheen*vis+(.007+.012*bounce)*edge*vec3(.87,.94,1.)) * grade*ao;
   if(eyes)result*=actor>=16?vec3(1.,.85,.71):vec3(1.12);
   result=mix(result,mix(result,film(result*.71),.37),contrast);
-  color=vec4(pow(max(vec3(0.),result),vec3(1./2.2)),1.);
+  if(wool)result+=vec3(.024,.031,.047)*edge;
+  float opacity=1.;
+  if(actor==1&&uv.x< -3.5){
+    float hair=uv.x+5.;
+    float edgeProfile=min(hair,1.-hair);
+    opacity=smoothstep(.0,.2,edgeProfile)*smoothstep(.0,.17,min(uv.y,.95-uv.y));
+    opacity*=.83+.24*cos(hair*31.+sin(uv.y*8.));
+    if(opacity<.14)discard;
+  }
+  if(actor==1 && abs(uv.x+3.)<.1) {
+    float pane=pow(max(0.,dot(n,normalize(vec3(.29,.32,.9)))),14.);
+    color=vec4(.88,.93,.97,.014+.085*pane);
+    return;
+  }
+  color=vec4(pow(max(vec3(0.),result),vec3(1./2.2)),opacity);
 }`;
   const program = gl.createProgram();
   for (const [type, src] of [
@@ -1164,6 +1253,7 @@ void main(){
     kit,
     print,
     relief,
+    glass,
   ) => {
     if (lost || gl.isContextLost()) return false;
     const w = cut.width,
@@ -1192,7 +1282,7 @@ void main(){
       gl.useProgram(shadowProg);
       project(su);
       gl.uniform1i(su.shadow, 1);
-      gl.drawElements(gl.TRIANGLES, tri.length, gl.UNSIGNED_SHORT, 0);
+      gl.drawElements(gl.TRIANGLES, tri.length-glass, gl.UNSIGNED_SHORT, 0);
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, w, h);
@@ -1220,7 +1310,17 @@ void main(){
     texture(tex, 1);
     texture(print || empty, 2);
     texture(relief || empty,4);
-    gl.drawElements(gl.TRIANGLES, tri.length, gl.UNSIGNED_SHORT, 0);
+    if(id===1)gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+    gl.drawElements(gl.TRIANGLES, tri.length-glass, gl.UNSIGNED_SHORT, 0);
+    if(id===1)gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+    if(glass){
+      gl.enable(gl.BLEND);
+      gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+      gl.depthMask(false);
+      gl.drawElements(gl.TRIANGLES,glass,gl.UNSIGNED_SHORT,(tri.length-glass)*2);
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
+    }
     cut
       .getContext("2d")
       .drawImage(target, 0, target.height - h, w, h, 0, 0, w, h);
@@ -1242,6 +1342,7 @@ void main(){
 const Cast = (() => {
   let renderClose,
     dressed,
+    mainBase, mainMid, plain,
     info,
     motion,
     people,
@@ -1258,7 +1359,8 @@ const Cast = (() => {
       which = [];
     for (let i = 0; i < v.length; i += 11) {
       const head = v[i + 4] >= 1;
-      const f = head ? 24 : 20;
+      const neck=v[i+2]>1.45 && v[i+2]<1.59 && Math.abs(v[i])<.115;
+      const f = neck ? 10000 : head ? 24 : 20;
       const key = [
         Math.round(v[i] * f),
         Math.round(v[i + 1] * f),
@@ -1289,7 +1391,7 @@ const Cast = (() => {
     const progress = (value) => {
       completed++;
       document.getElementById("start").textContent =
-        "Loading squad " + Math.floor((100 * completed) / 10) + "%";
+        "Loading squad " + Math.floor((100 * completed) / 11) + "%";
       return value;
     };
     const get = async (path) => {
@@ -1309,8 +1411,8 @@ const Cast = (() => {
         return ctx.getImageData(0, 0, size, size).data;
       });
     };
-    let file, bodies, heads, extra, nicky, liam, matt, relief;
-    [info, motion, file, bodies, heads, extra, nicky, liam, matt, relief] =
+    let file, bodies, heads, extra, nicky, liam, matt, relief, suit;
+    [info, motion, file, bodies, heads, extra, nicky, liam, matt, relief, suit] =
       await Promise.all(
         [
           get("plays.json").then((r) => r.json()),
@@ -1327,6 +1429,7 @@ const Cast = (() => {
           atlas("liam", 1024, 1, 1),
           atlas("main-face.webp", 2048, 1, 1),
           atlas("main-relief.webp",2048,1,1),
+          atlas("main-suit.webp",2048,1,1),
         ].map((job) => Promise.resolve(job).then(progress)),
       );
     heads.push(nicky[0], liam[0]);
@@ -1348,12 +1451,18 @@ const Cast = (() => {
     );
     people[1] = fitMainHead(people[1]);
     people[1].relief=relief[0];
+    people[1].tex=suit[0];
     dressed = people.map(fitNeck);
     for (let i of [16, 17])
       dressed[i].tex = officialKit(people[i].tex, i === 17, bodies[0]);
     for (let i = 0; i < people.length; i++) people[i].far = lod(dressed[i]);
-    dressed[1] = fitSpectacles(dressed[1], info.head);
-    for (const id of [1, 16, 17]) {
+    mainBase = fitMainSuit(dressed[1]);
+    dressed[1] = addMainHair(mainBase,info.head);
+    mainMid = addMainHair(mainBase,info.head,true,1);
+    // Keep distinct seam vertices and the frame silhouette in the lowest LOD.
+    people[1].far=addMainHair(lod(mainBase),info.head,true,0);
+    mainMid.smooth=jointFilter(mainMid.vertices,mainMid.indices,3);
+    for (let id=0;id<dressed.length;id++) {
       const rig = dressed[id];
       rig.smooth = jointFilter(rig.vertices, rig.indices, 3);
     }
@@ -1399,12 +1508,14 @@ const Cast = (() => {
     return data;
   }
   function pose(id, clip, frame, angle, scale, kit, tilt, shirt, direct) {
+    const rig = scale <= 62 ? people[id].far : id===1 && scale<232 ? mainMid : dressed[id];
     const {
       vertices: v,
       indices: tri,
       tex,
       head,
-    } = scale <= 62 ? people[id].far : dressed[id];
+    } = rig;
+    const texWidth = Math.sqrt(tex.length / 4);
     const print = jersey(id, kit, shirt);
     const wet = Look.light.wet,
       lutR = Look.luts[0],
@@ -1421,7 +1532,7 @@ const Cast = (() => {
         : id === 16
           ? 1.015
           : id === 1
-            ? 1.055
+            ? 1.05
             : 1 + 0.022 * (((id * 17) % 7) - 3);
     const height =
       id === 17
@@ -1521,10 +1632,10 @@ const Cast = (() => {
         X = 0,
         Y = 0,
         Z = 0;
-      if (id >= 16 && v[j + 4] < 1 && a > 0.22 && d > 1.015) {
+      if (id >= 16 && v[j + 4] < 1 && Math.abs(a) > 0.22 && d > 1.015) {
         const fullness =
-          Math.min(1, (a - 0.22) * 10) *
-          Math.min(1, Math.max(0, (0.605 - a) * 8));
+          Math.min(1, (Math.abs(a) - 0.22) * 10) *
+          Math.min(1, Math.max(0, (0.605 - Math.abs(a)) * 8));
         b += (b + 0.011) * 0.18 * fullness;
       }
       if (id === 16 && v[j + 4] > 1) {
@@ -1553,10 +1664,11 @@ const Cast = (() => {
       if (seated) {
         // The narrow seat is lower than the motion capture chair.
         Z -= 0.044 * Math.min(1, Math.max(0, Z * 2.35));
-        if (Z < 1.1 && Math.abs(X) > 0.24)
-          X =
-            Math.sign(X) *
-            (0.24 + 0.062 * Math.tanh((Math.abs(X) - 0.24) / 0.062));
+        if (Z < 1.19 && Math.abs(X) > 0.24) {
+          const sleeve = Math.sign(X) * (0.24 + 0.062 * Math.tanh((Math.abs(X) - 0.24) / 0.062));
+          // Feather the seated arm-rest correction into the upper sleeve.
+          X += (sleeve-X)*Math.min(1,(1.19-Z)/.18);
+        }
       }
       Y *= 1 + (width - 1) * 0.77 * fit;
       if (seated) Z += Math.max(Z - 0.47, 0) * (height - 1);
@@ -1579,7 +1691,7 @@ const Cast = (() => {
       xyz[p + 1] = oy - (Z - z * tilt) * scale;
       xyz[p + 2] = z * scale;
     }
-    if (fine && dressed[id].smooth) dressed[id].smooth(xyz);
+    if (fine && rig.smooth) rig.smooth(xyz);
     // Keep the whole body above its receiving plane, including the last
     // frames of the forward fall. Retain the vertical motion of the run.
     if (clip === "tumble" && frame >= 25) {
@@ -1613,7 +1725,7 @@ const Cast = (() => {
         normals[i + 2] += dz;
       }
     }
-    if (fine) dressed[id].blendNormals(normals);
+    if (scale>62) rig.blendNormals(normals);
     // Hand attachment for the referee’s card and Matthew’s bottle.
     const k = start + 56 * 12;
     let x = m[k] * -0.615 - m[k + 1] * 0.087 + m[k + 2] * 1.012 + m[k + 3],
@@ -1673,6 +1785,7 @@ const Cast = (() => {
         kit,
         print,
         people[id].relief,
+        rig.lensIndexCount || 0,
       );
     if (!gpu) {
       for (let i = 0; i < normals.length; i += 3) {
@@ -1695,7 +1808,7 @@ const Cast = (() => {
       let ctx = surface.getContext("2d"),
         image = ctx.createImageData(w, h),
         out = image.data;
-      for (let t = 0; t < tri.length; t += 3) {
+      for (let t = 0; t < tri.length - (rig.lensIndexCount || 0); t += 3) {
         let A = tri[t],
           B = tri[t + 1],
           C = tri[t + 2],
@@ -1741,15 +1854,16 @@ const Cast = (() => {
               index =
                 V >= 1
                   ? ((((V - 1) * hsize) | 0) * hsize + ((U * hsize) | 0)) * 4
-                  : (((V * 1024) | 0) * 1024 + ((U * 1024) | 0)) * 4;
+                  : (((V * texWidth) | 0) * texWidth + ((U * texWidth) | 0)) * 4;
             let cloth = V >= 1 ? head : tex,
               R = cloth[index],
               G = cloth[index + 1],
               L = cloth[index + 2];
             if (U < 0 && id === 1) {
-              R = 21;
-              G = 24;
-              L = 27;
+              const hair=U < -3.5, hinge=U===-2;
+              R = hair ? 46 : hinge ? 155 : 16;
+              G = hair ? 37 : hinge ? 162 : 22;
+              L = hair ? 32 : hinge ? 163 : 32;
             }
             let light = baseLight + dl * f + el * q;
             if (kit && V < 1) {
@@ -1858,11 +1972,6 @@ const Cast = (() => {
                   L *= 0.88 + 0.07 * (id % 4);
                 }
               }
-            }
-            if (id === 1 && V < 1 && R < 75 && G < 75) {
-              R *= 0.78;
-              G *= 1.02;
-              L *= 1.36;
             }
             let n = pos * 4;
             const row = Math.min(255, Math.max(0, (light * 140) | 0)) << 8;
@@ -2029,7 +2138,10 @@ const Cast = (() => {
     get closeRenderer() {
       return renderClose ? "webgl2" : "cpu";
     },
-    officeRig: () => ({ matt: people[1], polo: people[16], info, motion }),
+    officeRig: (glasses=true) => ({
+      matt: glasses ? dressed[1] : (plain ??= addMainHair(mainBase,info.head,false)),
+      polo: people[16], info, motion
+    }),
     draw,
   };
 })();
@@ -3308,6 +3420,562 @@ function fitMainHead(source) {
 }
 
 ;
+// Adapt the original m021 suit in bind space. Keep the 11-float source record
+// and vertex order. All dimensions below are metres, UV landmarks use pixels
+// in the original 1024-square atlas, including its mirrored wrist islands.
+function fitMainSuit(source) {
+  const { vertices: v, indices: t } = source;
+  const w = v.slice(),
+    seams = new Map(),
+    palms = new Map();
+  const sat = (x) => Math.min(1, Math.max(0, x));
+  const ease = (x) => sat(x) ** 2 * (3 - 2 * sat(x));
+  const bell = (x, s) => Math.exp(-((x / s) ** 2));
+  function bones(i, a, b, p) {
+    if (p === 0 || p === 1) w.set([p ? b : a, 1, 0, 0, 0, 0], i + 5);
+    else w.set([a, 1 - p, b, p, 0, 0], i + 5);
+  }
+  for (let i = 0; i < v.length; i += 11) {
+    const x = v[i],
+      y = v[i + 1],
+      z = v[i + 2],
+      h = Math.abs(x),
+      s = Math.sign(x),
+      a = x > 0 ? 34 : 53;
+    if (v[i + 4] >= 1 || (z >= 1.5 && h < 0.115)) continue;
+    const key = x + "/" + y + "/" + z;
+    if (!seams.has(key)) seams.set(key, []);
+    seams.get(key).push(i / 11);
+    if (h > 0.53 && v[i + 4] > 0.83) palms.set(i / 11, { near: new Set(), faces: [] });
+
+    // Keep soles and seat contacts in place. Taper gently above the thighs
+    // and through the vest. The collar rings remain locked to fitNeck.
+    const chest = ease((z - 0.785) / 0.275) * ease((1.523 - z) / 0.166) * ease((0.256 - h) / 0.082);
+    const waist = ease((z - 0.724) / 0.127) * ease((1.149 - z) / 0.25) * ease((0.223 - h) / 0.039);
+    const shoulder =
+      ease((z - 1.225) / 0.17) *
+      ease((1.546 - z) / 0.056) *
+      ease((h - 0.104) / 0.082) *
+      ease((0.347 - h) / 0.111);
+    w[i] = x * (1 + 0.14 * chest + 0.063 * waist) + s * 0.018 * shoulder;
+    w[i + 1] = y * (1 + 0.162 * chest + 0.085 * waist + 0.05 * shoulder);
+    // Keep lapel ridges clear of the shirt. The lapels, facing, folds of the
+    // collar, pocket flaps, lined cuffs and tie knot are separate UV islands
+    // on one closed body. Change their shared outline before splitting normals.
+    if (z > 1.28 && h < 0.127 && y < -0.048) {
+      const silk = ease((0.044 - h) / 0.018) * ease((z - 1.386) / 0.07) * ease((1.517 - z) / 0.018);
+      w[i] += x * silk * 0.06;
+      w[i + 1] -= 0.003 * silk + 0.006 * bell(h - 0.075, 0.026) * bell(z - 1.412, 0.079);
+    }
+    // Preserve a small amount of thigh influence on the bottom of the coat.
+    // The hem moves with the hip without following a raised leg into the lap.
+    if (h < 0.201 && z > 0.78 && z < 0.945 && v[i + 5] === 0) {
+      for (let j = i + 7; j < i + 11; j += 2) {
+        if (v[j] === 72 || v[j] === 76) {
+          const delta = w[j + 1] * 0.27 * ease((z - 0.78) / 0.055);
+          w[i + 6] += delta;
+          w[j + 1] -= delta;
+        }
+      }
+    }
+    if (h < 0.18 || z < 0.87 || (h < 0.46 && z < 0.925)) continue;
+    // Smooth the upper-arm transition around the clavicle. Rigid creases
+    // beyond the shoulder stay soft when the palm turns to clap or protest.
+    const upper = (h - 0.197) * 0.727 - (z - 1.43) * 0.686;
+    const elbow = (h - 0.416) * 0.68 - (z - 1.23) * 0.733;
+    const fore = (h - 0.416) * 0.63 - (y - 0.019) * 0.368 - (z - 1.23) * 0.675;
+    if (h > 0.18 && h < 0.36 && z > 1.22) {
+      const target = ease((upper + 0.082) / 0.255);
+      let p = 0,
+        q = 0;
+      for (let j = i + 5; j < i + 11; j += 2) {
+        if (v[j] === a + 1) p = v[j + 1];
+        if (v[j] === a) q = v[j + 1];
+      }
+      if (p + q > 0.992) bones(i, a, a + 1, p * 0.59 + target * 0.41);
+    }
+    if (h > 0.305 && h < 0.51 && Math.abs(elbow) < 0.145) {
+      const f = ease((elbow + 0.099) / 0.172);
+      bones(i, a + 1, a + 2, f);
+    }
+    // Reduce wrist twist in the thick sleeve edge, letting the shirt cuff
+    // rotate progressively into the hand. Match every duplicate on a UV cut.
+    if (h > 0.49 && fore > 0.205 && fore < 0.318) {
+      const blend = ease((fore - 0.207) / 0.032) * (1 - ease((fore - 0.294) / 0.024));
+      let forearm = 0,
+        hand = 0;
+      for (let j = i + 5; j < i + 11; j += 2) {
+        if (v[j] === a + 2) forearm = v[j + 1];
+        if (v[j] === a + 3) hand = v[j + 1];
+      }
+      if (forearm + hand > 0.998)
+        bones(i, a + 2, a + 3, hand * (1 - blend) + blend * ease((fore - 0.235) / 0.087));
+    }
+    const blend = ease((upper - 0.17) / 0.124);
+    const taper = 1 - ease((fore - 0.168) / 0.078);
+    const length = ease((upper - 0.116) / 0.293);
+    const slim =
+      0.1 * ease((h - 0.193) / 0.115) * taper -
+      0.08 * bell(fore - 0.269, 0.014) * ease((h - 0.459) / 0.05);
+    const cx = (0.197 + 0.727 * upper) * (1 - blend) + (0.416 + 0.63 * fore) * blend;
+    const cy = (0.022 - 0.024 * upper) * (1 - blend) + (0.019 - 0.368 * fore) * blend;
+    const cz = (1.43 - 0.686 * upper) * (1 - blend) + (1.23 - 0.675 * fore) * blend;
+    w[i] -= s * ((h - cx) * slim + 0.0094 * length);
+    w[i + 1] -= (y - cy) * slim - 0.0055 * length;
+    w[i + 2] -= (z - cz) * slim - 0.0101 * length;
+    // A small taper from the palm to the fingertip softens the stiff
+    // splayed hand. Use one field across all five knuckles and UV cuts.
+    const tip = ease((0.998 - z) / 0.103);
+    w[i] -= s * 0.003 * tip;
+    w[i + 1] -= (y + 0.109) * 0.07 * tip;
+    w[i + 2] += 0.004 * tip;
+  }
+
+  // Relax crowded finger charts with inverse-edge-length weights. The wrist
+  // border and all outer island edges remain fixed. Reject moves that would
+  // flip or collapse any incident UV triangle.
+  for (let i = 0; i < t.length; i += 3) {
+    if (!palms.has(t[i]) || !palms.has(t[i + 1]) || !palms.has(t[i + 2])) continue;
+    for (let j = 0; j < 3; j++) {
+      const row = palms.get(t[i + j]);
+      const a = t[i + ((j + 1) % 3)],
+        b = t[i + ((j + 2) % 3)];
+      row.faces.push([a, b]);
+      row.near.add(a).add(b);
+    }
+  }
+  for (let pass = 0; pass < 3; pass++) {
+    for (const [id, row] of palms) {
+      if (row.near.size !== row.faces.length || row.near.size < 3) continue;
+      const i = id * 11;
+      let u = 0,
+        l = 0,
+        n = 0;
+      for (const j of row.near) {
+        const k = j * 11;
+        const f =
+          1 / Math.max(0.0008, Math.hypot(v[k] - v[i], v[k + 1] - v[i + 1], v[k + 2] - v[i + 2]));
+        u += w[k + 3] * f;
+        l += w[k + 4] * f;
+        n += f;
+      }
+      const du = 0.28 * (u / n - w[i + 3]),
+        dv = 0.28 * (l / n - w[i + 4]);
+      if (
+        row.faces.every(([a, b]) => {
+          const x = w[a * 11 + 3] - w[i + 3],
+            y = w[a * 11 + 4] - w[i + 4],
+            X = w[b * 11 + 3] - w[i + 3],
+            Y = w[b * 11 + 4] - w[i + 4];
+          return ((x - du) * (Y - dv) - (y - dv) * (X - du)) / (x * Y - y * X) > 0.76;
+        })
+      ) {
+        w[i + 3] += du;
+        w[i + 4] += dv;
+      }
+    }
+  }
+  for (const id of palms.keys()) {
+    const k = 11 * id;
+    const sign = v[k] > 0 ? 1 : -1;
+    w[k + 3] = 0.5 + sign * (0.379 + 1.083 * (sign * (w[k + 3] - 0.5) - 0.38));
+    w[k + 4] = 0.91 + 1.06 * (w[k + 4] - 0.91);
+    // Keep a mip gutter between the heel and pinkie near each corner.
+    const inset = ease((w[k + 4] - 0.905) / 0.064) * ease((0.39 - Math.abs(w[k + 3] - 0.5)) / 0.084);
+    w[k + 3] += sign * 0.019 * inset;
+  }
+
+  // Locate the new hardware and chest welt on the front of the coat.
+  // Barycentrics interpolate both position and up to three bone influences.
+  const vertices = Array.from(w),
+    indices = Array.from(t);
+  const surface = [];
+  for (let i = 0; i < t.length; i += 3) {
+    const a = 11 * t[i],
+      b = 11 * t[i + 1],
+      c = 11 * t[i + 2];
+    if (v[a + 4] >= 1 || v[a + 1] > -0.03 || v[a + 2] < 0.9 || Math.abs(v[a]) > 0.21) continue;
+    const u = (j) => 1024 * v[j + 3],
+      r = (j) => 1024 * v[j + 4];
+    const x = u(a),
+      y = r(a),
+      bx = u(b) - x,
+      by = r(b) - y,
+      cx = u(c) - x,
+      cy = r(c) - y,
+      det = bx * cy - cx * by;
+    if (Math.abs(det) > 0.01) surface.push({ a, b, c, x, y, bx, by, cx, cy, det });
+  }
+  function pin(u, r, lift, s, t) {
+    let best = -Infinity,
+      links;
+    for (const { a, b, c, x, y, bx, by, cx, cy, det } of surface) {
+      const wb = ((u - x) * cy - (r - y) * cx) / det,
+        wc = ((r - y) * bx - (u - x) * by) / det,
+        wa = 1 - wb - wc;
+      const score = Math.min(wa, wb, wc);
+      if (score > best) {
+        best = score;
+        links = [
+          [a, wa],
+          [b, wb],
+          [c, wc],
+        ];
+        if (score >= -1e-6) break;
+      }
+    }
+    const p = [0, -lift, 0, s / 1024, t / 1024, 0, 0, 0, 0, 0, 0],
+      weights = new Map();
+    for (const [j, f] of links) {
+      for (let k = 0; k < 3; k++) p[k] += w[j + k] * f;
+      for (let k = 5; k < 11; k += 2)
+        if (w[j + k + 1] > 0) weights.set(w[j + k], (weights.get(w[j + k]) || 0) + f * w[j + k + 1]);
+    }
+    // A pin can straddle two sets of spine weights. Fold the minor
+    // clavicle influence into the upper chest to prevent abrupt switches
+    // in the third influence across the welt when a shoulder rises.
+    if (weights.has(34)) {
+      weights.set(3, (weights.get(3) || 0) + weights.get(34));
+      weights.delete(34);
+    }
+    const rows = [...weights]
+      .filter((a) => a[1] > 0)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 3);
+    const norm = rows.reduce((n, row) => n + row[1], 0);
+    rows.forEach(([bone, f], j) => {
+      p[5 + 2 * j] = bone;
+      p[6 + 2 * j] = f / norm;
+    });
+    vertices.push(...p);
+  }
+  function patch(rows, cols, fn) {
+    for (let j = 0; j <= rows; j++)
+      for (let i = 0; i <= cols; i++) {
+        const k = vertices.length / 11,
+          d = k - cols - 1;
+        fn(i / cols, j / rows);
+        if (i && j) indices.push(d - 1, k - 1, d, d, k - 1, k);
+      }
+  }
+  for (const [x, y] of [
+    [520, 626],
+    [520, 683],
+    [520, 739],
+  ]) {
+    const center = vertices.length / 11;
+    pin(x, y, 0.005, 465, 988);
+    for (let j = 1; j <= 4; j++)
+      for (let i = 0; i < 16; i++) {
+        const h = (-Math.PI * 2 * i) / 16,
+          l = Math.min(1, j / 3);
+        const dx = l * Math.cos(h),
+          dy = l * Math.sin(h);
+        const k = vertices.length / 11,
+          next = i === 15 ? k - 15 : k + 1;
+        pin(
+          x + 4.4 * dx,
+          y + 4.4 * dy,
+          [0, 0.005, 0.006, 0.0053, 0.0009][j],
+          465 + 21 * dx,
+          988 + 21 * dy,
+        );
+        if (j === 1) indices.push(center, k, next);
+        else indices.push(k - 16, k, next - 16, next - 16, k, next);
+      }
+  }
+  patch(4, 9, (u, t) => {
+    pin(
+      559 + 42 * u,
+      594 - 12 * u + t * 9,
+      0.0009 + 0.0045 * Math.sin(Math.PI * t) * (0.68 + 0.32 * Math.sin(Math.PI * u)),
+      523 + 90 * u,
+      948 + 14 * t,
+    );
+  });
+  const merge = [...seams.values()].filter((a) => a.length > 1);
+  function blendNormals(array, stride = 3, offset = 0) {
+    // Avoid a hard line where the sleeve unwrap meets the jacket.
+    for (const group of merge) {
+      let x = 0,
+        y = 0,
+        z = 0;
+      for (const id of group) {
+        const k = id * stride + offset;
+        x += array[k];
+        y += array[k + 1];
+        z += array[k + 2];
+      }
+      const n = Math.hypot(x, y, z);
+      if (n < 1e-8) continue;
+      for (const id of group) {
+        const k = id * stride + offset;
+        array[k] = x / n;
+        array[k + 1] = y / n;
+        array[k + 2] = z / n;
+      }
+    }
+    source.blendNormals?.(array, stride, offset);
+  }
+  return {
+    ...source,
+    vertices: new Float32Array(vertices),
+    indices: new Uint16Array(indices),
+    blendNormals,
+  };
+}
+
+;
+// Dark acetate, clear lenses and close-cropped hair all use the same head
+// joint as the scalp. Work in bind-space millimetres until packing the rig.
+// Negative U marks acetate (-1.05), pins (-2), lenses (-3) or hair (-5..-4).
+function addMainHair(source, bone, glasses = true, quality = 2) {
+  const { vertices: v, indices: tri } = source;
+  const start = v.length / 11,
+    verts = [],
+    opaque = [],
+    lenses = [];
+  const acetate = -1.05;
+  function vertex(x, y, z, u = acetate, t = 0.5) {
+    const index = start + verts.length / 11;
+    verts.push(x / 1000, y / 1000, z / 1000, u, t, bone, 1, 0, 0, 0, 0);
+    return index;
+  }
+  const quad = (a, b, c, d) => opaque.push(a, b, c, a, c, d);
+  // A shallow wrap around the brow places the front at the nose root.
+  const depth = (x, z) => -133.7 + 11.6 * (x / 63) ** 2 - 0.043 * (z - 1684);
+  const smoothBox = (x, power) => Math.sign(x) * Math.abs(x) ** power;
+  // Closed rectangular sweeps around the bend over each ear.
+  function strip(side, path, u = acetate) {
+    let a;
+    for (const [x, y, z, halfWidth, halfHeight] of path) {
+      const i = vertex(side * (x - halfWidth), y, z - halfHeight, u);
+      vertex(side * (x + halfWidth), y, z - halfHeight, u);
+      vertex(side * (x + halfWidth), y, z + halfHeight, u);
+      vertex(side * (x - halfWidth), y, z + halfHeight, u);
+      if (a === undefined) quad(i, i + 1, i + 2, i + 3);
+      else
+        for (let j = 0; j < 4; j++)
+          quad(a + j, i + j, i + ((j + 1) % 4), a + ((j + 1) % 4));
+      a = i;
+    }
+    quad(a + 3, a + 2, a + 1, a);
+  }
+  function frame(side) {
+    const n = [12, 24, 36][quality];
+    const centre = quality ? vertex(side * 33.9, -132.3, 1683, -3) : 0;
+    const stride = quality === 0 ? 2 : 5;
+    const base = start + verts.length / 11;
+    for (let i = 0; i < n; i++) {
+      const t = (Math.PI * 2 * i) / n,
+        a = smoothBox(Math.cos(t), 0.55),
+        b = smoothBox(Math.sin(t), 0.61);
+      // A heavier top bar, slight flare at each temple, gentler lower edge.
+      const x = 33.9 + 27.35 * a + b * (0.16 + 3.05 * a),
+        z = 1681.3 + 18.1 * b - 0.75 * a;
+      const X = x + (2.55 + 0.86 * b) * a,
+        Z = z + (3.48 + 1.42 * b) * b;
+      const y = depth(x, z),
+        Y = depth(X, Z);
+      vertex(side * x, y - 1.6, z);
+      vertex(side * X, Y - 1.6, Z);
+      if (quality) {
+        vertex(side * X, Y + 2.25, Z);
+        vertex(side * x, y + 2.25, z);
+        vertex(side * x, y, z, -3);
+      }
+      const k = base + stride * i,
+        j = base + stride * ((i + 1) % n);
+      quad(k, k + 1, j + 1, j);
+      if (quality) {
+        quad(k + 1, k + 2, j + 2, j + 1);
+        quad(k + 2, k + 3, j + 3, j + 2);
+        quad(k + 3, k, j, j + 3);
+        lenses.push(centre, k + 4, j + 4);
+      }
+    }
+    // Saddle bridge, with a return from the rim to the nose.
+    const corners = [
+      [0, -133, 1696.5, 2.4],
+      [5, -132.9, 1696.8, 2.8],
+      [11, -132.6, 1697.1, 3.2],
+    ];
+    let last;
+    for (const [x, y, z, h] of corners) {
+      const i = vertex(side * x, y - 1.8, z - h);
+      vertex(side * x, y + 2.7, z - h);
+      vertex(side * x, y + 2.7, z + h);
+      vertex(side * x, y - 1.8, z + h);
+      if (last !== undefined)
+        for (let j = 0; j < 4; j++)
+          quad(i + j, last + j, last + ((j + 1) % 4), i + ((j + 1) % 4));
+      last = i;
+    }
+    if (quality)
+      strip(side, [
+        [6.2, -133, 1685, 1.3, 5.1],
+        [8, -124.7, 1682, 1.55, 5.4],
+      ]);
+    strip(side, [
+      [61.1, -124.4, 1694, 2.25, 4.2],
+      [65, -121.4, 1694, 2.9, 4.2],
+      [67, -114, 1694.7, 2, 3.6],
+      [75, -85, 1696, 1.9, 3.05],
+      [81.6, -53, 1697, 1.8, 2.65],
+      [83, -29, 1698.2, 1.6, 2.3],
+      [83, -12, 1698, 1.4, 2.1],
+      [82, 1, 1692, 1.5, 2.3],
+      [80, 8, 1680, 1.6, 2.6],
+    ]);
+    if (quality)
+      strip(
+        side,
+        [
+          [64, -122, 1694.6, 3.87, 1.57],
+          [66, -118, 1694.6, 3.20, 1.38],
+          [68.2, -111, 1695, 1.9, 1.12],
+        ],
+        -2,
+      );
+  }
+  if (glasses) {
+    frame(-1);
+    frame(1);
+  }
+
+  // The clipped sides and nape are part of the continuous underlying
+  // texture. Place short tapered cards directly on the fitted triangles.
+  let seed = 81257;
+  const random = () =>
+    (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  const line = [
+    [0, 0.113],
+    [0.032, 0.121],
+    [0.07, 0.133],
+    [0.094, 0.136],
+    [0.125, 0.154],
+    [0.14, 0.179],
+    [0.165, 0.222],
+    [0.186, 0.276],
+    [0.2, 0.336],
+    [0.215, 0.326],
+    [0.22, 0.291],
+    [0.244, 0.272],
+    [0.255, 0.271],
+    [0.283, 0.29],
+    [0.315, 0.331],
+    [0.335, 0.377],
+    [0.369, 0.392],
+    [0.438, 0.384],
+    [0.5, 0.376],
+  ];
+  function edge(u) {
+    for (let i = 1; i < line.length; i++) {
+      const [x0, y0] = line[i - 1],
+        [x1, y1] = line[i];
+      if (u <= x1) return y0 + ((y1 - y0) * (u - x0)) / (x1 - x0);
+    }
+    return 0;
+  }
+  const cross = (a, b) => [
+    a[1] * b[2] - a[2] * b[1],
+    a[2] * b[0] - a[0] * b[2],
+    a[0] * b[1] - a[1] * b[0],
+  ];
+  const unit = (p) => {
+    const r = Math.hypot(...p) || 1;
+    return p.map((x) => x / r);
+  };
+  const sat = (x) => Math.max(0, Math.min(1, x));
+  if (quality)
+    for (let k = 0; k < tri.length; k += 3) {
+      const i = 11 * tri[k],
+        j = 11 * tri[k + 1],
+        l = 11 * tri[k + 2];
+      if (v[i + 4] < 1 || v[i + 4] > 1.45 || v[i + 2] < 1.58 || v[i + 3] < 0)
+        continue;
+      const diff = (p) => [0, 1, 2].map((d) => 1000 * (v[p + d] - v[i + d]));
+      const plane = cross(diff(j), diff(l)),
+        area = 0.5 * Math.hypot(...plane);
+      const density = quality === 2 ? 0.021 : 0.0033;
+      const count = Math.floor(area * density + random());
+      for (let card = 0; card < count; card++) {
+        let a = random(),
+          b = random();
+        if (a + b > 1) {
+          a = 1 - a;
+          b = 1 - b;
+        }
+        const at = (d) => a * v[i + d] + b * v[j + d] + (1 - a - b) * v[l + d];
+        const x = at(0) * 1000,
+          y = at(1) * 1000,
+          z = at(2) * 1000;
+        const longEdge = z > 1750 || y > 0;
+        const s = edge(Math.abs(at(3) - 0.5)) - (at(4) - 1);
+        if (s < (longEdge ? 0.0005 : 0.008) || z < 1604 || (z < 1705 && y < 19))
+          continue;
+        const long = sat((z - 1711) / 54) * sat((49 - y) / 68);
+        if (long < 0.15 && random() > 0.33) continue;
+        // Root buried by 0.4 mm. The front is brushed up, the crown a
+        // little forward. Short tapered strands lie flat down the back.
+        const normal = unit([x * 1.22, y + 17, z - 1696]);
+        const fringe = sat((-y - 64) / 22) * long;
+        const comb = [
+          0.4 + (random() - 0.5) * 0.51,
+          0.26 - 1.25 * long + 0.88 * fringe,
+          -1 + 1.35 * long + 0.74 * fringe,
+        ];
+        const across = unit(cross(comb, normal)),
+          along = cross(normal, across);
+        const full = sat((s + 0.005) * 40);
+        const temple =
+          1 -
+          sat((Math.abs(x) - 39) / 16) * sat(-y / 18) * (1 - sat(s / 0.029));
+        const hw =
+          (1.0 + .90 * long) *
+          (quality === 1 ? 1.32 : 1) *
+          (0.73 + 0.55 * random());
+        const length =
+          (5.4 + 10.1 * long) *
+          (0.77 + 0.42 * random()) *
+          (0.62 + 0.38 * full) *
+          temple;
+        const rise =
+          (1.1 + 4.0 * long) *
+          (0.79 + 0.39 * random()) *
+          (0.63 + 0.37 * full) *
+          temple;
+        const sweep = (random() - 0.5) * 2.5;
+        const steps = quality === 2 && long > 0.3 ? 2 : 1;
+        for (let d = 0; d <= steps; d++) {
+          const t = d / steps;
+          const lift = -0.4 + rise * t * (1.9 - 0.9 * t);
+          for (let e of [-1, 1]) {
+            const width = e * hw * (1 - 0.93 * t * t) + sweep * t * t;
+            const p = [x, y, z].map(
+              (c, r) =>
+                c +
+                normal[r] * lift +
+                along[r] * length * t +
+                across[r] * width,
+            );
+            const idx = vertex(...p, e === -1 ? -5 : -4, t * 0.95);
+            if (d && e === 1) quad(idx - 3, idx - 2, idx, idx - 1);
+          }
+        }
+      }
+    }
+  const vertices = new Float32Array(v.length + verts.length);
+  vertices.set(v);
+  vertices.set(verts, v.length);
+  const indices = new Uint16Array(tri.length + opaque.length + lenses.length);
+  indices.set(tri);
+  indices.set(opaque, tri.length);
+  indices.set(lenses, tri.length + opaque.length);
+  return { ...source, vertices, indices, lensIndexCount: lenses.length };
+}
+
+;
 // Coordinates in the original Rocketbox bind pose, in mm. Each row pins a
 // landmark and its displacement. Depth is estimated from the frontal view.
 // Shared by skin, eyeballs, oral cavity and every subsequent expression.
@@ -4342,62 +5010,12 @@ function presidentMuscles(v) {
 ;
 // Use the same rig, skin weights, UVs and 30 Hz clips as the touchline.
 // Attach geometry in head space so the spectacles follow gaze and nods.
-function headDetails(president) {
-  if (president) return presidentDetails();
-  const extra = officeMesh(),
-    { pipe, round } = extra;
-  const tint = 0x111824,
-    r = 0.00273;
-  for (let side of [-1, 1]) {
-    let last;
-    for (let j = 0; j <= 32; j++) {
-      const a = (j * Math.PI) / 16;
-      const p =
-          side *
-          (0.036 +
-            0.0295 * Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** 0.48),
-        y =
-          1.685 +
-          0.017 * Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** 0.57;
-      const point = [p, -0.136 + 0.021 * Math.pow(p / 0.073, 2), y];
-      if (last) pipe(last, point, r, r, tint, 7, 6, false);
-      last = point;
-    }
-    pipe(
-      [side * 0.066, -0.117, 1.694],
-      [side * 0.085, -0.064, 1.694],
-      r * 1.28,
-      r * 1.45,
-      tint,
-      7,
-      7,
-    );
-    pipe(
-      [side * 0.085, -0.064, 1.694],
-      [side * 0.082, 0.014, 1.684],
-      r * 1.5,
-      r * 1.55,
-      tint,
-      7,
-      7,
-    );
-    round(side * 0.066, -0.117, 1.694, 0.003, 0.003, 0.003, 0x9b846c, 7, 6);
-  }
-  pipe([-0.01, -0.137, 1.694], [0.01, -0.137, 1.694], r, r, tint, 7, 8);
-  // Fit the bridge to the secretary's brow. Leave the hooks at the ears.
-  for (let i = 0; i < extra.data.length; i += 12)
-    extra.data[i + 1] +=
-      0.0065 *
-      Math.max(0, Math.min(1, (-extra.data[i + 1] - 0.02) * 11)) *
-      Math.min(1, Math.max(0.22, (extra.data[i + 2] - 1.67) * 50));
-  return extra.pack();
-}
 function officeCharacter(rig, president) {
-  const source = president ? rig.polo : fitNeck(rig.matt);
+  const source = president ? rig.polo : rig.matt;
   const { vertices: v } = source,
     tri = source.indices.slice(),
     { motion, info } = rig;
-  const details = headDetails(president),
+  const details = president ? presidentDetails() : officeMesh().pack(),
     count = v.length / 11;
   const side = president ? 1 : -1,
     offset = 12 * count;
@@ -4426,6 +5044,12 @@ function officeCharacter(rig, president) {
     data[p + 7] = v[j + 4] - (head ? 1 : 0);
     data[p + 8] = (president ? 1 : 3) + (head ? 0 : 1);
     data[p + 9] = data[p + 10] = data[p + 11] = 1;
+    if (!president && v[j+3] < 0) {
+      const u=v[j+3], hair=u < -3.5;
+      data[p+8] = hair ? 17 : u===-3 ? 14 : 15;
+      if(hair){ data[p+6] = u+5; data[p+7] /= .95; }
+      data.set(hair ? [.176,.142,.121] : u===-2 ? [.62,.65,.68] : [.052,.075,.117],p+9);
+    }
   }
   if (president) fitPresident(bind, v);
   const outfit = president && presidentOutfit(bind, v, data, tri, rig);
@@ -4742,15 +5366,9 @@ function officeClothes(rig) {
     return cv;
   };
   const black = presidentClothMap(rig);
-  const blue = new Uint8ClampedArray(rig.matt.tex);
-  for (let p = 0; p < blue.length; p += 4)
-    if (blue[p] < 80 && blue[p + 1] < 80) {
-      blue[p] *= 0.8;
-      blue[p + 2] *= 1.36;
-    }
   return {
     black,
-    blue: from(blue, 1024),
+    blue: from(rig.matt.tex, 2048),
     relief: from(rig.matt.relief,2048),
     face: from(rig.matt.head, Math.sqrt(rig.matt.head.length / 4)),
   };
@@ -4851,7 +5469,7 @@ function officeGPU(canvas, meshes, textures) {
  void main(){
    vec3 V=normalize(eye-P),n=normalize(N);
    if(dot(n,V)<0.)n=-n;
-   if(kind==13||kind==16){
+   if(kind==13||kind==16||kind==17){
      float coverage;
      vec3 L=normalize(key-P),H=normalize(L+V),albedo=tint;
      float cosine=max(0.,dot(n,L)),vis=1.;
@@ -4878,10 +5496,10 @@ function officeGPU(canvas, meshes, textures) {
        vec3 fibre=texture(justin,hairUV).rgb;
        rgb=mix(rgb,fibre*fibre*(.6+.7*cosine),.34);
      }else{
-       float salt=step(.79,thread);
+       float salt=kind==17 ? 0. : step(.79,thread);
        rgb*=.86+salt*.93;
      }
-        pixel=vec4(sqrt(max(rgb,0.)),coverage);
+        pixel=vec4(sqrt(max(rgb,0.)),kind==17 ? smoothstep(.08,.47,coverage) : coverage);
      return;
    }
    vec3 albedo=surface();
@@ -4892,6 +5510,7 @@ function officeGPU(canvas, meshes, textures) {
      rough=map.b;
      n=skinRelief(n,P,uv,map.rg);
    }
+   if(kind==4 && albedo.b>albedo.r) n=woolNormal(n,uv);
    vec3 L=normalize(key-P),D=normalize(vec3(1.29,1.3,-1.58)-P);
    float cosine=max(dot(n,L),0.);
    float vis=visibility(cosine);
@@ -4910,7 +5529,7 @@ function officeGPU(canvas, meshes, textures) {
      occlusion*=.64+.36*smoothstep(.104,.173,max(abs(P.x),abs(P.z-.06)*.8));
    }
    float diffuse=cosine*shadow;
-   bool bare=kind==12||(kind==2&&uv.x>.5&&uv.y>.33389);
+   bool bare=kind==12||(kind==4&&(uv.x<.25||uv.x>.75)&&uv.y>.822&&albedo.r>albedo.b)||(kind==2&&uv.x>.5&&uv.y>.33389);
    bool skin=kind==1||kind==3||bare;
    bool eyes=(kind==1||kind==3)&&uv.y>.84&&uv.x>.202;
    if(skin)diffuse=max(.0,dot(n,L)*.78+.22)*(.36+.64*vis);
@@ -4960,11 +5579,11 @@ function officeGPU(canvas, meshes, textures) {
    if(kind==15)rgb=albedo*albedo*(.55+diffuse)+.10*pow(max(dot(H,n),0.),33.);
    if(kind==14){
      float pane=pow(max(0.,dot(reflect(-V,n),normalize(vec3(-.72,.45,1.)))),12.);
-     coverage=.018+.087*pane;
+     coverage=.024+.096*pane;
      rgb=vec3(.87,.92,.99);
    }
    vec2 screen=gl_FragCoord.xy/viewport-.5;
-   float vignette=skin||kind==2||kind==13||kind==16?1.:1.-.53*dot(screen,screen);
+   float vignette=skin||kind==2||kind==13||kind==16||kind==17?1.:1.-.53*dot(screen,screen);
    vec3 display=sqrt(max(rgb,0.))*vignette;
    display= (display-.41)*1.042+.41;
    // Soft shoulder retains gradients in lamps and bright skin.
@@ -5192,7 +5811,7 @@ function officeGPU(canvas, meshes, textures) {
   const batches = meshes.map((m, i) => {
     let order = m.indices,
       clear = 0;
-    if (i === 1) {
+    if (i === 1 || i === 2) {
       let solid = [],
         glass = [];
       for (let k = 0; k < order.length; k += 3)
@@ -5295,8 +5914,7 @@ function officeGPU(canvas, meshes, textures) {
     gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     draw();
     gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
-    const actor = batches[1];
-    if (actor.clear) {
+    for (const actor of batches) if (actor.clear) {
       gl.bindVertexArray(actor.vao);
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);

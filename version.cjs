@@ -16,6 +16,8 @@ let js = [
   "officeSet",
   "headField",
   "mainHead",
+  "mainSuit",
+  "mainHair",
   "presidentHead",
   "presidentGroom",
   "presidentOutfit",

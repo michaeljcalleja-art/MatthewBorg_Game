@@ -92,7 +92,7 @@ function officeGPU(canvas, meshes, textures) {
  void main(){
    vec3 V=normalize(eye-P),n=normalize(N);
    if(dot(n,V)<0.)n=-n;
-   if(kind==13||kind==16){
+   if(kind==13||kind==16||kind==17){
      float coverage;
      vec3 L=normalize(key-P),H=normalize(L+V),albedo=tint;
      float cosine=max(0.,dot(n,L)),vis=1.;
@@ -119,10 +119,10 @@ function officeGPU(canvas, meshes, textures) {
        vec3 fibre=texture(justin,hairUV).rgb;
        rgb=mix(rgb,fibre*fibre*(.6+.7*cosine),.34);
      }else{
-       float salt=step(.79,thread);
+       float salt=kind==17 ? 0. : step(.79,thread);
        rgb*=.86+salt*.93;
      }
-        pixel=vec4(sqrt(max(rgb,0.)),coverage);
+        pixel=vec4(sqrt(max(rgb,0.)),kind==17 ? smoothstep(.08,.47,coverage) : coverage);
      return;
    }
    vec3 albedo=surface();
@@ -133,6 +133,7 @@ function officeGPU(canvas, meshes, textures) {
      rough=map.b;
      n=skinRelief(n,P,uv,map.rg);
    }
+   if(kind==4 && albedo.b>albedo.r) n=woolNormal(n,uv);
    vec3 L=normalize(key-P),D=normalize(vec3(1.29,1.3,-1.58)-P);
    float cosine=max(dot(n,L),0.);
    float vis=visibility(cosine);
@@ -151,7 +152,7 @@ function officeGPU(canvas, meshes, textures) {
      occlusion*=.64+.36*smoothstep(.104,.173,max(abs(P.x),abs(P.z-.06)*.8));
    }
    float diffuse=cosine*shadow;
-   bool bare=kind==12||(kind==2&&uv.x>.5&&uv.y>.33389);
+   bool bare=kind==12||(kind==4&&(uv.x<.25||uv.x>.75)&&uv.y>.822&&albedo.r>albedo.b)||(kind==2&&uv.x>.5&&uv.y>.33389);
    bool skin=kind==1||kind==3||bare;
    bool eyes=(kind==1||kind==3)&&uv.y>.84&&uv.x>.202;
    if(skin)diffuse=max(.0,dot(n,L)*.78+.22)*(.36+.64*vis);
@@ -201,11 +202,11 @@ function officeGPU(canvas, meshes, textures) {
    if(kind==15)rgb=albedo*albedo*(.55+diffuse)+.10*pow(max(dot(H,n),0.),33.);
    if(kind==14){
      float pane=pow(max(0.,dot(reflect(-V,n),normalize(vec3(-.72,.45,1.)))),12.);
-     coverage=.018+.087*pane;
+     coverage=.024+.096*pane;
      rgb=vec3(.87,.92,.99);
    }
    vec2 screen=gl_FragCoord.xy/viewport-.5;
-   float vignette=skin||kind==2||kind==13||kind==16?1.:1.-.53*dot(screen,screen);
+   float vignette=skin||kind==2||kind==13||kind==16||kind==17?1.:1.-.53*dot(screen,screen);
    vec3 display=sqrt(max(rgb,0.))*vignette;
    display= (display-.41)*1.042+.41;
    // Soft shoulder retains gradients in lamps and bright skin.
@@ -433,7 +434,7 @@ function officeGPU(canvas, meshes, textures) {
   const batches = meshes.map((m, i) => {
     let order = m.indices,
       clear = 0;
-    if (i === 1) {
+    if (i === 1 || i === 2) {
       let solid = [],
         glass = [];
       for (let k = 0; k < order.length; k += 3)
@@ -536,8 +537,7 @@ function officeGPU(canvas, meshes, textures) {
     gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     draw();
     gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
-    const actor = batches[1];
-    if (actor.clear) {
+    for (const actor of batches) if (actor.clear) {
       gl.bindVertexArray(actor.vao);
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
