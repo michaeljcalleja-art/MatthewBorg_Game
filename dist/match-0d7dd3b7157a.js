@@ -1214,7 +1214,7 @@ const Cast = (() => {
     badges.set(number, data);
     return data;
   }
-  function pose(id, clip, frame, angle, scale, kit, tilt, shirt) {
+  function pose(id, clip, frame, angle, scale, kit, tilt, shirt, direct) {
     const {
       vertices: v,
       indices: tri,
@@ -1452,6 +1452,7 @@ const Cast = (() => {
     cut.width = Math.ceil(right) - left + 4;
     cut.height = Math.ceil(bottom) - top + 4;
     const gpu =
+      !direct &&
       scale >= 145 &&
       Look.cfg.actors &&
       renderClose &&
@@ -1782,7 +1783,18 @@ const Cast = (() => {
       scale = 144;
     if (renderClose?.software && !lead && scale < 250 && clip !== "sit-talk")
       scale = Math.min(scale, 144);
+    // On CPU-backed WebGL a depth pass and synchronous readback for
+    // every moving player stalls a brawl or camera sweep. Rasterise
+    // those poses directly, keeping the high-quality path for the bench,
+    // the two speakers, and the red-card close-up.
+    const direct = !!(
+      renderClose?.software &&
+      g &&
+      ((g.view && g.chat === null) || (g.scene && g.scene.id !== "exit"))
+    );
+    if (direct && !far) scale = Math.min(scale, [190, 225, 288, 340][Look.q]);
     let key = [
+      direct,
       Look.serial,
       Math.round(Look.view * 4),
       id,
@@ -1796,7 +1808,17 @@ const Cast = (() => {
     ].join("/");
     let o = cache.get(key);
     if (!o) {
-      o = pose(id, clip, f, (a * Math.PI) / steps, scale, kit, tilt, shirt);
+      o = pose(
+        id,
+        clip,
+        f,
+        (a * Math.PI) / steps,
+        scale,
+        kit,
+        tilt,
+        shirt,
+        direct,
+      );
       pixels += o.surface.width * o.surface.height;
       while (
         pixels > [4200000, 7800000, 12500000, 16700000][Look.q] &&
