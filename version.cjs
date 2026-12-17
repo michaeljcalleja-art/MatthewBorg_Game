@@ -22,6 +22,7 @@ let js = [
   "presidentGroom",
   "presidentOutfit",
   "officeSpeech",
+  "mainMotion",
   "officeActors",
   "officeRenderer",
   "hearing",

@@ -196,7 +196,12 @@ void main(){
       gl.texParameteri(T, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
       gl.texParameteri(T, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(T, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      if (af && w>=1024) gl.texParameterf(T,af.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(4,gl.getParameter(af.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+      if (af && w >= 1024)
+        gl.texParameterf(
+          T,
+          af.TEXTURE_MAX_ANISOTROPY_EXT,
+          Math.min(4, gl.getParameter(af.MAX_TEXTURE_MAX_ANISOTROPY_EXT)),
+        );
       gl.generateMipmap(T);
       texels += pixels.length / 4;
       maps.set(pixels, obj);
@@ -216,7 +221,7 @@ void main(){
   gl.uniform1i(u.clothMap, 1);
   gl.uniform1i(u.labels, 2);
   gl.uniform1i(u.blockers, 3);
-  gl.uniform1i(u.relief,4);
+  gl.uniform1i(u.relief, 4);
   const depth = gl.createTexture(),
     fb = gl.createFramebuffer(),
     D = 512;
@@ -303,7 +308,7 @@ void main(){
       gl.useProgram(shadowProg);
       project(su);
       gl.uniform1i(su.shadow, 1);
-      gl.drawElements(gl.TRIANGLES, tri.length-glass, gl.UNSIGNED_SHORT, 0);
+      gl.drawElements(gl.TRIANGLES, tri.length - glass, gl.UNSIGNED_SHORT, 0);
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, w, h);
@@ -330,15 +335,25 @@ void main(){
     texture(head, 0);
     texture(tex, 1);
     texture(print || empty, 2);
-    texture(relief || empty,4);
-    if(id===1)gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
-    gl.drawElements(gl.TRIANGLES, tri.length-glass, gl.UNSIGNED_SHORT, 0);
-    if(id===1)gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
-    if(glass){
+    texture(relief || empty, 4);
+    if (id === 1) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+    gl.drawElements(gl.TRIANGLES, tri.length - glass, gl.UNSIGNED_SHORT, 0);
+    if (id === 1) gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+    if (glass) {
       gl.enable(gl.BLEND);
-      gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+      gl.blendFuncSeparate(
+        gl.SRC_ALPHA,
+        gl.ONE_MINUS_SRC_ALPHA,
+        gl.ONE,
+        gl.ONE_MINUS_SRC_ALPHA,
+      );
       gl.depthMask(false);
-      gl.drawElements(gl.TRIANGLES,glass,gl.UNSIGNED_SHORT,(tri.length-glass)*2);
+      gl.drawElements(
+        gl.TRIANGLES,
+        glass,
+        gl.UNSIGNED_SHORT,
+        (tri.length - glass) * 2,
+      );
       gl.depthMask(true);
       gl.disable(gl.BLEND);
     }

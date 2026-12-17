@@ -104,7 +104,7 @@ function addMainHair(source, bone, glasses = true, quality = 2) {
         side,
         [
           [64, -122, 1694.6, 3.87, 1.57],
-          [66, -118, 1694.6, 3.20, 1.38],
+          [66, -118, 1694.6, 3.2, 1.38],
           [68.2, -111, 1695, 1.9, 1.12],
         ],
         -2,
@@ -204,7 +204,7 @@ function addMainHair(source, bone, glasses = true, quality = 2) {
           1 -
           sat((Math.abs(x) - 39) / 16) * sat(-y / 18) * (1 - sat(s / 0.029));
         const hw =
-          (1.0 + .90 * long) *
+          (1.0 + 0.9 * long) *
           (quality === 1 ? 1.32 : 1) *
           (0.73 + 0.55 * random());
         const length =

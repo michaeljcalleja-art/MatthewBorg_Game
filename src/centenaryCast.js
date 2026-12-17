@@ -79,38 +79,55 @@ function stadiumLineup(scene, images) {
   function pose(id, kit, clip, phase, far, lap = false) {
     const key = [id, kit, clip, phase, far, lap].join("/");
     if (scene.shapes[key]) return key;
-    const {
+    let {
       vertices: v,
       indices: t,
+      lensIndexCount = 0,
       head,
       tex,
     } = far ? people[id].far : dressed[id];
     const fabric = id >= 16 ? dressed[id].tex : tex;
     if (!bodySlots.has(fabric)) bodySlots.set(fabric, bodySlots.size);
     if (!kit) kit = id >= 5 && id <= 7 ? 6 : 0;
-    const body = put(fabric, "body" + bodySlots.get(fabric) + "-" + kit, kit);
-    const face = lap ? body : put(head, "face" + id);
+    // The first-person cut contains only the jacket, sleeves, hands and legs.
+    // Share the decoded 2K suit pixels without drawing through a small atlas cell.
+    if (lap)
+      images.lapSuit = new ImageData(fabric, Math.sqrt(fabric.length / 4));
+    const body = lap
+      ? 0
+      : put(fabric, "body" + bodySlots.get(fabric) + "-" + kit, kit);
+    const face = lap ? 0 : put(head, "face" + id);
     const [base, count] = info.clips[clip],
       start = base + 12 * info.count * (phase % count);
+    let sample = motion;
+    if (id === 1 && !far) {
+      sample = motion.slice(start, start + info.count * 12);
+      v = mainMotion(v)(sample, 0, mainPerformance(phase / 30, clip));
+    }
     const data = new Float32Array((v.length / 11) * 12);
     for (let j = 0, p = 0; j < v.length; j += 11, p += 12) {
       const a = v[j],
         b = v[j + 1],
         c = v[j + 2];
       for (let i = j + 5; i < j + 11 && v[i + 1]; i += 2) {
-        const m = start + 12 * v[i],
+        const m = (sample === motion ? start : 0) + 12 * v[i],
           s = v[i + 1];
         for (let axis = 0; axis < 3; axis++) {
           const n = m + axis * 4;
           data[p + (axis === 0 ? 0 : 3 - axis)] +=
             (axis === 1 ? -s : s) *
-            (motion[n] * a +
-              motion[n + 1] * b +
-              motion[n + 2] * c +
-              motion[n + 3]);
+            (sample[n] * a +
+              sample[n + 1] * b +
+              sample[n + 2] * c +
+              sample[n + 3]);
         }
       }
       data[p + 1] -= 0.044 * Math.min(1, Math.max(0, data[p + 1] * 2.35));
+      if (lap) {
+        data[p + 6] = v[j + 3];
+        data[p + 7] = v[j + 4];
+        continue;
+      }
       const isHead = v[j + 4] >= 1,
         tile = isHead ? face : body;
       const rim = v[j + 3] < 0;
@@ -122,7 +139,8 @@ function stadiumLineup(scene, images) {
       data[p + 7] = ((tile >> 3) + clamp(r, 0.003, 0.997)) / 4;
     }
     const indices = [];
-    for (let j = 0; j < t.length; j += 3) {
+    // The atlas has no refraction pass. Omit the clear panes so eyes stay visible.
+    for (let j = 0; j < t.length - lensIndexCount; j += 3) {
       const a = t[j] * 12,
         b = t[j + 1] * 12,
         c = t[j + 2] * 12;
@@ -171,7 +189,7 @@ function stadiumLineup(scene, images) {
       255,
       255,
       255,
-      26,
+      zone.startsWith("lap") ? 26 + 1 / 1024 : 26,
     ]);
     scene.groups.push({
       zone,

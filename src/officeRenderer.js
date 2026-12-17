@@ -402,7 +402,10 @@ function officeGPU(canvas, meshes, textures) {
     param(gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     param(gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.uniform1i(
-      loc(main, ["justin", "polo", "matt", "suit", "art", "relief", "mainRelief"][i]),
+      loc(
+        main,
+        ["justin", "polo", "matt", "suit", "art", "relief", "mainRelief"][i],
+      ),
       i,
     );
     function write(source) {
@@ -537,20 +540,21 @@ function officeGPU(canvas, meshes, textures) {
     gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     draw();
     gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
-    for (const actor of batches) if (actor.clear) {
-      gl.bindVertexArray(actor.vao);
-      gl.enable(gl.BLEND);
-      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-      gl.depthMask(false);
-      gl.drawElements(
-        gl.TRIANGLES,
-        actor.clear,
-        gl.UNSIGNED_INT,
-        (actor.m.indices.length - actor.clear) * 4,
-      );
-      gl.depthMask(true);
-      gl.disable(gl.BLEND);
-    }
+    for (const actor of batches)
+      if (actor.clear) {
+        gl.bindVertexArray(actor.vao);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        gl.depthMask(false);
+        gl.drawElements(
+          gl.TRIANGLES,
+          actor.clear,
+          gl.UNSIGNED_INT,
+          (actor.m.indices.length - actor.clear) * 4,
+        );
+        gl.depthMask(true);
+        gl.disable(gl.BLEND);
+      }
     fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     submitted = performance.now();
     gl.flush();

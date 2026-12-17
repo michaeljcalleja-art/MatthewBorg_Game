@@ -24,12 +24,19 @@ function fitMainSuit(source) {
     const key = x + "/" + y + "/" + z;
     if (!seams.has(key)) seams.set(key, []);
     seams.get(key).push(i / 11);
-    if (h > 0.53 && v[i + 4] > 0.83) palms.set(i / 11, { near: new Set(), faces: [] });
+    if (h > 0.53 && v[i + 4] > 0.83)
+      palms.set(i / 11, { near: new Set(), faces: [] });
 
     // Keep soles and seat contacts in place. Taper gently above the thighs
     // and through the vest. The collar rings remain locked to fitNeck.
-    const chest = ease((z - 0.785) / 0.275) * ease((1.523 - z) / 0.166) * ease((0.256 - h) / 0.082);
-    const waist = ease((z - 0.724) / 0.127) * ease((1.149 - z) / 0.25) * ease((0.223 - h) / 0.039);
+    const chest =
+      ease((z - 0.785) / 0.275) *
+      ease((1.523 - z) / 0.166) *
+      ease((0.256 - h) / 0.082);
+    const waist =
+      ease((z - 0.724) / 0.127) *
+      ease((1.149 - z) / 0.25) *
+      ease((0.223 - h) / 0.039);
     const shoulder =
       ease((z - 1.225) / 0.17) *
       ease((1.546 - z) / 0.056) *
@@ -41,9 +48,13 @@ function fitMainSuit(source) {
     // collar, pocket flaps, lined cuffs and tie knot are separate UV islands
     // on one closed body. Change their shared outline before splitting normals.
     if (z > 1.28 && h < 0.127 && y < -0.048) {
-      const silk = ease((0.044 - h) / 0.018) * ease((z - 1.386) / 0.07) * ease((1.517 - z) / 0.018);
+      const silk =
+        ease((0.044 - h) / 0.018) *
+        ease((z - 1.386) / 0.07) *
+        ease((1.517 - z) / 0.018);
       w[i] += x * silk * 0.06;
-      w[i + 1] -= 0.003 * silk + 0.006 * bell(h - 0.075, 0.026) * bell(z - 1.412, 0.079);
+      w[i + 1] -=
+        0.003 * silk + 0.006 * bell(h - 0.075, 0.026) * bell(z - 1.412, 0.079);
     }
     // Preserve a small amount of thigh influence on the bottom of the coat.
     // The hem moves with the hip without following a raised leg into the lap.
@@ -79,7 +90,8 @@ function fitMainSuit(source) {
     // Reduce wrist twist in the thick sleeve edge, letting the shirt cuff
     // rotate progressively into the hand. Match every duplicate on a UV cut.
     if (h > 0.49 && fore > 0.205 && fore < 0.318) {
-      const blend = ease((fore - 0.207) / 0.032) * (1 - ease((fore - 0.294) / 0.024));
+      const blend =
+        ease((fore - 0.207) / 0.032) * (1 - ease((fore - 0.294) / 0.024));
       let forearm = 0,
         hand = 0;
       for (let j = i + 5; j < i + 11; j += 2) {
@@ -87,7 +99,12 @@ function fitMainSuit(source) {
         if (v[j] === a + 3) hand = v[j + 1];
       }
       if (forearm + hand > 0.998)
-        bones(i, a + 2, a + 3, hand * (1 - blend) + blend * ease((fore - 0.235) / 0.087));
+        bones(
+          i,
+          a + 2,
+          a + 3,
+          hand * (1 - blend) + blend * ease((fore - 0.235) / 0.087),
+        );
     }
     const blend = ease((upper - 0.17) / 0.124);
     const taper = 1 - ease((fore - 0.168) / 0.078);
@@ -95,9 +112,12 @@ function fitMainSuit(source) {
     const slim =
       0.1 * ease((h - 0.193) / 0.115) * taper -
       0.08 * bell(fore - 0.269, 0.014) * ease((h - 0.459) / 0.05);
-    const cx = (0.197 + 0.727 * upper) * (1 - blend) + (0.416 + 0.63 * fore) * blend;
-    const cy = (0.022 - 0.024 * upper) * (1 - blend) + (0.019 - 0.368 * fore) * blend;
-    const cz = (1.43 - 0.686 * upper) * (1 - blend) + (1.23 - 0.675 * fore) * blend;
+    const cx =
+      (0.197 + 0.727 * upper) * (1 - blend) + (0.416 + 0.63 * fore) * blend;
+    const cy =
+      (0.022 - 0.024 * upper) * (1 - blend) + (0.019 - 0.368 * fore) * blend;
+    const cz =
+      (1.43 - 0.686 * upper) * (1 - blend) + (1.23 - 0.675 * fore) * blend;
     w[i] -= s * ((h - cx) * slim + 0.0094 * length);
     w[i + 1] -= (y - cy) * slim - 0.0055 * length;
     w[i + 2] -= (z - cz) * slim - 0.0101 * length;
@@ -113,7 +133,8 @@ function fitMainSuit(source) {
   // border and all outer island edges remain fixed. Reject moves that would
   // flip or collapse any incident UV triangle.
   for (let i = 0; i < t.length; i += 3) {
-    if (!palms.has(t[i]) || !palms.has(t[i + 1]) || !palms.has(t[i + 2])) continue;
+    if (!palms.has(t[i]) || !palms.has(t[i + 1]) || !palms.has(t[i + 2]))
+      continue;
     for (let j = 0; j < 3; j++) {
       const row = palms.get(t[i + j]);
       const a = t[i + ((j + 1) % 3)],
@@ -132,7 +153,11 @@ function fitMainSuit(source) {
       for (const j of row.near) {
         const k = j * 11;
         const f =
-          1 / Math.max(0.0008, Math.hypot(v[k] - v[i], v[k + 1] - v[i + 1], v[k + 2] - v[i + 2]));
+          1 /
+          Math.max(
+            0.0008,
+            Math.hypot(v[k] - v[i], v[k + 1] - v[i + 1], v[k + 2] - v[i + 2]),
+          );
         u += w[k + 3] * f;
         l += w[k + 4] * f;
         n += f;
@@ -145,7 +170,9 @@ function fitMainSuit(source) {
             y = w[a * 11 + 4] - w[i + 4],
             X = w[b * 11 + 3] - w[i + 3],
             Y = w[b * 11 + 4] - w[i + 4];
-          return ((x - du) * (Y - dv) - (y - dv) * (X - du)) / (x * Y - y * X) > 0.76;
+          return (
+            ((x - du) * (Y - dv) - (y - dv) * (X - du)) / (x * Y - y * X) > 0.76
+          );
         })
       ) {
         w[i + 3] += du;
@@ -159,7 +186,9 @@ function fitMainSuit(source) {
     w[k + 3] = 0.5 + sign * (0.379 + 1.083 * (sign * (w[k + 3] - 0.5) - 0.38));
     w[k + 4] = 0.91 + 1.06 * (w[k + 4] - 0.91);
     // Keep a mip gutter between the heel and pinkie near each corner.
-    const inset = ease((w[k + 4] - 0.905) / 0.064) * ease((0.39 - Math.abs(w[k + 3] - 0.5)) / 0.084);
+    const inset =
+      ease((w[k + 4] - 0.905) / 0.064) *
+      ease((0.39 - Math.abs(w[k + 3] - 0.5)) / 0.084);
     w[k + 3] += sign * 0.019 * inset;
   }
 
@@ -172,7 +201,13 @@ function fitMainSuit(source) {
     const a = 11 * t[i],
       b = 11 * t[i + 1],
       c = 11 * t[i + 2];
-    if (v[a + 4] >= 1 || v[a + 1] > -0.03 || v[a + 2] < 0.9 || Math.abs(v[a]) > 0.21) continue;
+    if (
+      v[a + 4] >= 1 ||
+      v[a + 1] > -0.03 ||
+      v[a + 2] < 0.9 ||
+      Math.abs(v[a]) > 0.21
+    )
+      continue;
     const u = (j) => 1024 * v[j + 3],
       r = (j) => 1024 * v[j + 4];
     const x = u(a),
@@ -182,7 +217,8 @@ function fitMainSuit(source) {
       cx = u(c) - x,
       cy = r(c) - y,
       det = bx * cy - cx * by;
-    if (Math.abs(det) > 0.01) surface.push({ a, b, c, x, y, bx, by, cx, cy, det });
+    if (Math.abs(det) > 0.01)
+      surface.push({ a, b, c, x, y, bx, by, cx, cy, det });
   }
   function pin(u, r, lift, s, t) {
     let best = -Infinity,
@@ -207,7 +243,11 @@ function fitMainSuit(source) {
     for (const [j, f] of links) {
       for (let k = 0; k < 3; k++) p[k] += w[j + k] * f;
       for (let k = 5; k < 11; k += 2)
-        if (w[j + k + 1] > 0) weights.set(w[j + k], (weights.get(w[j + k]) || 0) + f * w[j + k + 1]);
+        if (w[j + k + 1] > 0)
+          weights.set(
+            w[j + k],
+            (weights.get(w[j + k]) || 0) + f * w[j + k + 1],
+          );
     }
     // A pin can straddle two sets of spine weights. Fold the minor
     // clavicle influence into the upper chest to prevent abrupt switches
@@ -266,7 +306,8 @@ function fitMainSuit(source) {
     pin(
       559 + 42 * u,
       594 - 12 * u + t * 9,
-      0.0009 + 0.0045 * Math.sin(Math.PI * t) * (0.68 + 0.32 * Math.sin(Math.PI * u)),
+      0.0009 +
+        0.0045 * Math.sin(Math.PI * t) * (0.68 + 0.32 * Math.sin(Math.PI * u)),
       523 + 90 * u,
       948 + 14 * t,
     );

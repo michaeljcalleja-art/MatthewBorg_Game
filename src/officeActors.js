@@ -10,8 +10,9 @@ function officeCharacter(rig, president) {
   const side = president ? 1 : -1,
     offset = 12 * count;
   let data = new Float32Array(offset);
-  const bind = v.slice(),
-    stride = info.count * 12,
+  let bind = v.slice();
+  const performMain = !president && mainMotion(bind);
+  const stride = info.count * 12,
     bones = new Float32Array(stride);
   const pivot = (id, x, y, z) => {
     let k = 12 * id;
@@ -34,11 +35,22 @@ function officeCharacter(rig, president) {
     data[p + 7] = v[j + 4] - (head ? 1 : 0);
     data[p + 8] = (president ? 1 : 3) + (head ? 0 : 1);
     data[p + 9] = data[p + 10] = data[p + 11] = 1;
-    if (!president && v[j+3] < 0) {
-      const u=v[j+3], hair=u < -3.5;
-      data[p+8] = hair ? 17 : u===-3 ? 14 : 15;
-      if(hair){ data[p+6] = u+5; data[p+7] /= .95; }
-      data.set(hair ? [.176,.142,.121] : u===-2 ? [.62,.65,.68] : [.052,.075,.117],p+9);
+    if (!president && v[j + 3] < 0) {
+      const u = v[j + 3],
+        hair = u < -3.5;
+      data[p + 8] = hair ? 17 : u === -3 ? 14 : 15;
+      if (hair) {
+        data[p + 6] = u + 5;
+        data[p + 7] /= 0.95;
+      }
+      data.set(
+        hair
+          ? [0.176, 0.142, 0.121]
+          : u === -2
+            ? [0.62, 0.65, 0.68]
+            : [0.052, 0.075, 0.117],
+        p + 9,
+      );
     }
   }
   if (president) fitPresident(bind, v);
@@ -78,15 +90,28 @@ function officeCharacter(rig, president) {
       w = time % 1;
     for (let i = 0; i < stride; i++)
       bones[i] = motion[index + i] * (1 - w) + motion[index + stride + i] * w;
-    const pose = officePerformance(
-      beat,
-      talking,
-      phase,
-      cheeky,
-      verbal,
-      options,
-    );
-    officeHinge(bones, pose.open);
+    const pose =
+      president &&
+      officePerformance(beat, talking, phase, cheeky, verbal, options);
+    if (president) officeHinge(bones, pose.open);
+    else {
+      const performance = mainPerformance(t, sample, {
+        ...options,
+        expression:
+          options.expression ||
+          (options.portrait
+            ? "warm"
+            : cheeky && phase === 1
+              ? "amused"
+              : "sheepish"),
+        target: options.portrait ? 0 : 0.36,
+        beat,
+        talking,
+        line: verbal ? options.line : undefined,
+        motion: Look.cfg.motion,
+      });
+      bind = performMain(bones, 0, performance);
+    }
     // Angle the neck and shoulders towards the other speaker, plus small
     // head tilts and gaze changes independent of the lower body.
     const intensity = verbal ? (president ? 1 : 0.7) : 0.16;
@@ -204,27 +229,25 @@ function officeCharacter(rig, president) {
         weight = 0,
         palm = 0,
         arm = 0;
-      if (bind[j + 4] >= 1 && b < -0.063) {
+      if (president && bind[j + 4] >= 1 && b < -0.063) {
         const ball = bind[j + 5] === 6 || bind[j + 5] === 7;
-        if (president) {
-          if (ball) {
-            // Shift the iris in the socket instead of distorting the eyeball.
-            data[p + 6] = bind[j + 3] - Math.sign(a) * glance * 3.1;
-            data[p + 7] = bind[j + 4] - 1 + 0.001 * Math.sin(t * 2.33);
-          } else {
-            const lips = masks[j + 4];
-            d +=
-              0.001 *
-              (pose.inner * masks[j] +
-                pose.outer * masks[j + 1] +
-                pose.cheek * masks[j + 2] +
-                pose.smile * masks[j + 3]);
-            b -=
-              0.001 *
-              (2.5 * pose.round * lips + pose.cheek * 0.45 * masks[j + 2]);
-            a += pose.spread * 0.18 * lips * a;
-            if (d > 1.685) d -= 0.00025 * pose.cheek * masks[j + 5];
-          }
+        if (ball) {
+          // Shift the iris in the socket instead of distorting the eyeball.
+          data[p + 6] = bind[j + 3] - Math.sign(a) * glance * 3.1;
+          data[p + 7] = bind[j + 4] - 1 + 0.001 * Math.sin(t * 2.33);
+        } else {
+          const lips = masks[j + 4];
+          d +=
+            0.001 *
+            (pose.inner * masks[j] +
+              pose.outer * masks[j + 1] +
+              pose.cheek * masks[j + 2] +
+              pose.smile * masks[j + 3]);
+          b -=
+            0.001 *
+            (2.5 * pose.round * lips + pose.cheek * 0.45 * masks[j + 2]);
+          a += pose.spread * 0.18 * lips * a;
+          if (d > 1.685) d -= 0.00025 * pose.cheek * masks[j + 5];
         }
         if (
           Math.abs(d - 1.687) < 0.014 &&
@@ -359,7 +382,7 @@ function officeClothes(rig) {
   return {
     black,
     blue: from(rig.matt.tex, 2048),
-    relief: from(rig.matt.relief,2048),
+    relief: from(rig.matt.relief, 2048),
     face: from(rig.matt.head, Math.sqrt(rig.matt.head.length / 4)),
   };
 }

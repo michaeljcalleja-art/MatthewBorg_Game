@@ -112,8 +112,13 @@ function stadiumRenderer(canvas, scene, images) {
     "scores",
     "crowd",
     "people",
+    "lapSuit",
   ];
-  const up = slots.map((name, i) => {
+  const up = slots.map((name, index) => {
+    // 7 and 8 belong to the turn cache and the shelter shadow map.
+    // WebGL 2 guarantees at least 16 fragment texture units.
+    const lap = name === "lapSuit",
+      i = lap ? 9 : index;
     const texture = gl.createTexture(),
       target = gl.TEXTURE_2D;
     for (const p of [world, sky]) {
@@ -127,7 +132,24 @@ function stadiumRenderer(canvas, scene, images) {
       gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
       gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.generateMipmap(target);
+      if (lap && source !== empty) {
+        const af = gl.getExtension("EXT_texture_filter_anisotropic");
+        if (af)
+          gl.texParameterf(
+            target,
+            af.TEXTURE_MAX_ANISOTROPY_EXT,
+            Math.min(4, gl.getParameter(af.MAX_TEXTURE_MAX_ANISOTROPY_EXT)),
+          );
+        for (const axis of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
+          gl.texParameteri(target, axis, gl.CLAMP_TO_EDGE);
+      }
       revision++;
+    }
+    if (lap) {
+      // Keep the sampler complete without allocating a second full-size
+      // texture in this GL context until the first seated 360° view.
+      write(empty);
+      return write;
     }
     const source = images[name] || { signs, scores: score }[name] || empty;
     if (source instanceof HTMLImageElement && !source.naturalWidth) {
@@ -418,8 +440,12 @@ function stadiumRenderer(canvas, scene, images) {
     return { fits, widen, save, show };
   }
 
-  let turning;
+  let turning, suitReady = false;
   function render(cam, match, opts = {}) {
+    if (opts.people && !suitReady && images.lapSuit) {
+      up[slots.indexOf("lapSuit")](images.lapSuit);
+      suitReady = true;
+    }
     const eye = cam.eye,
       weather = opts.weather || Look.cfg.preset;
     const scoreboard = eye[2] > ZS + DS / 2 && visible(led, cam.matrix);

@@ -433,13 +433,13 @@ function fitNeck(source) {
   // Leave the two mouth rows, the fitted collar and garment folds independent.
   const cuts = new Map();
   for (let j = 0; j < v.length; j += 11) {
-    if (v[j+4] >= 1 ? v[j+4]>1.69 : Math.abs(v[j]) < .58) continue;
-    if (fixed.has(corners[ids[j/11]])) continue;
-    const key = [v[j],v[j+1],v[j+2],v[j+4]>=1].join("/");
-    if(!cuts.has(key)) cuts.set(key,[]);
-    cuts.get(key).push(j/11);
+    if (v[j + 4] >= 1 ? v[j + 4] > 1.69 : Math.abs(v[j]) < 0.58) continue;
+    if (fixed.has(corners[ids[j / 11]])) continue;
+    const key = [v[j], v[j + 1], v[j + 2], v[j + 4] >= 1].join("/");
+    if (!cuts.has(key)) cuts.set(key, []);
+    cuts.get(key).push(j / 11);
   }
-  for(const seam of cuts.values()) if(seam.length>1) smooth.push(seam);
+  for (const seam of cuts.values()) if (seam.length > 1) smooth.push(seam);
   function blendNormals(normals, stride = 3, offset = 0) {
     for (const seam of smooth) {
       let x = 0,

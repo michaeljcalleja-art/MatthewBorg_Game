@@ -26,7 +26,13 @@ function check(vertices, indices, suit) {
   const { vertices: v, blendNormals } = fit({ vertices, indices });
   assert.deepEqual(vertices, source);
   if (suit) {
-    checkNeckMotion(source, indices, v);
+    const prepare = Function(
+      ["matchKit","headField","mainHead","mainSuit"]
+        .map(n=>fs.readFileSync("src/"+n+".js","utf8")).join("\n") +
+        ";return rig=>fitMainSuit(fitNeck(fitMainHead(rig)))"
+    )();
+    const fitted = prepare({vertices:source,indices}).vertices;
+    checkNeckMotion(source, indices, fitted);
     // The compressed m021 throat used to fold back on itself above the tie
     // even with the two rim loops coincident. Follow its central meridian.
     const throat = [

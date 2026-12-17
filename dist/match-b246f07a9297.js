@@ -929,13 +929,13 @@ function fitNeck(source) {
   // Leave the two mouth rows, the fitted collar and garment folds independent.
   const cuts = new Map();
   for (let j = 0; j < v.length; j += 11) {
-    if (v[j+4] >= 1 ? v[j+4]>1.69 : Math.abs(v[j]) < .58) continue;
-    if (fixed.has(corners[ids[j/11]])) continue;
-    const key = [v[j],v[j+1],v[j+2],v[j+4]>=1].join("/");
-    if(!cuts.has(key)) cuts.set(key,[]);
-    cuts.get(key).push(j/11);
+    if (v[j + 4] >= 1 ? v[j + 4] > 1.69 : Math.abs(v[j]) < 0.58) continue;
+    if (fixed.has(corners[ids[j / 11]])) continue;
+    const key = [v[j], v[j + 1], v[j + 2], v[j + 4] >= 1].join("/");
+    if (!cuts.has(key)) cuts.set(key, []);
+    cuts.get(key).push(j / 11);
   }
-  for(const seam of cuts.values()) if(seam.length>1) smooth.push(seam);
+  for (const seam of cuts.values()) if (seam.length > 1) smooth.push(seam);
   function blendNormals(normals, stride = 3, offset = 0) {
     for (const seam of smooth) {
       let x = 0,
@@ -1175,7 +1175,12 @@ void main(){
       gl.texParameteri(T, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
       gl.texParameteri(T, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(T, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      if (af && w>=1024) gl.texParameterf(T,af.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(4,gl.getParameter(af.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+      if (af && w >= 1024)
+        gl.texParameterf(
+          T,
+          af.TEXTURE_MAX_ANISOTROPY_EXT,
+          Math.min(4, gl.getParameter(af.MAX_TEXTURE_MAX_ANISOTROPY_EXT)),
+        );
       gl.generateMipmap(T);
       texels += pixels.length / 4;
       maps.set(pixels, obj);
@@ -1195,7 +1200,7 @@ void main(){
   gl.uniform1i(u.clothMap, 1);
   gl.uniform1i(u.labels, 2);
   gl.uniform1i(u.blockers, 3);
-  gl.uniform1i(u.relief,4);
+  gl.uniform1i(u.relief, 4);
   const depth = gl.createTexture(),
     fb = gl.createFramebuffer(),
     D = 512;
@@ -1282,7 +1287,7 @@ void main(){
       gl.useProgram(shadowProg);
       project(su);
       gl.uniform1i(su.shadow, 1);
-      gl.drawElements(gl.TRIANGLES, tri.length-glass, gl.UNSIGNED_SHORT, 0);
+      gl.drawElements(gl.TRIANGLES, tri.length - glass, gl.UNSIGNED_SHORT, 0);
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, w, h);
@@ -1309,15 +1314,25 @@ void main(){
     texture(head, 0);
     texture(tex, 1);
     texture(print || empty, 2);
-    texture(relief || empty,4);
-    if(id===1)gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
-    gl.drawElements(gl.TRIANGLES, tri.length-glass, gl.UNSIGNED_SHORT, 0);
-    if(id===1)gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
-    if(glass){
+    texture(relief || empty, 4);
+    if (id === 1) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+    gl.drawElements(gl.TRIANGLES, tri.length - glass, gl.UNSIGNED_SHORT, 0);
+    if (id === 1) gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+    if (glass) {
       gl.enable(gl.BLEND);
-      gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+      gl.blendFuncSeparate(
+        gl.SRC_ALPHA,
+        gl.ONE_MINUS_SRC_ALPHA,
+        gl.ONE,
+        gl.ONE_MINUS_SRC_ALPHA,
+      );
       gl.depthMask(false);
-      gl.drawElements(gl.TRIANGLES,glass,gl.UNSIGNED_SHORT,(tri.length-glass)*2);
+      gl.drawElements(
+        gl.TRIANGLES,
+        glass,
+        gl.UNSIGNED_SHORT,
+        (tri.length - glass) * 2,
+      );
       gl.depthMask(true);
       gl.disable(gl.BLEND);
     }
@@ -1507,9 +1522,9 @@ const Cast = (() => {
     badges.set(number, data);
     return data;
   }
-  function pose(id, clip, frame, angle, scale, kit, tilt, shirt, direct) {
+  function pose(id, clip, frame, angle, scale, kit, tilt, shirt, direct, performance) {
     const rig = scale <= 62 ? people[id].far : id===1 && scale<232 ? mainMid : dressed[id];
-    const {
+    let {
       vertices: v,
       indices: tri,
       tex,
@@ -1610,7 +1625,14 @@ const Cast = (() => {
     }
     // Rotate the rig's jaw, lower lip and tongue around their common
     // pivot. The jaw skin and any textured stubble use the same weights.
-    if (fine && Look.cfg.motion && mouth) {
+    if (performance && scale > 62) {
+      // Preserve the shared 30 Hz clips. Only this pose receives the
+      // expressive jaw, relaxed knuckles and shifts of the shoulders.
+      m = m.slice(start, start + stride);
+      start = 0;
+      rig.performMain ??= mainMotion(v);
+      v = rig.performMain(m, 0, performance);
+    } else if (fine && Look.cfg.motion && mouth) {
       m = m.slice(start, start + stride);
       start = 0;
       const c = Math.cos(mouth * 9),
@@ -1643,7 +1665,7 @@ const Cast = (() => {
         a *= 1 + 0.09 * crown;
         d += 0.007 * crown;
       }
-      if (fine && Look.cfg.motion && v[j + 4] > 1 && b < -0.069) {
+      if (id !== 1 && fine && Look.cfg.motion && v[j + 4] > 1 && b < -0.069) {
         const eyes = Math.abs(Math.abs(a) - 0.034);
         if (eyes < 0.023 && Math.abs(d - 1.687) < 0.013) {
           if (blink) d += (1.687 - d) * 0.78;
@@ -2066,7 +2088,11 @@ const Cast = (() => {
       ((g.view && g.chat === null) || (g.scene && g.scene.id !== "exit"))
     );
     if (direct && !far) scale = Math.min(scale, [190, 225, 288, 340][Look.q]);
+    const performance = id === 1 && !far
+      ? mainMatchPose(clip, f, angle, g)
+      : null;
     let key = [
+      performance?.key,
       direct,
       Look.serial,
       Math.round(Look.view * 4),
@@ -2091,6 +2117,7 @@ const Cast = (() => {
         tilt,
         shirt,
         direct,
+        performance,
       );
       pixels += o.surface.width * o.surface.height;
       while (
@@ -3399,24 +3426,34 @@ function fitMainHead(source) {
   const bind = source.vertices.slice();
   const anchors = [
     // Bridge, rounded tip and alar width
-    [0,-133,1677,0,0,0], [0,-153,1645,0,-.8,-3.6],
-    [18,-134,1648,2.4,-2,-3.7],
+    [0, -133, 1677, 0, 0, 0],
+    [0, -153, 1645, 0, -0.8, -3.6],
+    [18, -134, 1648, 2.4, -2, -3.7],
     // Eyes, brow, cheeks and jaw
-    [34,-111,1687,-2.5,-1,0], [36,-111,1708,-2,-1,-1],
-    [49,-99,1655,7.3,-7,1], [66,-65,1662,5,-2,0],
-    [62,-75,1633,7.5,-6,1], [62,-61,1613,7,-4,0],
-    [47,-88,1597,8,-5,0], [30,-111,1590,6.6,-5,-2],
-    [0,-127,1582,0,-3,-5], [0,-107,1567,0,0,1.5],
+    [34, -111, 1687, -2.5, -1, 0],
+    [36, -111, 1708, -2, -1, -1],
+    [49, -99, 1655, 7.3, -7, 1],
+    [66, -65, 1662, 5, -2, 0],
+    [62, -75, 1633, 7.5, -6, 1],
+    [62, -61, 1613, 7, -4, 0],
+    [47, -88, 1597, 8, -5, 0],
+    [30, -111, 1590, 6.6, -5, -2],
+    [0, -127, 1582, 0, -3, -5],
+    [0, -107, 1567, 0, 0, 1.5],
     // Lip line and corners. Apply the same field to teeth, gums and tongue.
-    [0,-133,1615,0,-1,0], [27,-120,1616,1,-2,0],
+    [0, -133, 1615, 0, -1, 0],
+    [27, -120, 1616, 1, -2, 0],
     // Maintain temple contact, ear placement, high forehead and cropped nape
-    [86,-5,1676,0,0,0], [72,-42,1703,1,0,0],
-    [66,-74,1715,2,-1,0], [0,-107,1762,0,0,0],
-    [54,-76,1761,2,-1,0], [0,-70,1804,0,0,0],
-    [0,70,1700,0,0,0]
+    [86, -5, 1676, 0, 0, 0],
+    [72, -42, 1703, 1, 0, 0],
+    [66, -74, 1715, 2, -1, 0],
+    [0, -107, 1762, 0, 0, 0],
+    [54, -76, 1761, 2, -1, 0],
+    [0, -70, 1804, 0, 0, 0],
+    [0, 70, 1700, 0, 0, 0],
   ];
-  fitHeadField(bind,source.vertices,anchors,1582,0.043);
-  return {...source,vertices:bind};
+  fitHeadField(bind, source.vertices, anchors, 1584, 0);
+  return { ...source, vertices: bind };
 }
 
 ;
@@ -3446,12 +3483,19 @@ function fitMainSuit(source) {
     const key = x + "/" + y + "/" + z;
     if (!seams.has(key)) seams.set(key, []);
     seams.get(key).push(i / 11);
-    if (h > 0.53 && v[i + 4] > 0.83) palms.set(i / 11, { near: new Set(), faces: [] });
+    if (h > 0.53 && v[i + 4] > 0.83)
+      palms.set(i / 11, { near: new Set(), faces: [] });
 
     // Keep soles and seat contacts in place. Taper gently above the thighs
     // and through the vest. The collar rings remain locked to fitNeck.
-    const chest = ease((z - 0.785) / 0.275) * ease((1.523 - z) / 0.166) * ease((0.256 - h) / 0.082);
-    const waist = ease((z - 0.724) / 0.127) * ease((1.149 - z) / 0.25) * ease((0.223 - h) / 0.039);
+    const chest =
+      ease((z - 0.785) / 0.275) *
+      ease((1.523 - z) / 0.166) *
+      ease((0.256 - h) / 0.082);
+    const waist =
+      ease((z - 0.724) / 0.127) *
+      ease((1.149 - z) / 0.25) *
+      ease((0.223 - h) / 0.039);
     const shoulder =
       ease((z - 1.225) / 0.17) *
       ease((1.546 - z) / 0.056) *
@@ -3463,9 +3507,13 @@ function fitMainSuit(source) {
     // collar, pocket flaps, lined cuffs and tie knot are separate UV islands
     // on one closed body. Change their shared outline before splitting normals.
     if (z > 1.28 && h < 0.127 && y < -0.048) {
-      const silk = ease((0.044 - h) / 0.018) * ease((z - 1.386) / 0.07) * ease((1.517 - z) / 0.018);
+      const silk =
+        ease((0.044 - h) / 0.018) *
+        ease((z - 1.386) / 0.07) *
+        ease((1.517 - z) / 0.018);
       w[i] += x * silk * 0.06;
-      w[i + 1] -= 0.003 * silk + 0.006 * bell(h - 0.075, 0.026) * bell(z - 1.412, 0.079);
+      w[i + 1] -=
+        0.003 * silk + 0.006 * bell(h - 0.075, 0.026) * bell(z - 1.412, 0.079);
     }
     // Preserve a small amount of thigh influence on the bottom of the coat.
     // The hem moves with the hip without following a raised leg into the lap.
@@ -3501,7 +3549,8 @@ function fitMainSuit(source) {
     // Reduce wrist twist in the thick sleeve edge, letting the shirt cuff
     // rotate progressively into the hand. Match every duplicate on a UV cut.
     if (h > 0.49 && fore > 0.205 && fore < 0.318) {
-      const blend = ease((fore - 0.207) / 0.032) * (1 - ease((fore - 0.294) / 0.024));
+      const blend =
+        ease((fore - 0.207) / 0.032) * (1 - ease((fore - 0.294) / 0.024));
       let forearm = 0,
         hand = 0;
       for (let j = i + 5; j < i + 11; j += 2) {
@@ -3509,7 +3558,12 @@ function fitMainSuit(source) {
         if (v[j] === a + 3) hand = v[j + 1];
       }
       if (forearm + hand > 0.998)
-        bones(i, a + 2, a + 3, hand * (1 - blend) + blend * ease((fore - 0.235) / 0.087));
+        bones(
+          i,
+          a + 2,
+          a + 3,
+          hand * (1 - blend) + blend * ease((fore - 0.235) / 0.087),
+        );
     }
     const blend = ease((upper - 0.17) / 0.124);
     const taper = 1 - ease((fore - 0.168) / 0.078);
@@ -3517,9 +3571,12 @@ function fitMainSuit(source) {
     const slim =
       0.1 * ease((h - 0.193) / 0.115) * taper -
       0.08 * bell(fore - 0.269, 0.014) * ease((h - 0.459) / 0.05);
-    const cx = (0.197 + 0.727 * upper) * (1 - blend) + (0.416 + 0.63 * fore) * blend;
-    const cy = (0.022 - 0.024 * upper) * (1 - blend) + (0.019 - 0.368 * fore) * blend;
-    const cz = (1.43 - 0.686 * upper) * (1 - blend) + (1.23 - 0.675 * fore) * blend;
+    const cx =
+      (0.197 + 0.727 * upper) * (1 - blend) + (0.416 + 0.63 * fore) * blend;
+    const cy =
+      (0.022 - 0.024 * upper) * (1 - blend) + (0.019 - 0.368 * fore) * blend;
+    const cz =
+      (1.43 - 0.686 * upper) * (1 - blend) + (1.23 - 0.675 * fore) * blend;
     w[i] -= s * ((h - cx) * slim + 0.0094 * length);
     w[i + 1] -= (y - cy) * slim - 0.0055 * length;
     w[i + 2] -= (z - cz) * slim - 0.0101 * length;
@@ -3535,7 +3592,8 @@ function fitMainSuit(source) {
   // border and all outer island edges remain fixed. Reject moves that would
   // flip or collapse any incident UV triangle.
   for (let i = 0; i < t.length; i += 3) {
-    if (!palms.has(t[i]) || !palms.has(t[i + 1]) || !palms.has(t[i + 2])) continue;
+    if (!palms.has(t[i]) || !palms.has(t[i + 1]) || !palms.has(t[i + 2]))
+      continue;
     for (let j = 0; j < 3; j++) {
       const row = palms.get(t[i + j]);
       const a = t[i + ((j + 1) % 3)],
@@ -3554,7 +3612,11 @@ function fitMainSuit(source) {
       for (const j of row.near) {
         const k = j * 11;
         const f =
-          1 / Math.max(0.0008, Math.hypot(v[k] - v[i], v[k + 1] - v[i + 1], v[k + 2] - v[i + 2]));
+          1 /
+          Math.max(
+            0.0008,
+            Math.hypot(v[k] - v[i], v[k + 1] - v[i + 1], v[k + 2] - v[i + 2]),
+          );
         u += w[k + 3] * f;
         l += w[k + 4] * f;
         n += f;
@@ -3567,7 +3629,9 @@ function fitMainSuit(source) {
             y = w[a * 11 + 4] - w[i + 4],
             X = w[b * 11 + 3] - w[i + 3],
             Y = w[b * 11 + 4] - w[i + 4];
-          return ((x - du) * (Y - dv) - (y - dv) * (X - du)) / (x * Y - y * X) > 0.76;
+          return (
+            ((x - du) * (Y - dv) - (y - dv) * (X - du)) / (x * Y - y * X) > 0.76
+          );
         })
       ) {
         w[i + 3] += du;
@@ -3581,7 +3645,9 @@ function fitMainSuit(source) {
     w[k + 3] = 0.5 + sign * (0.379 + 1.083 * (sign * (w[k + 3] - 0.5) - 0.38));
     w[k + 4] = 0.91 + 1.06 * (w[k + 4] - 0.91);
     // Keep a mip gutter between the heel and pinkie near each corner.
-    const inset = ease((w[k + 4] - 0.905) / 0.064) * ease((0.39 - Math.abs(w[k + 3] - 0.5)) / 0.084);
+    const inset =
+      ease((w[k + 4] - 0.905) / 0.064) *
+      ease((0.39 - Math.abs(w[k + 3] - 0.5)) / 0.084);
     w[k + 3] += sign * 0.019 * inset;
   }
 
@@ -3594,7 +3660,13 @@ function fitMainSuit(source) {
     const a = 11 * t[i],
       b = 11 * t[i + 1],
       c = 11 * t[i + 2];
-    if (v[a + 4] >= 1 || v[a + 1] > -0.03 || v[a + 2] < 0.9 || Math.abs(v[a]) > 0.21) continue;
+    if (
+      v[a + 4] >= 1 ||
+      v[a + 1] > -0.03 ||
+      v[a + 2] < 0.9 ||
+      Math.abs(v[a]) > 0.21
+    )
+      continue;
     const u = (j) => 1024 * v[j + 3],
       r = (j) => 1024 * v[j + 4];
     const x = u(a),
@@ -3604,7 +3676,8 @@ function fitMainSuit(source) {
       cx = u(c) - x,
       cy = r(c) - y,
       det = bx * cy - cx * by;
-    if (Math.abs(det) > 0.01) surface.push({ a, b, c, x, y, bx, by, cx, cy, det });
+    if (Math.abs(det) > 0.01)
+      surface.push({ a, b, c, x, y, bx, by, cx, cy, det });
   }
   function pin(u, r, lift, s, t) {
     let best = -Infinity,
@@ -3629,7 +3702,11 @@ function fitMainSuit(source) {
     for (const [j, f] of links) {
       for (let k = 0; k < 3; k++) p[k] += w[j + k] * f;
       for (let k = 5; k < 11; k += 2)
-        if (w[j + k + 1] > 0) weights.set(w[j + k], (weights.get(w[j + k]) || 0) + f * w[j + k + 1]);
+        if (w[j + k + 1] > 0)
+          weights.set(
+            w[j + k],
+            (weights.get(w[j + k]) || 0) + f * w[j + k + 1],
+          );
     }
     // A pin can straddle two sets of spine weights. Fold the minor
     // clavicle influence into the upper chest to prevent abrupt switches
@@ -3688,7 +3765,8 @@ function fitMainSuit(source) {
     pin(
       559 + 42 * u,
       594 - 12 * u + t * 9,
-      0.0009 + 0.0045 * Math.sin(Math.PI * t) * (0.68 + 0.32 * Math.sin(Math.PI * u)),
+      0.0009 +
+        0.0045 * Math.sin(Math.PI * t) * (0.68 + 0.32 * Math.sin(Math.PI * u)),
       523 + 90 * u,
       948 + 14 * t,
     );
@@ -3832,7 +3910,7 @@ function addMainHair(source, bone, glasses = true, quality = 2) {
         side,
         [
           [64, -122, 1694.6, 3.87, 1.57],
-          [66, -118, 1694.6, 3.20, 1.38],
+          [66, -118, 1694.6, 3.2, 1.38],
           [68.2, -111, 1695, 1.9, 1.12],
         ],
         -2,
@@ -3932,7 +4010,7 @@ function addMainHair(source, bone, glasses = true, quality = 2) {
           1 -
           sat((Math.abs(x) - 39) / 16) * sat(-y / 18) * (1 - sat(s / 0.029));
         const hw =
-          (1.0 + .90 * long) *
+          (1.0 + 0.9 * long) *
           (quality === 1 ? 1.32 : 1) *
           (0.73 + 0.55 * random());
         const length =
@@ -5008,6 +5086,289 @@ function presidentMuscles(v) {
 }
 
 ;
+// Named face controls in millimetres. The last two columns set the relaxed
+// gape and upper lip lift. Speech replaces the gape while retaining the mood.
+const mainMoods = {
+  warm: [1.1, 0.3, 4.4, 3.4, 0.246, 4.48],
+  neutral: [0, 0, 0.45, 0.8, 0, 0.2],
+  protest: [-3.9, 2.8, 1, -2.6, 0.34, 1.65],
+  shout: [-5.7, 1.4, 2.4, -2.4, 0.94, 2.7],
+  sheepish: [4.6, -1.8, -0.3, -0.9, 0.015, 0],
+  amused: [2.4, 2, 4.65, 8.3, 0.35, 4.1],
+};
+
+function mainPerformance(t, clip, options = {}) {
+  const expression =
+    options.expression ||
+    (options.portrait
+      ? "warm"
+      : /rant|kick|push|tumble/.test(clip)
+        ? "shout"
+        : /argue|glare|trip|bottle/.test(clip)
+          ? "protest"
+          : /exit|nervous|shrug/.test(clip)
+            ? "sheepish"
+            : /clap/.test(clip)
+              ? "amused"
+              : /run|walk|listen/.test(clip)
+                ? "neutral"
+                : "warm");
+  const [inner, outer, cheek, smile, rest, lift] = mainMoods[expression];
+  const { beat = 0, talking = 0, portrait = false, target = 0 } = options;
+  // Share the President's letter timing and interpolation between shapes.
+  const verbal = !!options.line?.length && talking > 0;
+  const speech = officePerformance(beat, talking, 1, false, verbal, {
+    ...options,
+    expression: "neutral",
+  });
+  const speaking = verbal || !!options.shape;
+  const moving = !portrait && options.motion !== false;
+  const blink = moving
+    ? Math.max(0, 1 - Math.abs(((t + 0.74) % 3.17) - 1.585) * 9.5)
+    : 0;
+  const drive = moving ? 0.935 + 0.065 * Math.cos(4.4 * t) : 1;
+  const animate = speaking ? speech.open : rest * drive;
+  return {
+    clip,
+    expression,
+    t,
+    open: options.open ?? animate,
+    spread: speech.spread,
+    round: speech.round,
+    inner: inner * drive,
+    outer: outer * drive,
+    cheek: cheek * drive,
+    smile: smile * drive * (1 - 0.79 * speech.round),
+    lift: lift * (speaking ? Math.min(1, 1.8 * speech.open) : 1),
+    blink: options.blink ?? blink,
+    gaze:
+      Math.max(-1, Math.min(1, target)) * 1.47 +
+      (moving ? 0.46 * Math.sin(Math.floor(t * 2.35) * 5.31) : 0),
+    lookDown: expression === "sheepish" ? 1.12 : 0,
+    moving,
+  };
+}
+
+// Read the existing dialogue clock without starting or changing speech. The
+// text never enters the sprite cache. Quantised lips share the cached frame.
+function mainMatchPose(clip, frame, angle, game) {
+  let words = "",
+    beat = 0,
+    duration = 0;
+  const sc = game?.scene;
+  if (sc) {
+    if (sc.id === "exit" && sc.cue === 4) {
+      words = dressingDown()[1];
+      beat = sc.t - 3.7;
+      duration = 1.26;
+    } else if (sc.id !== "exit" && sc.cue === 1) {
+      words = pranks[sc.id].quip;
+      beat =
+        sc.t - (sc.id === "trip" ? 1.42 : sc.id === "lecture" ? 1.12 : 0.48);
+      duration = 2.17;
+    }
+  } else if (game?.answered && game.chat != null) {
+    words = $("line").textContent;
+    beat = game.sceneTime;
+    duration = Math.max(2.2, words.split(" ").length / 2.8);
+  } else if (game?.cool > 0 && game.action && game.until > game.t) {
+    words = $("line").textContent;
+    beat = 2.4 - game.cool;
+    duration = 2.4;
+  }
+  const talks = words && beat >= 0 && beat < duration;
+  const pose = mainPerformance(frame / 30, clip, {
+    line: talks ? officeLine(words) : undefined,
+    target:
+      game?.chat != null
+        ? Math.sign(angle) * 0.86
+        : sc
+          ? Math.sign(angle) * 0.56
+          : 0,
+    beat,
+    talking: duration - beat,
+    motion: Look.cfg.motion,
+  });
+  pose.key = talks
+    ? [pose.open, pose.spread, pose.round]
+        .map((x) => Math.round(x * 5))
+        .join(",")
+    : "";
+  return pose;
+}
+
+// The m021 mesh already has two separate curved tooth rows, gums, tongue,
+// lips, eyeballs and eyelids. Work in bind coordinates, before skinning. The
+// same displacement is applied on both copies of a duplicated UV boundary.
+// Never include the added hair and spectacles in the eyelid calculation.
+function mainMotion(v) {
+  const skin = [],
+    eyes = [],
+    tongue = [],
+    enamel = [];
+  const out = v.slice();
+  const limit = Math.min(4485 * 11, v.length);
+  const clamp01 = (x) => Math.min(1, Math.max(0, x));
+  for (let j = 0; j < limit; j += 11) {
+    if (v[j + 4] < 1 || v[j + 3] < 0 || v[j + 1] > -0.063) continue;
+    const bone = v[j + 5];
+    if (bone === 6 || bone === 7) {
+      eyes.push(j);
+      continue;
+    }
+    const x = Math.abs(v[j]) * 1000,
+      z = v[j + 2] * 1000;
+    if (bone === 10) {
+      tongue.push([j, clamp01((-v[j + 1] - 0.098) * 50)]);
+      continue;
+    }
+    const u = v[j + 3],
+      w = v[j + 4] - 1;
+    if (u < 0.2 && w > 0.6 && (bone === 5 || bone === 8)) {
+      // Preserve the occlusal plane and round the front of the incisors.
+      const upper = bone === 5;
+      const tip = clamp01((upper ? 1623 - z : z - 1604) * 0.11);
+      const front = clamp01((-v[j + 1] - 0.107) * 90);
+      if (front && tip) enamel.push([j, front * tip, upper]);
+      continue;
+    }
+    const bell = (a, b, width, height) =>
+      Math.exp(-(((x - a) / width) ** 2) - ((z - b) / height) ** 2);
+    const eye =
+      clamp01((24 - Math.abs(x - 32)) * 0.19) *
+      clamp01((14 - Math.abs(z - 1685)) * 0.17);
+    const lip = bell(0, 1614, 33, 16);
+    const upperLip =
+      bone === 15 || bone === 20 || bone === 21 || (z > 1615 && z < 1633);
+    skin.push([
+      j,
+      bell(17, 1708, 16, 10),
+      bell(48, 1707, 18, 11),
+      bell(47, 1657, 25, 24),
+      bell(29, 1615, 15, 16),
+      lip,
+      upperLip ? bell(0, 1616, 23, 10) : 0,
+      eye,
+      (1685.2 - z) * eye,
+    ]);
+  }
+  return (bones, start, pose) => {
+    const sample = bones.subarray(start, start + 960);
+    officeHinge(sample, pose.open);
+    mainPosture(sample, pose);
+    const {
+      inner,
+      outer,
+      cheek,
+      smile,
+      lift,
+      spread,
+      round,
+      blink,
+      gaze,
+      lookDown,
+    } = pose;
+    for (const [
+      j,
+      inside,
+      outside,
+      blush,
+      corner,
+      lip,
+      upper,
+      eye,
+      close,
+    ] of skin) {
+      const curve = smile * corner;
+      out[j] =
+        v[j] +
+        (0.21 * spread * Math.max(lip, 0.83 * corner) * v[j] +
+          Math.sign(v[j]) * 0.00044 * curve);
+      out[j + 1] =
+        v[j + 1] +
+        (0.35 * curve -
+          3.6 * round * lip -
+          0.43 * cheek * blush -
+          0.7 * blink * eye) *
+          0.001;
+      out[j + 2] =
+        v[j + 2] +
+        0.001 *
+          (inner * inside +
+            outer * outside +
+            cheek * blush +
+            curve +
+            lift * upper +
+            close *
+              (blink + (-0.079 + 0.014 * Math.max(0, cheek)) * (1 - blink)));
+    }
+    for (const j of eyes) {
+      out[j] = v[j] + gaze * 0.001;
+      out[j + 1] = v[j + 1] + blink * 0.005;
+      out[j + 2] = v[j + 2] - lookDown * 0.001;
+    }
+    for (const [j, w] of tongue) {
+      out[j + 1] = v[j + 1] - 0.0022 * w * pose.open * (1 - round);
+      out[j + 2] = v[j + 2] + 0.0035 * w * pose.open;
+    }
+    for (const [j, w, upper] of enamel) {
+      out[j + 1] = v[j + 1] - 0.0009 * w;
+      out[j + 2] = v[j + 2] + (upper ? -0.00072 : 0.00048) * w;
+    }
+    return out;
+  };
+}
+
+// Relax the knuckles instead of scaling a hand toward the thigh. The
+// finger axes are mirrored in the rig. Rotate each chain about its own
+// proximal and middle joints using local transforms, never stretching it.
+function mainPosture(bones, pose) {
+  const seat = /^(sit|sit-talk|scan|nervous|relaxed|shrug)$/.test(pose.clip);
+  if (!seat && pose.clip !== "idle") return;
+  const phase = pose.moving ? Math.sin(pose.t * Math.PI * 0.5) : 0;
+  if (seat) {
+    // One wrist rests higher, the opposite shoulder settles towards it.
+    // The leg chains and pelvis are unchanged, including in bench chats.
+    for (let b = 1; b < 72; b++) {
+      const weight = b === 1 ? 0.26 : b === 2 ? 0.62 : 1;
+      bones[12 * b + 3] += 0.0058 * phase * weight;
+      bones[12 * b + 11] += 0.0027 * phase * weight;
+      if (b >= 34) {
+        const left = b >= 53,
+          limb = b - (left ? 53 : 34);
+        const rise = left ? 0.009 + 0.003 * phase : 0.003 - 0.002 * phase;
+        bones[12 * b + 11] += rise * Math.min(1, limb / 3);
+        if (limb >= 2) bones[12 * b + 7] += left ? -0.007 : 0.004;
+      }
+    }
+  }
+  for (const s of [-1, 1]) {
+    const base = s > 0 ? 41 : 60;
+    const relax = seat ? (s > 0 ? 0.95 : 0.76) : 0.37;
+    for (let finger = 0; finger < 4; finger++) {
+      const digit = base + 3 * finger;
+      const amount = (0.101 + 0.028 * finger) * relax * (1 + 0.1 * phase * s);
+      for (let joint = 0; joint < 2; joint++) {
+        const a = s * amount * (joint === 0 ? 0.81 : 1.26),
+          c = Math.cos(a),
+          r = Math.sin(a);
+        const x = s * ([0.625, 0.633, 0.632, 0.624][finger] + joint * 0.017);
+        const z = [0.986, 0.978, 0.978, 0.974][finger] - joint * 0.036;
+        for (let id = digit + joint; id < digit + 3; id++) {
+          for (let k = 12 * id; k < 12 * id + 12; k += 4) {
+            const u = bones[k],
+              w = bones[k + 2];
+            bones[k] = u * c - w * r;
+            bones[k + 2] = w * c + u * r;
+            bones[k + 3] += (u - bones[k]) * x + (w - bones[k + 2]) * z;
+          }
+        }
+      }
+    }
+  }
+}
+
+;
 // Use the same rig, skin weights, UVs and 30 Hz clips as the touchline.
 // Attach geometry in head space so the spectacles follow gaze and nods.
 function officeCharacter(rig, president) {
@@ -5020,8 +5381,9 @@ function officeCharacter(rig, president) {
   const side = president ? 1 : -1,
     offset = 12 * count;
   let data = new Float32Array(offset);
-  const bind = v.slice(),
-    stride = info.count * 12,
+  let bind = v.slice();
+  const performMain = !president && mainMotion(bind);
+  const stride = info.count * 12,
     bones = new Float32Array(stride);
   const pivot = (id, x, y, z) => {
     let k = 12 * id;
@@ -5044,11 +5406,22 @@ function officeCharacter(rig, president) {
     data[p + 7] = v[j + 4] - (head ? 1 : 0);
     data[p + 8] = (president ? 1 : 3) + (head ? 0 : 1);
     data[p + 9] = data[p + 10] = data[p + 11] = 1;
-    if (!president && v[j+3] < 0) {
-      const u=v[j+3], hair=u < -3.5;
-      data[p+8] = hair ? 17 : u===-3 ? 14 : 15;
-      if(hair){ data[p+6] = u+5; data[p+7] /= .95; }
-      data.set(hair ? [.176,.142,.121] : u===-2 ? [.62,.65,.68] : [.052,.075,.117],p+9);
+    if (!president && v[j + 3] < 0) {
+      const u = v[j + 3],
+        hair = u < -3.5;
+      data[p + 8] = hair ? 17 : u === -3 ? 14 : 15;
+      if (hair) {
+        data[p + 6] = u + 5;
+        data[p + 7] /= 0.95;
+      }
+      data.set(
+        hair
+          ? [0.176, 0.142, 0.121]
+          : u === -2
+            ? [0.62, 0.65, 0.68]
+            : [0.052, 0.075, 0.117],
+        p + 9,
+      );
     }
   }
   if (president) fitPresident(bind, v);
@@ -5088,15 +5461,28 @@ function officeCharacter(rig, president) {
       w = time % 1;
     for (let i = 0; i < stride; i++)
       bones[i] = motion[index + i] * (1 - w) + motion[index + stride + i] * w;
-    const pose = officePerformance(
-      beat,
-      talking,
-      phase,
-      cheeky,
-      verbal,
-      options,
-    );
-    officeHinge(bones, pose.open);
+    const pose =
+      president &&
+      officePerformance(beat, talking, phase, cheeky, verbal, options);
+    if (president) officeHinge(bones, pose.open);
+    else {
+      const performance = mainPerformance(t, sample, {
+        ...options,
+        expression:
+          options.expression ||
+          (options.portrait
+            ? "warm"
+            : cheeky && phase === 1
+              ? "amused"
+              : "sheepish"),
+        target: options.portrait ? 0 : 0.36,
+        beat,
+        talking,
+        line: verbal ? options.line : undefined,
+        motion: Look.cfg.motion,
+      });
+      bind = performMain(bones, 0, performance);
+    }
     // Angle the neck and shoulders towards the other speaker, plus small
     // head tilts and gaze changes independent of the lower body.
     const intensity = verbal ? (president ? 1 : 0.7) : 0.16;
@@ -5214,27 +5600,25 @@ function officeCharacter(rig, president) {
         weight = 0,
         palm = 0,
         arm = 0;
-      if (bind[j + 4] >= 1 && b < -0.063) {
+      if (president && bind[j + 4] >= 1 && b < -0.063) {
         const ball = bind[j + 5] === 6 || bind[j + 5] === 7;
-        if (president) {
-          if (ball) {
-            // Shift the iris in the socket instead of distorting the eyeball.
-            data[p + 6] = bind[j + 3] - Math.sign(a) * glance * 3.1;
-            data[p + 7] = bind[j + 4] - 1 + 0.001 * Math.sin(t * 2.33);
-          } else {
-            const lips = masks[j + 4];
-            d +=
-              0.001 *
-              (pose.inner * masks[j] +
-                pose.outer * masks[j + 1] +
-                pose.cheek * masks[j + 2] +
-                pose.smile * masks[j + 3]);
-            b -=
-              0.001 *
-              (2.5 * pose.round * lips + pose.cheek * 0.45 * masks[j + 2]);
-            a += pose.spread * 0.18 * lips * a;
-            if (d > 1.685) d -= 0.00025 * pose.cheek * masks[j + 5];
-          }
+        if (ball) {
+          // Shift the iris in the socket instead of distorting the eyeball.
+          data[p + 6] = bind[j + 3] - Math.sign(a) * glance * 3.1;
+          data[p + 7] = bind[j + 4] - 1 + 0.001 * Math.sin(t * 2.33);
+        } else {
+          const lips = masks[j + 4];
+          d +=
+            0.001 *
+            (pose.inner * masks[j] +
+              pose.outer * masks[j + 1] +
+              pose.cheek * masks[j + 2] +
+              pose.smile * masks[j + 3]);
+          b -=
+            0.001 *
+            (2.5 * pose.round * lips + pose.cheek * 0.45 * masks[j + 2]);
+          a += pose.spread * 0.18 * lips * a;
+          if (d > 1.685) d -= 0.00025 * pose.cheek * masks[j + 5];
         }
         if (
           Math.abs(d - 1.687) < 0.014 &&
@@ -5369,7 +5753,7 @@ function officeClothes(rig) {
   return {
     black,
     blue: from(rig.matt.tex, 2048),
-    relief: from(rig.matt.relief,2048),
+    relief: from(rig.matt.relief, 2048),
     face: from(rig.matt.head, Math.sqrt(rig.matt.head.length / 4)),
   };
 }
@@ -5779,7 +6163,10 @@ function officeGPU(canvas, meshes, textures) {
     param(gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     param(gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.uniform1i(
-      loc(main, ["justin", "polo", "matt", "suit", "art", "relief", "mainRelief"][i]),
+      loc(
+        main,
+        ["justin", "polo", "matt", "suit", "art", "relief", "mainRelief"][i],
+      ),
       i,
     );
     function write(source) {
@@ -5914,20 +6301,21 @@ function officeGPU(canvas, meshes, textures) {
     gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     draw();
     gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
-    for (const actor of batches) if (actor.clear) {
-      gl.bindVertexArray(actor.vao);
-      gl.enable(gl.BLEND);
-      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-      gl.depthMask(false);
-      gl.drawElements(
-        gl.TRIANGLES,
-        actor.clear,
-        gl.UNSIGNED_INT,
-        (actor.m.indices.length - actor.clear) * 4,
-      );
-      gl.depthMask(true);
-      gl.disable(gl.BLEND);
-    }
+    for (const actor of batches)
+      if (actor.clear) {
+        gl.bindVertexArray(actor.vao);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        gl.depthMask(false);
+        gl.drawElements(
+          gl.TRIANGLES,
+          actor.clear,
+          gl.UNSIGNED_INT,
+          (actor.m.indices.length - actor.clear) * 4,
+        );
+        gl.depthMask(true);
+        gl.disable(gl.BLEND);
+      }
     fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     submitted = performance.now();
     gl.flush();
@@ -8255,7 +8643,7 @@ vec3 sky(vec3 ray){
 const stadiumFragment =
   stadiumSky +
   `
-uniform sampler2D grain,plants,signs,scores,crowd,people;
+uniform sampler2D grain,plants,signs,scores,crowd,people,lapSuit;
 uniform vec3 eye;
 uniform vec4 roof,deck,pitchInfo;
 uniform vec2 dugouts;
@@ -8538,7 +8926,7 @@ void main(){
  }else if(kind==22){
     c=vec3(.042,.028,.029);alpha=.52*(1.-smoothstep(.28,.51,length(U-.5)));emissive=1.;
  }else if(kind==26){
-    c=texture(people,U).rgb*base;
+    c=(slot==1 ? texture(lapSuit,U).rgb : texture(people,U).rgb)*base;
     gloss=.037;
     ambient*=.78+.22*smoothstep(.21,1.1,P.y);
  }
@@ -8684,8 +9072,13 @@ function stadiumRenderer(canvas, scene, images) {
     "scores",
     "crowd",
     "people",
+    "lapSuit",
   ];
-  const up = slots.map((name, i) => {
+  const up = slots.map((name, index) => {
+    // 7 and 8 belong to the turn cache and the shelter shadow map.
+    // WebGL 2 guarantees at least 16 fragment texture units.
+    const lap = name === "lapSuit",
+      i = lap ? 9 : index;
     const texture = gl.createTexture(),
       target = gl.TEXTURE_2D;
     for (const p of [world, sky]) {
@@ -8699,7 +9092,24 @@ function stadiumRenderer(canvas, scene, images) {
       gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
       gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.generateMipmap(target);
+      if (lap && source !== empty) {
+        const af = gl.getExtension("EXT_texture_filter_anisotropic");
+        if (af)
+          gl.texParameterf(
+            target,
+            af.TEXTURE_MAX_ANISOTROPY_EXT,
+            Math.min(4, gl.getParameter(af.MAX_TEXTURE_MAX_ANISOTROPY_EXT)),
+          );
+        for (const axis of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
+          gl.texParameteri(target, axis, gl.CLAMP_TO_EDGE);
+      }
       revision++;
+    }
+    if (lap) {
+      // Keep the sampler complete without allocating a second full-size
+      // texture in this GL context until the first seated 360° view.
+      write(empty);
+      return write;
     }
     const source = images[name] || { signs, scores: score }[name] || empty;
     if (source instanceof HTMLImageElement && !source.naturalWidth) {
@@ -8990,8 +9400,12 @@ function stadiumRenderer(canvas, scene, images) {
     return { fits, widen, save, show };
   }
 
-  let turning;
+  let turning, suitReady = false;
   function render(cam, match, opts = {}) {
+    if (opts.people && !suitReady && images.lapSuit) {
+      up[slots.indexOf("lapSuit")](images.lapSuit);
+      suitReady = true;
+    }
     const eye = cam.eye,
       weather = opts.weather || Look.cfg.preset;
     const scoreboard = eye[2] > ZS + DS / 2 && visible(led, cam.matrix);
@@ -9317,38 +9731,55 @@ function stadiumLineup(scene, images) {
   function pose(id, kit, clip, phase, far, lap = false) {
     const key = [id, kit, clip, phase, far, lap].join("/");
     if (scene.shapes[key]) return key;
-    const {
+    let {
       vertices: v,
       indices: t,
+      lensIndexCount = 0,
       head,
       tex,
     } = far ? people[id].far : dressed[id];
     const fabric = id >= 16 ? dressed[id].tex : tex;
     if (!bodySlots.has(fabric)) bodySlots.set(fabric, bodySlots.size);
     if (!kit) kit = id >= 5 && id <= 7 ? 6 : 0;
-    const body = put(fabric, "body" + bodySlots.get(fabric) + "-" + kit, kit);
-    const face = lap ? body : put(head, "face" + id);
+    // The first-person cut contains only the jacket, sleeves, hands and legs.
+    // Share the decoded 2K suit pixels without drawing through a small atlas cell.
+    if (lap)
+      images.lapSuit = new ImageData(fabric, Math.sqrt(fabric.length / 4));
+    const body = lap
+      ? 0
+      : put(fabric, "body" + bodySlots.get(fabric) + "-" + kit, kit);
+    const face = lap ? 0 : put(head, "face" + id);
     const [base, count] = info.clips[clip],
       start = base + 12 * info.count * (phase % count);
+    let sample = motion;
+    if (id === 1 && !far) {
+      sample = motion.slice(start, start + info.count * 12);
+      v = mainMotion(v)(sample, 0, mainPerformance(phase / 30, clip));
+    }
     const data = new Float32Array((v.length / 11) * 12);
     for (let j = 0, p = 0; j < v.length; j += 11, p += 12) {
       const a = v[j],
         b = v[j + 1],
         c = v[j + 2];
       for (let i = j + 5; i < j + 11 && v[i + 1]; i += 2) {
-        const m = start + 12 * v[i],
+        const m = (sample === motion ? start : 0) + 12 * v[i],
           s = v[i + 1];
         for (let axis = 0; axis < 3; axis++) {
           const n = m + axis * 4;
           data[p + (axis === 0 ? 0 : 3 - axis)] +=
             (axis === 1 ? -s : s) *
-            (motion[n] * a +
-              motion[n + 1] * b +
-              motion[n + 2] * c +
-              motion[n + 3]);
+            (sample[n] * a +
+              sample[n + 1] * b +
+              sample[n + 2] * c +
+              sample[n + 3]);
         }
       }
       data[p + 1] -= 0.044 * Math.min(1, Math.max(0, data[p + 1] * 2.35));
+      if (lap) {
+        data[p + 6] = v[j + 3];
+        data[p + 7] = v[j + 4];
+        continue;
+      }
       const isHead = v[j + 4] >= 1,
         tile = isHead ? face : body;
       const rim = v[j + 3] < 0;
@@ -9360,7 +9791,8 @@ function stadiumLineup(scene, images) {
       data[p + 7] = ((tile >> 3) + clamp(r, 0.003, 0.997)) / 4;
     }
     const indices = [];
-    for (let j = 0; j < t.length; j += 3) {
+    // The atlas has no refraction pass. Omit the clear panes so eyes stay visible.
+    for (let j = 0; j < t.length - lensIndexCount; j += 3) {
       const a = t[j] * 12,
         b = t[j + 1] * 12,
         c = t[j + 2] * 12;
@@ -9409,7 +9841,7 @@ function stadiumLineup(scene, images) {
       255,
       255,
       255,
-      26,
+      zone.startsWith("lap") ? 26 + 1 / 1024 : 26,
     ]);
     scene.groups.push({
       zone,
@@ -10075,7 +10507,9 @@ function pitch() {
       close = (seatedHere && !orbit) || g.chat !== null;
     side = place[0];
     half = place[2];
-    phase += dt * speed;
+    // Advance the foot cycle in step with the existing movement speed.
+    // Ground-contact samples cover 1.43 m/s walking and 2.94 m/s running.
+    phase += dt * speed * (g.route !== null ? 1.87 : 1.54);
     cx = x;
     dist = orbit ? (narrow ? 5.95 : 5.56) : narrow ? 5.6 : 5.16;
     const high =
@@ -10445,7 +10879,7 @@ function pitch() {
                 ? "run"
                 : "walk"
               : "idle"),
-          time: action ? 2.4 - g.cool + 0.37 : speed > 0.1 ? phase * 1.42 : t,
+          time: action ? 2.4 - g.cool + 0.37 : speed > 0.1 ? phase : t,
           angle: seatedHere ? Math.PI : action ? 2.38 : angle,
         });
       actors.sort((a, b) => depth(b.x, b.z) - depth(a.x, a.z)).forEach(actor);

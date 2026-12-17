@@ -169,9 +169,9 @@ const Cast = (() => {
     badges.set(number, data);
     return data;
   }
-  function pose(id, clip, frame, angle, scale, kit, tilt, shirt, direct) {
+  function pose(id, clip, frame, angle, scale, kit, tilt, shirt, direct, performance) {
     const rig = scale <= 62 ? people[id].far : id===1 && scale<232 ? mainMid : dressed[id];
-    const {
+    let {
       vertices: v,
       indices: tri,
       tex,
@@ -272,7 +272,14 @@ const Cast = (() => {
     }
     // Rotate the rig's jaw, lower lip and tongue around their common
     // pivot. The jaw skin and any textured stubble use the same weights.
-    if (fine && Look.cfg.motion && mouth) {
+    if (performance && scale > 62) {
+      // Preserve the shared 30 Hz clips. Only this pose receives the
+      // expressive jaw, relaxed knuckles and shifts of the shoulders.
+      m = m.slice(start, start + stride);
+      start = 0;
+      rig.performMain ??= mainMotion(v);
+      v = rig.performMain(m, 0, performance);
+    } else if (fine && Look.cfg.motion && mouth) {
       m = m.slice(start, start + stride);
       start = 0;
       const c = Math.cos(mouth * 9),
@@ -305,7 +312,7 @@ const Cast = (() => {
         a *= 1 + 0.09 * crown;
         d += 0.007 * crown;
       }
-      if (fine && Look.cfg.motion && v[j + 4] > 1 && b < -0.069) {
+      if (id !== 1 && fine && Look.cfg.motion && v[j + 4] > 1 && b < -0.069) {
         const eyes = Math.abs(Math.abs(a) - 0.034);
         if (eyes < 0.023 && Math.abs(d - 1.687) < 0.013) {
           if (blink) d += (1.687 - d) * 0.78;
@@ -728,7 +735,11 @@ const Cast = (() => {
       ((g.view && g.chat === null) || (g.scene && g.scene.id !== "exit"))
     );
     if (direct && !far) scale = Math.min(scale, [190, 225, 288, 340][Look.q]);
+    const performance = id === 1 && !far
+      ? mainMatchPose(clip, f, angle, g)
+      : null;
     let key = [
+      performance?.key,
       direct,
       Look.serial,
       Math.round(Look.view * 4),
@@ -753,6 +764,7 @@ const Cast = (() => {
         tilt,
         shirt,
         direct,
+        performance,
       );
       pixels += o.surface.width * o.surface.height;
       while (

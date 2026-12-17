@@ -597,7 +597,9 @@ function pitch() {
       close = (seatedHere && !orbit) || g.chat !== null;
     side = place[0];
     half = place[2];
-    phase += dt * speed;
+    // Advance the foot cycle in step with the existing movement speed.
+    // Ground-contact samples cover 1.43 m/s walking and 2.94 m/s running.
+    phase += dt * speed * (g.route !== null ? 1.87 : 1.54);
     cx = x;
     dist = orbit ? (narrow ? 5.95 : 5.56) : narrow ? 5.6 : 5.16;
     const high =
@@ -967,7 +969,7 @@ function pitch() {
                 ? "run"
                 : "walk"
               : "idle"),
-          time: action ? 2.4 - g.cool + 0.37 : speed > 0.1 ? phase * 1.42 : t,
+          time: action ? 2.4 - g.cool + 0.37 : speed > 0.1 ? phase : t,
           angle: seatedHere ? Math.PI : action ? 2.38 : angle,
         });
       actors.sort((a, b) => depth(b.x, b.z) - depth(a.x, a.z)).forEach(actor);

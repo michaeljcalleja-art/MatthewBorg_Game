@@ -173,7 +173,7 @@ vec3 sky(vec3 ray){
 const stadiumFragment =
   stadiumSky +
   `
-uniform sampler2D grain,plants,signs,scores,crowd,people;
+uniform sampler2D grain,plants,signs,scores,crowd,people,lapSuit;
 uniform vec3 eye;
 uniform vec4 roof,deck,pitchInfo;
 uniform vec2 dugouts;
@@ -456,7 +456,7 @@ void main(){
  }else if(kind==22){
     c=vec3(.042,.028,.029);alpha=.52*(1.-smoothstep(.28,.51,length(U-.5)));emissive=1.;
  }else if(kind==26){
-    c=texture(people,U).rgb*base;
+    c=(slot==1 ? texture(lapSuit,U).rgb : texture(people,U).rgb)*base;
     gloss=.037;
     ambient*=.78+.22*smoothstep(.21,1.1,P.y);
  }
