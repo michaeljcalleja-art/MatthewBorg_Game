@@ -409,6 +409,7 @@ function officeClothes(rig) {
   return {
     black,
     blue: from(blue, 1024),
+    relief: from(rig.matt.relief,2048),
     face: from(rig.matt.head, Math.sqrt(rig.matt.head.length / 4)),
   };
 }

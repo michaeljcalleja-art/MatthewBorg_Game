@@ -51,7 +51,7 @@ const Cast = (() => {
     const progress = (value) => {
       completed++;
       document.getElementById("start").textContent =
-        "Loading squad " + Math.floor((100 * completed) / 9) + "%";
+        "Loading squad " + Math.floor((100 * completed) / 10) + "%";
       return value;
     };
     const get = async (path) => {
@@ -61,7 +61,7 @@ const Cast = (() => {
     };
     const atlas = async (name, size, count, cols) => {
       const image = new Image();
-      image.src = "cast/" + name + ".jpg";
+      image.src = "cast/" + name + (name.includes(".") ? "" : ".jpg");
       await image.decode();
       const canvas = document.createElement("canvas");
       canvas.width = canvas.height = size;
@@ -71,8 +71,8 @@ const Cast = (() => {
         return ctx.getImageData(0, 0, size, size).data;
       });
     };
-    let file, bodies, heads, extra, nicky, liam, matt;
-    [info, motion, file, bodies, heads, extra, nicky, liam, matt] =
+    let file, bodies, heads, extra, nicky, liam, matt, relief;
+    [info, motion, file, bodies, heads, extra, nicky, liam, matt, relief] =
       await Promise.all(
         [
           get("plays.json").then((r) => r.json()),
@@ -87,7 +87,8 @@ const Cast = (() => {
           get("officials.bin").then((r) => r.arrayBuffer()),
           atlas("nicky", 1024, 1, 1),
           atlas("liam", 1024, 1, 1),
-          atlas("secretary", 2048, 1, 1),
+          atlas("main-face.webp", 2048, 1, 1),
+          atlas("main-relief.webp",2048,1,1),
         ].map((job) => Promise.resolve(job).then(progress)),
       );
     heads.push(nicky[0], liam[0]);
@@ -107,6 +108,8 @@ const Cast = (() => {
         return { vertices, indices, tex: bodies[body], head: heads[id] };
       },
     );
+    people[1] = fitMainHead(people[1]);
+    people[1].relief=relief[0];
     dressed = people.map(fitNeck);
     for (let i of [16, 17])
       dressed[i].tex = officialKit(people[i].tex, i === 17, bodies[0]);
@@ -431,6 +434,7 @@ const Cast = (() => {
         tex,
         kit,
         print,
+        people[id].relief,
       );
     if (!gpu) {
       for (let i = 0; i < normals.length; i += 3) {

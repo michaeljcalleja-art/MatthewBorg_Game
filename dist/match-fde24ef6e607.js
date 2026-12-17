@@ -889,6 +889,17 @@ function fitNeck(source) {
 }
 
 ;
+const skinSurfaceGLSL = `
+vec3 skinRelief(vec3 n,vec3 p,vec2 coord,vec2 slopes) {
+   vec3 dx=dFdx(p),dy=dFdy(p);
+   vec2 a=dFdx(coord),b=dFdy(coord);
+   vec3 t=dx*b.y-dy*a.y, bt=dy*a.x-dx*b.x;
+   float inv=inversesqrt(max(max(dot(t,t),dot(bt,bt)),1.e-24))*sign(a.x*b.y-b.x*a.y);
+   return normalize(n+inv*((slopes.r-.502)*t+(slopes.g-.502)*bt));
+}
+`;
+
+;
 // One reusable, tightly cropped WebGL surface for near-field characters.
 // Pose vertices are shared with the CPU path, including the hand sockets.
 // Lighting and self-shadow are evaluated at the actual display resolution.
@@ -933,7 +944,8 @@ in vec2 uv;
 uniform vec3 light,grade;
 uniform float key,wet,contrast;
 uniform int actor,kit;
-uniform sampler2D faceMap,clothMap,labels;
+uniform sampler2D faceMap,clothMap,labels,relief;
+${skinSurfaceGLSL}
 uniform sampler2DShadow blockers;
 out vec4 color;
 float shadows(float nl){
@@ -992,16 +1004,22 @@ void main(){
   }
   vec3 cloth=team(texture(clothMap,uv,-.33).rgb);
   vec3 base=head?face:cloth;
+  float rough=.64;
+  if(actor==1&&head&&faceUV.y<.68){
+    vec3 surface=texture(relief,faceUV).rgb;
+    n=skinRelief(n,P,faceUV,surface.rg);
+    rough=surface.b;
+  }
   if(actor==1){
     if(!head&&base.r<.36&&base.g<.37)base*=vec3(.77,.91,1.1);
-    if(head&&uv.y<1.46)base*=mix(vec3(1.),vec3(.55,.53,.53),1.-smoothstep(1.12,1.194,uv.y));
+
   }
   if(rim)base=vec3(.065,.085,.12);
   bool eyes=head&&uv.y>1.85&&uv.x>.177&&uv.x<.36;
   float skin=smoothstep(.03,.12,base.r-base.b)*smoothstep(.19,.48,base.r);
   if(kit!=0&&!head)skin=0.;
   if(head&&actor>=16)base*=vec3(.99,1.056,1.092);
-  if(head&&actor==1)base*=vec3(.92,.9,.89);
+
   float nl=max(0.,dot(n,light));
   float vis=shadows(nl);
   vec3 halfV=normalize(light+vec3(0,0,1));
@@ -1014,7 +1032,7 @@ void main(){
   float ao=mix(.38,1.,smoothstep(.035,.38,P.y));
   if(!head)ao*=1.-.24*(1.-smoothstep(.24,.56,P.y))*(1.-smoothstep(.02,.23,abs(P.x)));
   vec3 albedo=pow(max(base,vec3(0.)),vec3(2.16));
-  float sheen=(.006+skin*.028+wet*.034)*pow(spec,20.+18.*skin);
+  float sheen=(.006+skin*.078*(1.-rough)+wet*.034)*pow(spec,20.+18.*skin);
   if(eyes||rim)sheen=.31*pow(spec,65.);
   vec3 result=(albedo*diffuse+sheen*vis+(.007+.012*bounce)*edge*vec3(.87,.94,1.)) * grade*ao;
   if(eyes)result*=actor>=16?vec3(1.,.85,.71):vec3(1.12);
@@ -1051,6 +1069,7 @@ void main(){
     norm = gl.createBuffer(),
     uv = gl.createBuffer(),
     index = gl.createBuffer();
+  const af = gl.getExtension("EXT_texture_filter_anisotropic");
   const maps = new Map(),
     T = gl.TEXTURE_2D;
   // Bound GPU copies on mobile. Never evict a texture currently sampled
@@ -1067,10 +1086,11 @@ void main(){
       gl.texParameteri(T, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
       gl.texParameteri(T, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(T, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      if (af && w>=1024) gl.texParameterf(T,af.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(4,gl.getParameter(af.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
       gl.generateMipmap(T);
       texels += pixels.length / 4;
       maps.set(pixels, obj);
-      while (texels > 11534336 && maps.size > 3) {
+      while (texels > 18350080 && maps.size > 4) {
         const old = maps.keys().next().value;
         gl.deleteTexture(maps.get(old));
         maps.delete(old);
@@ -1086,6 +1106,7 @@ void main(){
   gl.uniform1i(u.clothMap, 1);
   gl.uniform1i(u.labels, 2);
   gl.uniform1i(u.blockers, 3);
+  gl.uniform1i(u.relief,4);
   const depth = gl.createTexture(),
     fb = gl.createFramebuffer(),
     D = 512;
@@ -1142,6 +1163,7 @@ void main(){
     tex,
     kit,
     print,
+    relief,
   ) => {
     if (lost || gl.isContextLost()) return false;
     const w = cut.width,
@@ -1197,6 +1219,7 @@ void main(){
     texture(head, 0);
     texture(tex, 1);
     texture(print || empty, 2);
+    texture(relief || empty,4);
     gl.drawElements(gl.TRIANGLES, tri.length, gl.UNSIGNED_SHORT, 0);
     cut
       .getContext("2d")
@@ -1266,7 +1289,7 @@ const Cast = (() => {
     const progress = (value) => {
       completed++;
       document.getElementById("start").textContent =
-        "Loading squad " + Math.floor((100 * completed) / 9) + "%";
+        "Loading squad " + Math.floor((100 * completed) / 10) + "%";
       return value;
     };
     const get = async (path) => {
@@ -1276,7 +1299,7 @@ const Cast = (() => {
     };
     const atlas = async (name, size, count, cols) => {
       const image = new Image();
-      image.src = "cast/" + name + ".jpg";
+      image.src = "cast/" + name + (name.includes(".") ? "" : ".jpg");
       await image.decode();
       const canvas = document.createElement("canvas");
       canvas.width = canvas.height = size;
@@ -1286,8 +1309,8 @@ const Cast = (() => {
         return ctx.getImageData(0, 0, size, size).data;
       });
     };
-    let file, bodies, heads, extra, nicky, liam, matt;
-    [info, motion, file, bodies, heads, extra, nicky, liam, matt] =
+    let file, bodies, heads, extra, nicky, liam, matt, relief;
+    [info, motion, file, bodies, heads, extra, nicky, liam, matt, relief] =
       await Promise.all(
         [
           get("plays.json").then((r) => r.json()),
@@ -1302,7 +1325,8 @@ const Cast = (() => {
           get("officials.bin").then((r) => r.arrayBuffer()),
           atlas("nicky", 1024, 1, 1),
           atlas("liam", 1024, 1, 1),
-          atlas("secretary", 2048, 1, 1),
+          atlas("main-face.webp", 2048, 1, 1),
+          atlas("main-relief.webp",2048,1,1),
         ].map((job) => Promise.resolve(job).then(progress)),
       );
     heads.push(nicky[0], liam[0]);
@@ -1322,6 +1346,8 @@ const Cast = (() => {
         return { vertices, indices, tex: bodies[body], head: heads[id] };
       },
     );
+    people[1] = fitMainHead(people[1]);
+    people[1].relief=relief[0];
     dressed = people.map(fitNeck);
     for (let i of [16, 17])
       dressed[i].tex = officialKit(people[i].tex, i === 17, bodies[0]);
@@ -1646,6 +1672,7 @@ const Cast = (() => {
         tex,
         kit,
         print,
+        people[id].relief,
       );
     if (!gpu) {
       for (let i = 0; i < normals.length; i += 3) {
@@ -3200,38 +3227,10 @@ function officeCard() {
 }
 
 ;
-// Coordinates in the original Rocketbox bind pose, in mm. Each row pins a
-// landmark and its displacement. Depth is estimated from the frontal view.
-// Shared by skin, eyeballs, oral cavity and every subsequent expression.
-function fitPresident(bind, v) {
-  const anchors = [
-    // Bridge, nose tip, outer nostrils, lips, mouth corners
-    [0, -133, 1677, 0, 0, 0],
-    [0, -149, 1654, 0, -1, -1],
-    [16, -133, 1642, -0.2, -1, 0],
-    [0, -133, 1615, 0, -2, -3.2],
-    [27, -120, 1614, -3.4, -3, 0.6],
-    // Orbit, brows, cheeks and ear
-    [34, -111, 1686, -2.6, -2, 0],
-    [36, -111, 1708, -1.6, -0.8, -0.6],
-    [58, -92, 1635, 8, -9, 2],
-    [64, -65, 1662, 7, -4, 0],
-    [89, -4, 1676, -3, 0, 0],
-    [67, -33, 1620, 6, -3, -3],
-    // Jaw, mandibular angle, chin, throat
-    [49, -85, 1599, 9, -9, -9.5],
-    [56, -60, 1596, 9, -6, -10],
-    [33, -103, 1582, 8, -12, -18],
-    [0, -127, 1582, 0, -8, -24],
-    [0, -107, 1568, 0, -9, -27],
-    [0, -75, 1563, 0, -6, -12],
-    [58, -23, 1550, 5, -2, 0],
-    // Forehead, cranium
-    [0, -116, 1734, 0, 0, -1],
-    [66, -45, 1741, 3, -2, -1],
-    [0, -70, 1804, 0, 1, -1],
-    [0, 70, 1700, 0, 1, 0],
-  ].flatMap(([x, y, z, dx, dy, dz]) =>
+// Symmetric landmark constraints in bind space. Keep duplicated UV points
+// coincident by evaluating the same field on each copy. All units are mm.
+function fitHeadField(bind, v, points, neckStart, neckWidth) {
+  const anchors = points.flatMap(([x, y, z, dx, dy, dz]) =>
     x
       ? [
           [x, y, z, dx, dy, dz],
@@ -3274,11 +3273,74 @@ function fitPresident(bind, v) {
       dy += w * rows[i][n + 1];
       dz += w * rows[i][n + 2];
     }
-    const neck = Math.min(1, Math.max(0, (1564 - z) / 34));
-    bind[j] += (dx * (1 - neck) + x * 0.08 * neck) / 1000;
-    bind[j + 1] += (dy * (1 - neck) + y * 0.08 * neck) / 1000;
+    const neck = Math.min(1, Math.max(0, (neckStart - z) / 34));
+    bind[j] += (dx * (1 - neck) + x * neckWidth * neck) / 1000;
+    bind[j + 1] += (dy * (1 - neck) + y * neckWidth * neck) / 1000;
     bind[j + 2] += (dz * (1 - neck)) / 1000;
   }
+}
+
+;
+// Main actor m021. Frontal dimensions estimated by eye with A as the
+// primary view. Depth, side and nape are inferred. The collar is fixed.
+function fitMainHead(source) {
+  const bind = source.vertices.slice();
+  const anchors = [
+    // Bridge, rounded tip and alar width
+    [0,-133,1677,0,0,0], [0,-153,1645,0,-.8,-3.6],
+    [18,-134,1648,2.4,-2,-3.7],
+    // Eyes, brow, cheeks and jaw
+    [34,-111,1687,-2.5,-1,0], [36,-111,1708,-2,-1,-1],
+    [49,-99,1655,7.3,-7,1], [66,-65,1662,5,-2,0],
+    [62,-75,1633,7.5,-6,1], [62,-61,1613,7,-4,0],
+    [47,-88,1597,8,-5,0], [30,-111,1590,6.6,-5,-2],
+    [0,-127,1582,0,-3,-5], [0,-107,1567,0,0,1.5],
+    // Lip line and corners. Apply the same field to teeth, gums and tongue.
+    [0,-133,1615,0,-1,0], [27,-120,1616,1,-2,0],
+    // Maintain temple contact, ear placement, high forehead and cropped nape
+    [86,-5,1676,0,0,0], [72,-42,1703,1,0,0],
+    [66,-74,1715,2,-1,0], [0,-107,1762,0,0,0],
+    [54,-76,1761,2,-1,0], [0,-70,1804,0,0,0],
+    [0,70,1700,0,0,0]
+  ];
+  fitHeadField(bind,source.vertices,anchors,1582,0.043);
+  return {...source,vertices:bind};
+}
+
+;
+// Coordinates in the original Rocketbox bind pose, in mm. Each row pins a
+// landmark and its displacement. Depth is estimated from the frontal view.
+// Shared by skin, eyeballs, oral cavity and every subsequent expression.
+function fitPresident(bind, v) {
+  const anchors = [
+    // Bridge, nose tip, outer nostrils, lips, mouth corners
+    [0, -133, 1677, 0, 0, 0],
+    [0, -149, 1654, 0, -1, -1],
+    [16, -133, 1642, -0.2, -1, 0],
+    [0, -133, 1615, 0, -2, -3.2],
+    [27, -120, 1614, -3.4, -3, 0.6],
+    // Orbit, brows, cheeks and ear
+    [34, -111, 1686, -2.6, -2, 0],
+    [36, -111, 1708, -1.6, -0.8, -0.6],
+    [58, -92, 1635, 8, -9, 2],
+    [64, -65, 1662, 7, -4, 0],
+    [89, -4, 1676, -3, 0, 0],
+    [67, -33, 1620, 6, -3, -3],
+    // Jaw, mandibular angle, chin, throat
+    [49, -85, 1599, 9, -9, -9.5],
+    [56, -60, 1596, 9, -6, -10],
+    [33, -103, 1582, 8, -12, -18],
+    [0, -127, 1582, 0, -8, -24],
+    [0, -107, 1568, 0, -9, -27],
+    [0, -75, 1563, 0, -6, -12],
+    [58, -23, 1550, 5, -2, 0],
+    // Forehead, cranium
+    [0, -116, 1734, 0, 0, -1],
+    [66, -45, 1741, 3, -2, -1],
+    [0, -70, 1804, 0, 1, -1],
+    [0, 70, 1700, 0, 1, 0],
+  ];
+  fitHeadField(bind, v, anchors, 1564, 0.08);
 }
 
 ;
@@ -4689,6 +4751,7 @@ function officeClothes(rig) {
   return {
     black,
     blue: from(blue, 1024),
+    relief: from(rig.matt.relief,2048),
     face: from(rig.matt.head, Math.sqrt(rig.matt.head.length / 4)),
   };
 }
@@ -4749,7 +4812,8 @@ function officeGPU(canvas, meshes, textures) {
   const fragmentSource = `
  precision highp float;
  precision highp sampler2DShadow;
- uniform sampler2D justin,polo,matt,suit,art,relief;
+ uniform sampler2D justin,polo,matt,suit,art,relief,mainRelief;
+ ${skinSurfaceGLSL}
  uniform sampler2DShadow occluders;
  uniform vec3 eye,key;
  uniform vec2 viewport;
@@ -4822,15 +4886,11 @@ function officeGPU(canvas, meshes, textures) {
    }
    vec3 albedo=surface();
    float rough=.64;
-   if(kind==1 && uv.y<.68 && textureSize(relief,0).x>=2048){
-     // Use actual deformed surface derivatives, including mirrored UVs.
-     vec3 dx=dFdx(P),dy=dFdy(P);
-     vec2 a=dFdx(uv),b=dFdy(uv);
-     vec3 t=dx*b.y-dy*a.y, bt=dy*a.x-dx*b.x;
-     float inv=inversesqrt(max(max(dot(t,t),dot(bt,bt)),1.e-24))*sign(a.x*b.y-b.x*a.y);
-     vec3 map=texture(relief,uv).rgb;
+   bool mapped=(kind==1 && textureSize(relief,0).x>=2048)||(kind==3 && textureSize(mainRelief,0).x>=2048);
+   if(mapped && uv.y<.68) {
+     vec3 map=kind==1?texture(relief,uv).rgb:texture(mainRelief,uv).rgb;
      rough=map.b;
-     n=normalize(n+inv*((map.r-.502)*t+(map.g-.502)*bt));
+     n=skinRelief(n,P,uv,map.rg);
    }
    vec3 L=normalize(key-P),D=normalize(vec3(1.29,1.3,-1.58)-P);
    float cosine=max(dot(n,L),0.);
@@ -5044,7 +5104,7 @@ function officeGPU(canvas, meshes, textures) {
     key = [-3.25, 3.76, 1.94],
     light = OfficeMath.view(key, [0, 0.87, 0], 0, 1, 0, 2.55);
   const blocker = own(gl.createTexture(), "deleteTexture");
-  gl.activeTexture(gl.TEXTURE6);
+  gl.activeTexture(gl.TEXTURE7);
   gl.bindTexture(gl.TEXTURE_2D, blocker);
   gl.texImage2D(
     gl.TEXTURE_2D,
@@ -5085,7 +5145,7 @@ function officeGPU(canvas, meshes, textures) {
     gl.activeTexture(gl.TEXTURE0 + i);
     gl.bindTexture(gl.TEXTURE_2D, tex);
     param(gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    if (anisotropic && (i === 0 || i === 5 || i === 1 || i === 4)) {
+    if (anisotropic && (i === 6 || i === 0 || i === 5 || i === 1 || i === 4)) {
       const samples = Math.min(
         Look.q === 0 ? 2 : 8,
         gl.getParameter(anisotropic.MAX_TEXTURE_MAX_ANISOTROPY_EXT),
@@ -5100,7 +5160,7 @@ function officeGPU(canvas, meshes, textures) {
     param(gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     param(gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.uniform1i(
-      loc(main, ["justin", "polo", "matt", "suit", "art", "relief"][i]),
+      loc(main, ["justin", "polo", "matt", "suit", "art", "relief", "mainRelief"][i]),
       i,
     );
     function write(source) {
@@ -5119,14 +5179,14 @@ function officeGPU(canvas, meshes, textures) {
     write(pic);
     return write;
   });
-  gl.uniform1i(loc(main, "occluders"), 6);
+  gl.uniform1i(loc(main, "occluders"), 7);
   gl.uniform3fv(loc(main, "key"), key);
   gl.uniformMatrix4fv(loc(main, "light"), false, light);
   gl.useProgram(room);
   gl.uniformMatrix4fv(loc(room, "light"), false, light);
   gl.uniform3fv(loc(room, "key"), key);
   gl.uniform1i(loc(room, "art"), 4);
-  gl.uniform1i(loc(room, "occluders"), 6);
+  gl.uniform1i(loc(room, "occluders"), 7);
   gl.useProgram(depth);
   gl.uniformMatrix4fv(loc(depth, "light"), false, light);
   const batches = meshes.map((m, i) => {
@@ -5525,6 +5585,7 @@ const Hearing = (() => {
       pictures.relief.naturalWidth
         ? pictures.relief
         : document.createElement("canvas"),
+      shirts.relief,
     ];
     const listeners = new AbortController(),
       on = (target, type, fn) =>
