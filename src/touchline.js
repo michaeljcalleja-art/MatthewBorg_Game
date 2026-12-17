@@ -12,7 +12,7 @@ function sideAt(x) {
 const castList = [
   ["Club chairman", -0.85, 4.65, 2, 0, "sit"],
   ["Team manager", 0.85, 4.65, 3, 0, "sit"],
-  ["No. 18 · Striker", 2.55, 4.65, 0, 1, "sit"],
+  ["No. 18 · Striker", 1.7, 4.65, 0, 1, "sit"],
   ["Fourth official", -3.6, 1.3, 4, 3, "idle"],
   ["Swieqi captain", 3.8, 0.25, 0, 1, "idle"],
   ["Opposition coach", 12.35, 1.65, 3, 0, "idle"],
@@ -34,7 +34,7 @@ const castList = [
   ["No. 26 · Centre back", -5.95, 4.65, 13, 1, "sit"],
   ["No. 33 · Right back", -6.8, 4.65, 14, 1, "sit"],
 ];
-const seats = [-2.55, 0, 1.7, -5.1],
+const seats = [-2.55, 0, 2.55, -5.1],
   seatMates = [12, 1, 2, 14];
 const reserves = [2, 15, 16, 17, 18, 19, 20, 21, 22],
   technical = [12, 13, 14],
@@ -423,7 +423,7 @@ function chat(i = nearby()) {
       : -15;
     g.ref = clamp(g.ref + cost, 0, 100);
     if (risky) {
-      g.reason = "dissent";
+      g.reason = i === 5 && g.goals === 8 ? "eight" : "dissent";
       g.cause =
         "Dissent towards the " + person[0].toLowerCase() + ". “" + sharp + "”";
     }

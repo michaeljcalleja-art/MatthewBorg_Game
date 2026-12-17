@@ -50,9 +50,10 @@ const Cast = (() => {
   }
   // Jersey numbers and crest are mapped to the shirt UVs, so they deform with the torso.
   const badges = new Map();
-  function jersey(id, kit) {
+  function jersey(id, kit, shirt) {
     if (!kit) return;
-    const number = [18, 0, 0, 0, 10, 0, 0, 0, 14, 22, 31, 21, 17, 26, 33][id];
+    const number =
+      shirt ?? [18, 0, 0, 0, 10, 0, 0, 0, 14, 22, 31, 21, 17, 26, 33][id];
     if (badges.has(number)) return badges.get(number);
     let sheet = document.createElement("canvas");
     sheet.width = sheet.height = 256;
@@ -81,9 +82,9 @@ const Cast = (() => {
     badges.set(number, data);
     return data;
   }
-  function pose(id, clip, frame, angle, scale, kit, tilt) {
+  function pose(id, clip, frame, angle, scale, kit, tilt, shirt) {
     const { vertices: v, indices: tri, tex, head } = people[id];
-    const print = jersey(id, kit);
+    const print = jersey(id, kit, shirt);
     const seatedGesture = clip.startsWith("sit-");
     if (seatedGesture) clip = clip.slice(4);
     const stride = info.count * 12,
@@ -249,6 +250,14 @@ const Cast = (() => {
                 R = 242 * lum;
                 G = 95 * lum;
                 L = 19 * lum;
+              } else if (kit === 4) {
+                R = 9 * lum;
+                G = 177 * lum;
+                L = 102 * lum;
+              } else if (kit === 5) {
+                R = 177 * lum;
+                G = 71 * lum;
+                L = 216 * lum;
               } else if (kit === 2) {
                 R = 24 * lum;
                 G = 90 * lum;
@@ -384,12 +393,24 @@ const Cast = (() => {
       hy: -(z + (y * co + x * si) * tilt),
     };
   }
-  function draw(ctx, x, y, k, id, clip, time, angle, kit = 0, tilt = 0.22) {
+  function draw(
+    ctx,
+    x,
+    y,
+    k,
+    id,
+    clip,
+    time,
+    angle,
+    kit = 0,
+    tilt = 0.22,
+    shirt,
+  ) {
     const motionName = clip.replace("sit-", "");
     const length = info.clips[motionName][1];
     if (["trip", "kick", "bottle", "tumble", "card", "whistle"].includes(clip))
       time = Math.min(time, (length - 1) / 30);
-    let far = k < 61,
+    let far = k < 65,
       step = far
         ? 3
         : ["sit", "relaxed", "scan", "nervous", "idle"].includes(clip)
@@ -398,10 +419,19 @@ const Cast = (() => {
     let f = Math.floor(((Math.max(0, time) * 30) % length) / step) * step;
     let a = Math.round((angle * (far ? 4 : 12)) / Math.PI) % (far ? 8 : 24),
       scale = far ? 62 : k < 111 ? 110 : k < 198 ? 198 : k < 320 ? 302 : 375;
-    let key = [id, clip, f, a, scale, kit, tilt].join("/");
+    let key = [id, clip, f, a, scale, kit, tilt, shirt].join("/");
     let o = cache.get(key);
     if (!o) {
-      o = pose(id, clip, f, (a * Math.PI) / (far ? 4 : 12), scale, kit, tilt);
+      o = pose(
+        id,
+        clip,
+        f,
+        (a * Math.PI) / (far ? 4 : 12),
+        scale,
+        kit,
+        tilt,
+        shirt,
+      );
       pixels += o.surface.width * o.surface.height;
       while (pixels > 12500000 && cache.size) {
         let key = cache.keys().next().value,
@@ -741,7 +771,7 @@ function pitch() {
       if (depth(x, z) < 2.3) continue;
       if (front && co < -0.18 && bench.naturalWidth) {
         // Project a seat-width strip of the curved shelter into each bay.
-        const slices = 14,
+        const slices = 26,
           sw = (bench.naturalWidth * 0.122) / slices;
         for (let j = 0; j < slices; j++) {
           const u = x - 0.425 + (j * 0.85) / slices,
@@ -824,6 +854,7 @@ function pitch() {
     kit = 0,
     lift = 0,
     card = false,
+    shirt,
   }) {
     if (depth(x, z) < 2.12) return;
     let [px, py, k] = project(x, 0, z);
@@ -873,6 +904,7 @@ function pitch() {
         angle - yaw,
         kit,
         k > 85 ? 0.19 : 0.09,
+        shirt,
       );
       if (card) {
         cardInHand(c, hand, k, false);
@@ -969,7 +1001,8 @@ function pitch() {
           z: zz,
           id,
           kit,
-          clip: id === -1 ? "idle" : "run",
+          clip: id === -1 || i >= 20 ? "idle" : "run",
+          shirt: i >= 20 ? 1 : Math.floor(i / 2) + 2,
           time: t + (i % 4) * 0.15,
           angle:
             ((Math.cos(0.39 * t + i * 0.15) > 0 ? 1 : -1) * Math.PI) / 2 +
@@ -989,8 +1022,13 @@ function pitch() {
           i < 2
             ? bz - 0.62
             : 21 - Math.floor((i - 2) / 6) * 20 + Math.cos(t * 0.8 + i) * 5;
-        match(u, v, i % 2 ? 4 : 0, 1 + (i % 2), i);
+        const face = [0, 9, 14, 10, 13, 8, 4, 11, 12][
+          (Math.floor(i / 2) + 4 * (i % 2)) % 9
+        ];
+        match(u, v, face, 1 + (i % 2), i);
       }
+      match(-50.5, 2 * Math.sin(t * 0.38), 11, 4, 20);
+      match(50.5, 2 * Math.cos(t * 0.38), 13, 5, 21);
       if (sc) {
         actors.sort((a, b) => a.z - b.z).forEach(actor);
         incidentShot(c, W, H, sc);
@@ -1033,7 +1071,7 @@ function pitch() {
           actors.push({
             x: 11 + j * 0.85,
             z: 4.65,
-            id: 4,
+            id: j === 0 ? 4 : j < 0 ? 9 : 10,
             clip: "sit",
             kit: 2,
             angle: Math.PI,
@@ -1075,12 +1113,9 @@ function pitch() {
     if (close) {
       // Reverse angle facing the bench, with a closer lens for conversations.
       let chatting = g.chat !== null;
-      let k = Math.min(
-          H * (chatting ? 0.4 : 0.39),
-          W * (chatting ? 0.49 : 0.56),
-        ),
+      let k = Math.min(H * (chatting ? 0.4 : 0.39), W * 0.49),
         base = H * (chatting ? 0.88 : 0.84);
-      if (narrow) base = H * (chatting ? 0.625 : 0.775);
+      if (narrow) base = H * (chatting ? 0.625 : 0.762);
       if (g.sitting && chatting) base -= H * 0.035;
       if (g.sitting) {
         let width = 6.96 * k,
@@ -1593,9 +1628,9 @@ function end(win) {
     grounds[venue] +
     " · " +
     g.hits +
-    " cool-downs · " +
+    (g.hits === 1 ? " cool-down · " : " cool-downs · ") +
     g.chats +
-    " conversations";
+    (g.chats === 1 ? " conversation" : " conversations");
 }
 function step(dt) {
   if (g.scene) {
@@ -1823,7 +1858,7 @@ function sideAt(x) {
 const castList = [
   ["Club chairman", -0.85, 4.65, 2, 0, "sit"],
   ["Team manager", 0.85, 4.65, 3, 0, "sit"],
-  ["No. 18 · Striker", 2.55, 4.65, 0, 1, "sit"],
+  ["No. 18 · Striker", 1.7, 4.65, 0, 1, "sit"],
   ["Fourth official", -3.6, 1.3, 4, 3, "idle"],
   ["Swieqi captain", 3.8, 0.25, 0, 1, "idle"],
   ["Opposition coach", 12.35, 1.65, 3, 0, "idle"],
@@ -1845,7 +1880,7 @@ const castList = [
   ["No. 26 · Centre back", -5.95, 4.65, 13, 1, "sit"],
   ["No. 33 · Right back", -6.8, 4.65, 14, 1, "sit"],
 ];
-const seats = [-2.55, 0, 1.7, -5.1],
+const seats = [-2.55, 0, 2.55, -5.1],
   seatMates = [12, 1, 2, 14];
 const reserves = [2, 15, 16, 17, 18, 19, 20, 21, 22],
   technical = [12, 13, 14],
@@ -2234,7 +2269,7 @@ function chat(i = nearby()) {
       : -15;
     g.ref = clamp(g.ref + cost, 0, 100);
     if (risky) {
-      g.reason = "dissent";
+      g.reason = i === 5 && g.goals === 8 ? "eight" : "dissent";
       g.cause =
         "Dissent towards the " + person[0].toLowerCase() + ". “" + sharp + "”";
     }
@@ -2389,7 +2424,7 @@ const pranks = {
     duration: 5.8,
     quip: "Oh dear. Another dive, was it?",
     reaction: "Both benches pile in. The officials break up the brawl.",
-    cause: "Tripping a warming substitute and sparking a touchline brawl.",
+    cause: "Tripping a sub during his warm-up and starting a touchline brawl.",
   },
   lecture: {
     title: "Lecture the ħamallu",
@@ -2556,7 +2591,7 @@ function book() {
 const complaints = {
   kick: "I’ve had a complaint from the fourth official. His bottle’s in the car park and his car’s got a dent. Why the hell are you taking free kicks in loafers?",
   throw:
-    "You threw a full bottle at their bench. I spent the second half apologising to a man with a wet tracksuit and a very dry solicitor. What the hell were you thinking?",
+    "You threw a full bottle at their bench. I’ve just spent twenty minutes apologising to a man with a wet tracksuit and a very dry solicitor. What the hell were you thinking?",
   trip: "You stuck your foot out, flattened their sub and started a bloody brawl. Our physio had to separate two grown men with an ice box. Explain yourself.",
   lecture:
     "A steward had to pull you away from a bloke in the stand. You called him a ħamallu, then spent five minutes correcting his manners. Have you heard yourself?",

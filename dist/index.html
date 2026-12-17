@@ -6,7 +6,7 @@
   /><title>Matthew • Stay on the Bench</title>
   <link rel="preload" href="turf.jpg" as="image" />
 
-  <link rel="preload" href="match-8a8df8f109b6.js" as="script" />
+  <link rel="preload" href="match-d2949d725780.js" as="script" />
   <style>
     @font-face {
       font-family: A;
@@ -1195,6 +1195,45 @@
         grid-template-columns: repeat(5, 1fr);
       }
     }
+    @media (max-width: 640px) and (orientation: portrait) {
+      #zone {
+        width: max-content;
+        bottom: 1.5%;
+      }
+      #office.warningShot {
+        background-size: auto 55%;
+        background-position: center 0;
+      }
+      #office.warningShot #meeting {
+        min-height: 45%;
+      }
+    }
+    @media (max-height: 630px) and (orientation: portrait) {
+      #event {
+        padding: 6px 10px;
+        font-size: 13px;
+        top: 98px;
+      }
+      #event small {
+        font-size: 11px;
+      }
+      #dialogue {
+        max-height: 48%;
+        overflow: auto;
+        padding: 9px;
+      }
+      #dialogue,
+      #dialogue * {
+        touch-action: pan-y;
+      }
+      #words {
+        font-size: 14px;
+        margin: 4px 0 7px;
+      }
+      .reply button {
+        padding: 6px 10px;
+      }
+    }
   </style>
   <body>
     <section id="home">
@@ -1312,6 +1351,6 @@
     </nav>
     <div id="shade" hidden><article id="panel"></article></div>
 
-    <script src="match-8a8df8f109b6.js"></script>
+    <script src="match-d2949d725780.js"></script>
   </body>
 </html>

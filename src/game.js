@@ -383,9 +383,9 @@ function end(win) {
     grounds[venue] +
     " · " +
     g.hits +
-    " cool-downs · " +
+    (g.hits === 1 ? " cool-down · " : " cool-downs · ") +
     g.chats +
-    " conversations";
+    (g.chats === 1 ? " conversation" : " conversations");
 }
 function step(dt) {
   if (g.scene) {

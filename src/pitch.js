@@ -307,7 +307,7 @@ function pitch() {
       if (depth(x, z) < 2.3) continue;
       if (front && co < -0.18 && bench.naturalWidth) {
         // Project a seat-width strip of the curved shelter into each bay.
-        const slices = 14,
+        const slices = 26,
           sw = (bench.naturalWidth * 0.122) / slices;
         for (let j = 0; j < slices; j++) {
           const u = x - 0.425 + (j * 0.85) / slices,
@@ -390,6 +390,7 @@ function pitch() {
     kit = 0,
     lift = 0,
     card = false,
+    shirt,
   }) {
     if (depth(x, z) < 2.12) return;
     let [px, py, k] = project(x, 0, z);
@@ -439,6 +440,7 @@ function pitch() {
         angle - yaw,
         kit,
         k > 85 ? 0.19 : 0.09,
+        shirt,
       );
       if (card) {
         cardInHand(c, hand, k, false);
@@ -535,7 +537,8 @@ function pitch() {
           z: zz,
           id,
           kit,
-          clip: id === -1 ? "idle" : "run",
+          clip: id === -1 || i >= 20 ? "idle" : "run",
+          shirt: i >= 20 ? 1 : Math.floor(i / 2) + 2,
           time: t + (i % 4) * 0.15,
           angle:
             ((Math.cos(0.39 * t + i * 0.15) > 0 ? 1 : -1) * Math.PI) / 2 +
@@ -555,8 +558,13 @@ function pitch() {
           i < 2
             ? bz - 0.62
             : 21 - Math.floor((i - 2) / 6) * 20 + Math.cos(t * 0.8 + i) * 5;
-        match(u, v, i % 2 ? 4 : 0, 1 + (i % 2), i);
+        const face = [0, 9, 14, 10, 13, 8, 4, 11, 12][
+          (Math.floor(i / 2) + 4 * (i % 2)) % 9
+        ];
+        match(u, v, face, 1 + (i % 2), i);
       }
+      match(-50.5, 2 * Math.sin(t * 0.38), 11, 4, 20);
+      match(50.5, 2 * Math.cos(t * 0.38), 13, 5, 21);
       if (sc) {
         actors.sort((a, b) => a.z - b.z).forEach(actor);
         incidentShot(c, W, H, sc);
@@ -599,7 +607,7 @@ function pitch() {
           actors.push({
             x: 11 + j * 0.85,
             z: 4.65,
-            id: 4,
+            id: j === 0 ? 4 : j < 0 ? 9 : 10,
             clip: "sit",
             kit: 2,
             angle: Math.PI,
@@ -641,12 +649,9 @@ function pitch() {
     if (close) {
       // Reverse angle facing the bench, with a closer lens for conversations.
       let chatting = g.chat !== null;
-      let k = Math.min(
-          H * (chatting ? 0.4 : 0.39),
-          W * (chatting ? 0.49 : 0.56),
-        ),
+      let k = Math.min(H * (chatting ? 0.4 : 0.39), W * 0.49),
         base = H * (chatting ? 0.88 : 0.84);
-      if (narrow) base = H * (chatting ? 0.625 : 0.775);
+      if (narrow) base = H * (chatting ? 0.625 : 0.762);
       if (g.sitting && chatting) base -= H * 0.035;
       if (g.sitting) {
         let width = 6.96 * k,

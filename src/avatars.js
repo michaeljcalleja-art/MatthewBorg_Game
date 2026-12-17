@@ -50,9 +50,10 @@ const Cast = (() => {
   }
   // Jersey numbers and crest are mapped to the shirt UVs, so they deform with the torso.
   const badges = new Map();
-  function jersey(id, kit) {
+  function jersey(id, kit, shirt) {
     if (!kit) return;
-    const number = [18, 0, 0, 0, 10, 0, 0, 0, 14, 22, 31, 21, 17, 26, 33][id];
+    const number =
+      shirt ?? [18, 0, 0, 0, 10, 0, 0, 0, 14, 22, 31, 21, 17, 26, 33][id];
     if (badges.has(number)) return badges.get(number);
     let sheet = document.createElement("canvas");
     sheet.width = sheet.height = 256;
@@ -81,9 +82,9 @@ const Cast = (() => {
     badges.set(number, data);
     return data;
   }
-  function pose(id, clip, frame, angle, scale, kit, tilt) {
+  function pose(id, clip, frame, angle, scale, kit, tilt, shirt) {
     const { vertices: v, indices: tri, tex, head } = people[id];
-    const print = jersey(id, kit);
+    const print = jersey(id, kit, shirt);
     const seatedGesture = clip.startsWith("sit-");
     if (seatedGesture) clip = clip.slice(4);
     const stride = info.count * 12,
@@ -249,6 +250,14 @@ const Cast = (() => {
                 R = 242 * lum;
                 G = 95 * lum;
                 L = 19 * lum;
+              } else if (kit === 4) {
+                R = 9 * lum;
+                G = 177 * lum;
+                L = 102 * lum;
+              } else if (kit === 5) {
+                R = 177 * lum;
+                G = 71 * lum;
+                L = 216 * lum;
               } else if (kit === 2) {
                 R = 24 * lum;
                 G = 90 * lum;
@@ -384,12 +393,24 @@ const Cast = (() => {
       hy: -(z + (y * co + x * si) * tilt),
     };
   }
-  function draw(ctx, x, y, k, id, clip, time, angle, kit = 0, tilt = 0.22) {
+  function draw(
+    ctx,
+    x,
+    y,
+    k,
+    id,
+    clip,
+    time,
+    angle,
+    kit = 0,
+    tilt = 0.22,
+    shirt,
+  ) {
     const motionName = clip.replace("sit-", "");
     const length = info.clips[motionName][1];
     if (["trip", "kick", "bottle", "tumble", "card", "whistle"].includes(clip))
       time = Math.min(time, (length - 1) / 30);
-    let far = k < 61,
+    let far = k < 65,
       step = far
         ? 3
         : ["sit", "relaxed", "scan", "nervous", "idle"].includes(clip)
@@ -398,10 +419,19 @@ const Cast = (() => {
     let f = Math.floor(((Math.max(0, time) * 30) % length) / step) * step;
     let a = Math.round((angle * (far ? 4 : 12)) / Math.PI) % (far ? 8 : 24),
       scale = far ? 62 : k < 111 ? 110 : k < 198 ? 198 : k < 320 ? 302 : 375;
-    let key = [id, clip, f, a, scale, kit, tilt].join("/");
+    let key = [id, clip, f, a, scale, kit, tilt, shirt].join("/");
     let o = cache.get(key);
     if (!o) {
-      o = pose(id, clip, f, (a * Math.PI) / (far ? 4 : 12), scale, kit, tilt);
+      o = pose(
+        id,
+        clip,
+        f,
+        (a * Math.PI) / (far ? 4 : 12),
+        scale,
+        kit,
+        tilt,
+        shirt,
+      );
       pixels += o.surface.width * o.surface.height;
       while (pixels > 12500000 && cache.size) {
         let key = cache.keys().next().value,

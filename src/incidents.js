@@ -70,7 +70,7 @@ const pranks = {
     duration: 5.8,
     quip: "Oh dear. Another dive, was it?",
     reaction: "Both benches pile in. The officials break up the brawl.",
-    cause: "Tripping a warming substitute and sparking a touchline brawl.",
+    cause: "Tripping a sub during his warm-up and starting a touchline brawl.",
   },
   lecture: {
     title: "Lecture the ħamallu",
@@ -237,7 +237,7 @@ function book() {
 const complaints = {
   kick: "I’ve had a complaint from the fourth official. His bottle’s in the car park and his car’s got a dent. Why the hell are you taking free kicks in loafers?",
   throw:
-    "You threw a full bottle at their bench. I spent the second half apologising to a man with a wet tracksuit and a very dry solicitor. What the hell were you thinking?",
+    "You threw a full bottle at their bench. I’ve just spent twenty minutes apologising to a man with a wet tracksuit and a very dry solicitor. What the hell were you thinking?",
   trip: "You stuck your foot out, flattened their sub and started a bloody brawl. Our physio had to separate two grown men with an ice box. Explain yourself.",
   lecture:
     "A steward had to pull you away from a bloke in the stand. You called him a ħamallu, then spent five minutes correcting his manners. Have you heard yourself?",
