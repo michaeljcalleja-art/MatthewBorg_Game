@@ -13,3 +13,27 @@ Baseline a605931. Both [desktop](before/desktop.png) and [phone](before/phone.pn
 * Other people use 18 rigs across the cast. Facial hair is in their UVs. Matthew’s frame geometry is head-bound. They share the limitations of split normals, low-resolution islands and the same sleeve helper. Extra faces are 512², the two close officials 1,024², Matthew 2,048². No new person references were used.
 
 Only the reference as displayed in chat was available. The project already contained a generated game atlas. It is not the reference photo. Keep front.jpg, three-quarter.jpg and profile.jpg in the ignored references/president directory. Do not copy those originals into the game or review assets.
+
+## 1 · Frontal targets
+
+Visual estimates on the 800-pixel-wide reference guide the sculpt. Hair spans roughly 200 pixels. Crown to beard is about 290. Cheeks span about 176, jaw about 155 and the eye centres about 70. One eye occupies about 26 pixels. The straight brows sit 18–21 above the pupil centres. Nose base is roughly 42 below eye level and 37 across. The closed lip line is roughly 54 across and 75 below eye level. The chin extends another 82. Shoulder span near the tops of the sleeves is almost three face widths. The wearer’s left crest should sit on image right. These readings are approximate and are not detector results.
+
+The front view suggests a full jaw, thick neck, rounded nose and short untidy brown fringe, with most of the grey on the front of the chin. I assume moderate rear skull projection, rounded occiput and a shallow beard taper at the neck. The sideburn depth, ear attachment, spectacle temples and back hair are estimates. Refine them against the optional side views later. The reference does not establish seated waist size, forearm depth, skin reflectance or hand poses.
+
+### Local landmark check
+
+Run these commands from the repository root with Python 3.12. The setup downloads tools only. The comparison works offline and prints aggregate measurements to standard output. Keep the original upright portrait in `references/president/front.jpg`. Use a tightly framed frontal photo of one person. Keep additional views as `three-quarter.jpg` and `profile.jpg` in the same private directory. The numerical comparison uses only the frontal view.
+
+```sh
+mkdir -p references/president
+python -m venv references/president/venv
+. references/president/venv/bin/activate
+python -m pip install mediapipe==0.10.32
+curl -fLsS https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task -o references/president/face_landmarker.task
+python tests/graphics/president_landmarks.py --render-only
+python tests/graphics/president_landmarks.py
+```
+
+The first invocation only measures the render. The second requires both the photo and `docs/characters/president/after/portrait.png`. Use `--render PATH` for another candidate. The script checks the model digest, rejects ambiguous detections and does not save images or landmark coordinates. The optional `--anchors` prints selected render coordinates for mesh fitting. Retain any redirected output in the ignored reference directory.
+
+We convert all 478 corresponding points to 2D pixel coordinates, scaling each axis by the actual image dimension. We fit an orientation-preserving similarity transform from the render to the reference by least squares over all points. The score is the mean Euclidean distance after alignment divided by the reference width between landmarks 234 and 454, multiplied by 100. Lower is closer, with a target under 5. We allow uniform scale, translation and rotation. No mirroring, nonuniform scaling, warping or point rejection is used. The result estimates projected facial geometry. Hair, beard volume, the perceived shape of the glasses and resemblance still require visual review. Expression and camera differences can affect the result.

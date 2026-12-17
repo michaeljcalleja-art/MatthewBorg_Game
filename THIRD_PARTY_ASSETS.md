@@ -26,3 +26,11 @@ The supplied photographs informed a new stylised facial texture at `dist/cast/pr
 ## Centenary survey, 17 December 2026
 
 [Survey and individual links](docs/stadium/REFERENCE.md). © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Overpass France and the OSM API supplied measurements. The Geofabrik Malta extract was checked for availability. Mapzen / AWS Terrain Tiles Skadi N35E014 supplied skyline angle measurements from public elevation data ([source notes](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)). The Copernicus GLO-30 DSM tile for N35 E014 was consulted for comparison, © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA. The Malta FA, BDFutbol, Commons images 01–07 by Ies, and the seven supplied views are visual or factual references only. No downloaded photos, map tiles, extracts, elevation rasters, original logos or third-party code are included. Stadium surfaces, advertising art and geometry are generated for this game.
+
+### President portrait measurement tools
+
+Retrieved 17 December 2026 for local testing only. No detector, model weights, original photo or dependency binaries ship with the game.
+
+- Google MediaPipe team, [MediaPipe 0.10.32](https://pypi.org/project/mediapipe/0.10.32/), [Apache 2.0](https://github.com/google-ai-edge/mediapipe/blob/master/LICENSE), unchanged Python package.
+- Google MediaPipe team, [Face Landmarker float16 v1](https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task), [Apache 2.0 model card](https://huggingface.co/litert-community/MediaPipe-FaceLandmarker), unmodified. SHA-256 `64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff`.
+- OpenCV team, [OpenCV 4.12.0](https://opencv.org/license/), Apache 2.0, imported by MediaPipe using the [headless Python wrapper](https://pypi.org/project/opencv-python-headless/4.12.0.88/) 4.12.0.88, MIT wrapper, unchanged.
