@@ -1,19 +1,19 @@
 # Matthew • Stay on the Bench
 
-Static browser game. Serve the **dist** directory over HTTP. No build or external API is needed.
+Serve **dist** over HTTP. No build or external API is needed. Run `node tests/game.cjs` for the match and input regression checks. Open `/viewports.html` to check phone layouts.
 
-- WASD or arrows move Matthew. On a phone, drag the thumbstick.
-- C claps. B berates. Escape or the pause button pauses the match.
-- Reach the glowing circles to lower rage. Two cautions end the match.
-- WebGL 2 renders the 3D scene. Photo mode uses perspective projection, transparent character frames and a software-rendered pitch. It starts automatically without WebGL and is also available from pause on WebGL devices.
+- Move with WASD, arrows or the joystick. Walking gets Matt up. Use E to stand or select a seat, G to walk to a destination and T to talk. Manual steering cancels navigation.
+- Left and right follow a 340 m perimeter. The camera turns towards the pitch on each new side. Up moves onto the pitch and risks a caution.
+- Pick 1 or 2 in conversations. The match clock pauses for replies. C claps and B berates. Escape pauses play.
+- The match is a 90-second comedy game with scripted goals. The stadiums and characters are artistic approximations. Speech uses installed voices.
 
-Run `node tests/game.cjs` for match and input regression checks with a stub renderer. Open `/viewports.html` for phone-size browser checks. A resized frame does not reproduce hardware touch or mobile browser quirks.
+## Rendering
 
-The stadiums are artistic reconstructions. The player movements and goals are scripted for a 90-second game. Speech depends on the browser's installed voices.
+The player, officials, staff and squads use textured 3D meshes. Blender converted the FBX files into indexed triangles, skin weights and 30 Hz skeletal transforms. The browser deforms each mesh and draws it with a software depth buffer, caching recently used views to limit repeated work on phones. The pitch uses perspective projection. Stands and the reverse-angle bench view use image backdrops.
 
-## Assets
+## Credits
 
-- Three.js r160 (MIT, dist/LICENSE)
+- [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) commit 0943055db6ec570bcef9f2c8b41c9e5467c808f9, MIT, copyright Microsoft 2020. See dist/Rocketbox-LICENSE.txt. Adapted Business Male 02, 03, 05 and Sports Male 02, 03. Male clips include idle breathe 01, walk neutral, run neutral, sit chair idle neutral 01, claphands 01, gestic talk excited 01, gestic talk neutral 01 and sit chair gestic shrug 01.
 - Anton (SIL Open Font License, dist/OFL.txt)
 - [Grass Ground](https://polyhaven.com/a/grass_ground) from Poly Haven (CC0)
-- Original generated cover, player poses and stadium textures based on supplied references.
+- Generated cover, dugout and stadium imagery based on the conversation and photo references.

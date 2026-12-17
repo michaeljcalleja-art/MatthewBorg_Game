@@ -1,9 +1,6 @@
 const $ = (id) => document.getElementById(id),
   clamp = (n, l, h) => Math.min(h, Math.max(l, n));
-let raf,
-  graphics,
-  photoMode = false,
-  ambient;
+let raf, ambient;
 let g,
   draw,
   active = false,
@@ -119,15 +116,19 @@ function home() {
 $("help").onclick = () =>
   modal(
     "How to play",
-    "Survive 90 match minutes in 90 seconds. Use <b>WASD, arrows or the joystick</b> to move Matthew. Stay inside the dashed box. Step into each turquoise ring to cool down.<br><br><b>C · Clap</b> or <b>B · Berate</b> to vent. Wait until the ref looks away. He can still hear you shout!<br><br>Full rage triggers an outburst. Full suspicion earns a booking. Two yellows and you’re off. Press Esc or the pause icon to pause.",
+    "Survive 90 match minutes in 90 seconds. Use <b>WASD, arrows or the joystick</b> to move Matthew. Keep off the playing surface. Follow the mint marker to cool down.<br><br><b>E · Sit or stand</b> at the dugout. <b>T · Talk</b> to the nearest person. Choose a reply with 1 or 2. <b>G · Walk</b> to a spot around the ground.<br><br><b>C · Clap</b> or <b>B · Berate</b> to vent. Wait until the ref looks away. He can still hear you shout!<br><br>Full rage triggers an outburst. Full suspicion earns a booking. Two yellows and you’re off. Press Esc or the pause icon to pause.",
     "Kick off",
     choose,
     true,
   );
 function choose() {
+  if ($("start").textContent !== "Kick off") {
+    home();
+    return;
+  }
   modal(
     "Choose a ground",
-    "Play as Matthew, club secretary. Keep him in the technical area for 90 minutes.",
+    "Play as Matthew, club secretary. Explore the ground, talk to the benches and avoid a second yellow.",
     "Centenary · Ta’ Qali",
     () => {
       venue = 0;
@@ -149,38 +150,9 @@ $("venue").onkeydown = (e) => {
 $("start").onclick = choose;
 $("venue").onclick = choose;
 function start() {
-  if (!draw) {
-    try {
-      let probe = document.createElement("canvas");
-      if (
-        typeof THREE !== "undefined" &&
-        probe.getContext("webgl2", { antialias: true })
-      ) {
-        try {
-          graphics = draw = world(probe);
-          probe.addEventListener("webglcontextlost", (e) => {
-            e.preventDefault();
-            probe.remove();
-            graphics = null;
-            draw = photoDraw || pitch();
-            $("game").querySelector("canvas").hidden = false;
-          });
-        } catch {
-          probe.remove();
-        }
-      }
-      if (!draw) draw = pitch();
-    } catch (e) {
-      console.error(e);
-      modal(
-        "3D unavailable",
-        "This browser could not start WebGL. Try opening the game in Chrome or Safari with hardware acceleration enabled.",
-        "Back",
-        home,
-      );
-      return;
-    }
-  }
+  if (!draw) draw = pitch();
+  $("game").classList.remove("chatting");
+  $("dialogue").hidden = true;
   if (window.AudioContext)
     try {
       ac ??= new AudioContext();
@@ -207,8 +179,21 @@ function start() {
   window.speechSynthesis?.cancel();
   g = {
     t: 0,
+    surprises: [
+      2 + Math.floor(Math.random() * 3),
+      6 + Math.floor(Math.random() * 3),
+      10,
+    ],
+    chat: null,
+    turns: {},
+    chats: 0,
+    route: null,
+    sitting: true,
+    seatIndex: 1,
+    sceneTime: 0,
+    answered: false,
     x: 0,
-    z: 3,
+    z: 4.65,
     tx: -3,
     tz: 1.4,
     task: "COOL DOWN",
@@ -223,7 +208,7 @@ function start() {
     angle: Math.PI,
     until: 0,
     cool: 0,
-    story: "Move with WASD, arrows or joystick. Reach the turquoise ring.",
+    story: "Talk to the manager or stand up and walk the touchline.",
     cause: "",
     hits: 0,
     venue,
@@ -248,27 +233,12 @@ function pauseGame() {
   modal(
     "Match paused",
     grounds[venue] +
-      "<br><br>Move into the rings to lower rage. Stay inside the dashed lines. Clap when the ref looks away. Berating always raises suspicion.",
+      "<br><br>Move into the rings to lower rage. Walk around the perimeter or sit with the team. Clap when the ref looks away. Berating always raises suspicion.",
     "Resume",
     resume,
     true,
   );
-  if (graphics) {
-    let button = document.createElement("button");
-    button.textContent = photoMode ? "Use 3D models" : "Use photo mode";
-    button.onclick = () => {
-      photoMode = !photoMode;
-      if (photoMode && !photoDraw) photoDraw = pitch();
-      draw = photoMode ? photoDraw : graphics;
-      let all = $("game").querySelectorAll("canvas");
-      all[0].hidden = !photoMode;
-      all[1].hidden = photoMode;
-      resume();
-    };
-    $("back").before(button);
-  }
 }
-let photoDraw;
 $("pause").onclick = pauseGame;
 function reset() {
   keys = {};
@@ -295,6 +265,18 @@ onkeydown = (e) => {
     else if (!$("game").hidden && $("go")?.textContent === "Resume") resume();
   }
   if (!active || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (g.chat !== null) {
+    if (k === "1" && !g.answered) $("nice").click();
+    if (k === "2" && !g.answered) $("rude").click();
+    if (k === "enter" && g.answered) {
+      e.preventDefault();
+      $("continue").click();
+    }
+    return;
+  }
+  if (k === "e") return sit();
+  if (k === "t") return chat();
+  if (k === "g") return travel();
   if (k.startsWith("arrow")) e.preventDefault();
   keys[k] = 1;
   if (k === "c" || k === "b") vent(k);
@@ -369,9 +351,16 @@ function end(win) {
     grounds[venue] +
     " · " +
     g.hits +
-    " cool-downs";
+    " cool-downs · " +
+    g.chats +
+    " conversations";
 }
 function step(dt) {
+  if (g.chat !== null) {
+    g.sceneTime += dt;
+    draw(g, dt, 0, g.angle);
+    return;
+  }
   g.t += dt;
   if (ambient)
     ambient.gain.value = muted
@@ -390,39 +379,90 @@ function step(dt) {
     g.goals = a[1];
     g.story = a[2];
     g.rage += g.t < 60 ? 16 : 23;
+    if (g.surprises.includes(g.next) && g.booking <= 0) {
+      chat(
+        g.next === 10
+          ? 5
+          : g.next >= 5
+            ? Math.random() < 0.5
+              ? 4
+              : 6
+            : Math.random() < 0.5
+              ? 3
+              : 11,
+      );
+      return;
+    }
     beep(1150);
   }
   g.watch = g.booking > 0 || g.t % 7 < (g.t < 60 ? 3.9 : 5);
   let dx =
       jx + (keys.d || keys.arrowright || 0) - (keys.a || keys.arrowleft || 0),
     dz = jz + (keys.s || keys.arrowdown || 0) - (keys.w || keys.arrowup || 0),
-    d = Math.hypot(dx, dz),
-    v = (dt * 3.55) / Math.max(1, d);
-  g.x = clamp(g.x + dx * v, -6.4, 6.4);
-  g.z = clamp(g.z + dz * v, -1.6, 5.45);
-  let ang = d > 0.1 ? Math.atan2(dx, dz) : Math.PI;
+    d = Math.hypot(dx, dz);
+  if (d > 0.1) g.route = null;
+  if (g.sitting && d > 0.2) {
+    g.sitting = false;
+    g.z = 2.15;
+  }
+  if (g.route !== null) {
+    dx = delta(g.route, g.x);
+    dz = 2.6 - g.z;
+    d = Math.hypot(dx, dz);
+    if (d < Math.max(0.25, dt * 5.5)) {
+      g.x = g.route;
+      g.z = 2.6;
+      g.route = null;
+      d = dx = dz = 0;
+    }
+  }
+  let v = (dt * (g.route !== null ? 5.5 : 3.55)) / Math.max(1, d);
+  if (!g.sitting) {
+    g.x = wrap(g.x + dx * v);
+    g.z = clamp(g.z + dz * v, -1.6, Math.abs(g.x) < 4 ? 3.75 : 5.25);
+  }
+  let ang = d > 0.1 ? Math.atan2(dx, dz) : g.angle;
   g.angle +=
     Math.atan2(Math.sin(ang - g.angle), Math.cos(ang - g.angle)) *
     Math.min(1, dt * 11);
+  if (!g.sitting && g.route === null && Math.abs(g.x) < 6) {
+    if (g.t > 68 && g.t < 74) {
+      g.x = clamp(g.x + 0.98 * dt, -6.4, 6.4);
+      g.story = "8–0. Their bench calls it luck. Move LEFT to resist!";
+    }
+    if (g.t > 34 && g.t < 38) {
+      g.z = Math.max(-1.6, g.z - dt * 0.86);
+      g.story = "Penalty denied! Pull BACK from the pitch!";
+    }
+  }
+  let outside = g.z < -1;
+  if (g.sitting) g.rage = Math.max(0, g.rage - 1.85 * dt);
+  let who = nearby();
+  let label = g.sitting ? "Stand · E" : "Sit · E";
+  if ($("sit").textContent !== label) $("sit").textContent = label;
+  $("talk").disabled = g.booking > 0;
+  let destination =
+    g.route === null
+      ? g.sitting
+        ? "Home dugout"
+        : sideAt(g.x)[3]
+      : "Walking · " + Math.ceil(Math.abs(delta(g.route, g.x))) + " m";
+  let tag = destination + "  /  " + castList[who][0];
+  if ($("zone").textContent !== tag) $("zone").textContent = tag;
+  if (!g.sitting && Math.abs(delta(g.tx, g.x)) > 12) {
+    g.tx = wrap(g.x + 3);
+    g.tz = 1.5;
+  }
 
-  if (g.t > 68 && g.t < 74) {
-    g.x = clamp(g.x + 0.98 * dt, -6.4, 6.4);
-    g.story = "8–0. Their bench calls it luck. Move LEFT to resist!";
-  }
-  if (g.t > 34 && g.t < 38) {
-    g.z = Math.max(-1.6, g.z - dt * 0.86);
-    g.story = "Penalty denied! Pull BACK from the pitch!";
-  }
-  let outside = g.z < 0 || g.z > 5 || Math.abs(g.x) > 6;
   g.rage += dt * (1.45 + g.t * 0.012);
   if (outside) {
-    g.ref += dt * (g.z < -1 ? 85 : 39);
+    g.ref += dt * 65;
     g.cause =
       "Invading the pitch in a blazer. No warm-up, no shin pads, no invitation.";
   } else if (g.ref < 100) g.ref = Math.max(0, g.ref - dt * 1.65);
-  if (Math.hypot(g.x - g.tx, g.z - g.tz) < 0.89) {
+  if (!g.sitting && Math.hypot(delta(g.x, g.tx), g.z - g.tz) < 0.89) {
     g.hits++;
-    g.tx = (g.tx < 0 ? 1 : -1) * (2 + Math.random() * 3);
+    g.tx = wrap(g.x + (g.hits % 2 ? 1 : -1) * (4 + Math.random() * 2));
     g.tz = 0.95 + Math.random() * 3;
     g.task = ["SIP WATER", "COUNT TO TEN", "DEEP BREATH", "CHECK NOTES"][
       g.hits % 4
@@ -465,7 +505,7 @@ function step(dt) {
     (outside || g.watch ? "#ff9767" : "#55ffe1") +
     '">' +
     (outside
-      ? "Get back inside the dashed box!"
+      ? "Get off the pitch!"
       : g.watch
         ? "Ref watching · Stay calm"
         : "Ref looking away · Safe to clap") +
@@ -487,4 +527,22 @@ function frame(now) {
   if (active) raf = requestAnimationFrame(frame);
 }
 
-$("start").disabled = $("help").disabled = false;
+$("help").disabled = false;
+function loadCast() {
+  $("start").disabled = true;
+  $("start").textContent = "Loading squad…";
+  $("venue").onclick = null;
+  Cast.prepare()
+    .then(() => {
+      $("start").textContent = "Kick off";
+      $("start").onclick = choose;
+      $("venue").onclick = choose;
+      $("start").disabled = false;
+    })
+    .catch(() => {
+      $("start").textContent = "Retry loading";
+      $("start").disabled = false;
+      $("start").onclick = loadCast;
+    });
+}
+loadCast();

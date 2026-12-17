@@ -1,58 +1,67 @@
-const fs = require("fs"),
-  assert = require("assert"),
-  THREE = require(process.cwd() + "/dist/three.js");
+const fs = require("node:fs"),
+  assert = require("node:assert/strict");
 const els = {},
   document = {
     getElementById(id) {
       return (els[id] ??= {
-        style: { setProperty() {} },
-        classList: { toggle() {} },
-        before() {},
-        prepend() {},
+        style: {},
+        classList: { add() {}, remove() {} },
         append() {},
+        before() {},
         querySelector() {
           return {};
+        },
+        click() {
+          this.onclick();
         },
       });
     },
     createElement() {
-      return {
-        addEventListener() {},
-        getContext() {
-          return { fillRect() {}, fillText() {} };
-        },
-      };
+      return {};
     },
-  },
-  window = {},
-  innerWidth = 1366,
-  innerHeight = 768,
-  devicePixelRatio = 1,
-  addEventListener = () => {},
-  requestAnimationFrame = () => {};
-const cancelAnimationFrame = () => {},
-  Image = class {};
+  };
+const window = {},
+  requestAnimationFrame = () => 1,
+  cancelAnimationFrame = () => {},
+  Cast = { prepare: async () => {} };
 let onkeydown, onkeyup;
-THREE.WebGLRenderer = class {
-  shadowMap = {};
-  setPixelRatio() {}
-  setSize() {}
-  render(s, c) {
-    c.updateMatrixWorld();
-  }
-};
-THREE.TextureLoader = class {
-  load() {
-    return new THREE.Texture();
-  }
-};
+function pitch() {
+  return () => {};
+}
 eval(
-  fs.readFileSync("dist/pitch.js", "utf8") +
-    fs.readFileSync("dist/world.js", "utf8") +
-    fs.readFileSync("dist/game.js", "utf8") +
+  ["game", "touchline"]
+    .map((p) => fs.readFileSync("dist/" + p + ".js", "utf8"))
+    .join("\n") +
     `
-start();onkeydown({key:'a'});step(.1);assert(g.x<0);releaseStick();assert(keys.a);onkeyup({key:'a'});assert(!keys.a);pauseGame();assert(!active);resume();assert(active);console.log('movement and pause passed')
-start();step(.04);assert(active);assert(!els.marker.style.left.includes("NaN"));while(active&&g.t<91)step(.05);console.log('idle',g.t,g.cards);assert.equal(g.cards,2)
-venue=1;start();while(active&&g.t<91){let a=Math.atan2(g.tz-g.z,g.tx-g.x);jx=Math.cos(a);jz=Math.sin(a);step(.05)}console.log('moving',g.t,g.cards,g.hits);assert.equal(g.cards,0);assert.equal(g.goals,8)
-start();step(.05);vent('b');step(.05);assert.equal(g.cards,1);for(let i=0;i<60;i++)step(.05);vent('b');step(.05);assert.equal(g.cards,2);console.log('booking tests passed')`,
+start()
+assert(g.sitting)
+onkeydown({key:'a'});step(.1);assert(g.x<0&&!g.sitting)
+releaseStick();assert(keys.a);onkeyup({key:'a'})
+pauseGame();assert(!active);resume();assert(active)
+for(let i=0;i<3;i++){
+ sit(i);assert.equal(g.x,seats[i]);assert.equal(nearby(),i);sit();assert(!g.sitting)
+}
+console.log('Movement, pause, stand and three seats passed')
+for(let i=0;i<castList.length;i++){
+ chat(i);let t=g.t;step(.1);assert.equal(g.t,t);assert.equal(g.chat,i)
+ els.nice.click();els.continue.click();assert.equal(g.chat,null)
+}
+assert.equal(g.chats,12)
+chat(3);els.rude.click();els.continue.click();step(.1);assert.equal(g.cards,1)
+console.log('All speakers, match clock and dissent passed')
+start();g.surprises=[];sit();g.route=85
+for(let i=0;i<180;i++)step(.1)
+assert.equal(g.x,85);assert.equal(nearby(),8);assert.equal(g.route,null)
+assert.equal(delta(-51,287),2);assert.equal(delta(287,-51),-2)
+console.log('Travel and perimeter wrap passed')
+start();g.surprises=[];step(.05);vent('b');step(.05);assert.equal(g.cards,1)
+for(let i=0;i<60;i++)step(.05);vent('b');step(.05);assert.equal(g.cards,2);assert(!active)
+console.log('Two cautions passed')
+start();sit();for(let i=0;active&&i<2000;i++){
+ if(g.chat!==null){els.nice.click();els.continue.click()}
+ let a=Math.atan2(g.tz-g.z,delta(g.tx,g.x));jx=Math.cos(a);jz=Math.sin(a);step(.05)
+}
+assert.equal(g.chats,3);assert(g.t>=90);assert.equal(g.cards,0);assert.equal(g.goals,8)
+console.log('Full match with three interruptions passed')
+`,
 );

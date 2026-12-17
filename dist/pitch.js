@@ -8,19 +8,11 @@ function pitch() {
     i.src = src;
     return i;
   };
+  const bench = load("bench.jpg");
   const skies = [0, 1].map((i) => load("ground" + i + ".jpg")),
-    kits = [0, 1].map((i) => load("team" + i + ".webp")),
     grass = load("turf.jpg");
-  const frames = [
-    [50, 6, 220, 602],
-    [308, 19, 340, 586],
-    [688, 6, 204, 603],
-    [926, 15, 328, 592],
-    [68, 620, 200, 618],
-    [360, 660, 207, 576],
-    [623, 696, 313, 536],
-    [940, 689, 306, 545],
-  ];
+  let side = 0,
+    half = 52;
   let layer, buffer, pixels, lastX, lastZ, map;
   let W,
     H,
@@ -166,68 +158,144 @@ function pitch() {
         ],
         "#fff99c12",
       );
-    line(-46, -1, 58, -1, 0.105);
-    line(6, -66, 6, -1);
-    circle(6, -33, 9.15, "#fff9", 1.3);
-    for (let i = -6; i < 6; i += 0.65)
-      for (let z of [0, 5]) line(i, z, i + 0.38, z, 0.065);
-    for (let i = 0; i < 5; i += 0.65)
-      for (let x of [-6, 6]) line(x, i, x, i + 0.38, 0.065);
+
+    let far = half === 52 ? -67 : -105;
+    line(-half, -1, half, -1, 0.11);
+    line(-half, far, half, far);
+    for (let sign of [-1, 1]) {
+      let x = half * sign;
+      line(x, -1, x, far);
+      if (half === 52) {
+        for (let [length, width] of [
+          [16.5, 20.16],
+          [5.5, 9.16],
+        ]) {
+          let u = x - sign * length;
+          line(u, -34 - width, u, -34 + width);
+          for (let j of [-1, 1]) line(x, -34 + j * width, u, -34 + j * width);
+        }
+      } else {
+        for (let [length, width] of [
+          [16.5, 20.16],
+          [5.5, 9.16],
+        ]) {
+          line(-width, -1 - length, width, -1 - length);
+          line(width, -1 - length, width, -1);
+          line(-width, -1 - length, -width, -1);
+        }
+      }
+    }
+    if (half === 52) {
+      line(0, far, 0, -1);
+      circle(0, -34, 9.15, "#fff9", 1.6);
+    } else {
+      line(-33, -53, 33, -53);
+      circle(0, -53, 9.15, "#fff9", 1.4);
+    }
+    if (side === 0) {
+      for (let i = -6; i < 6; i += 0.65)
+        for (let z of [0, 5]) line(i, z, i + 0.38, z, 0.065);
+      for (let i = 0; i < 5; i += 0.65)
+        for (let x of [-6, 6]) line(x, i, x, i + 0.38, 0.065);
+    }
   }
-  function bench(s) {
-    let a = s * 6.3,
-      b = s * 14;
-    poly(
-      [
-        [a, 0, 5],
-        [b, 0, 5],
-        [b, 2.1, 5],
-        [a, 2.1, 5],
-      ],
-      "#273548",
-    );
-    poly(
-      [
-        [a, 2.1, 5],
-        [b, 2.1, 5],
-        [b, 2.24, 3.4],
-        [a, 2.24, 3.4],
-      ],
-      "#172532",
-    );
-    for (let j = 10; j >= 0; j--) {
-      let x = a + s * (0.14 + j * 0.67),
-        u = x + s * 0.59;
+  function segment(a, b, color, width) {
+    let p = project(...a),
+      q = project(...b);
+    c.beginPath();
+    c.moveTo(p[0], p[1]);
+    c.lineTo(q[0], q[1]);
+    c.strokeStyle = color;
+    c.lineWidth = width;
+    c.stroke();
+  }
+  function goal(x, z, dir) {
+    let center = project(x, 0, z);
+    if (center[0] < -W || center[0] > W * 2) return;
+    function pt(u, y, d) {
+      return dir ? [x + d * dir, y, z + u] : [x + u, y, z + d];
+    }
+    let width = Math.max(1.5, center[2] * 0.095);
+    for (let i = -3.66; i < 3.7; i += 0.19)
+      segment(pt(i, 0, 1.6), pt(i, 2.44, 1), "#ffffff5e", 0.7);
+    for (let i = 0; i <= 2.45; i += 0.16)
+      segment(
+        pt(-3.66, i, 1.6 - i * 0.246),
+        pt(3.66, i, 1.6 - i * 0.246),
+        "#ffffff5e",
+        0.7,
+      );
+    for (let s of [-3.66, 3.66]) {
+      segment(pt(s, 0, 0), pt(s, 2.44, 0), "#fcfff9", width);
+      segment(pt(s, 2.44, 0), pt(s, 2.44, 1), "#fff", width * 0.5);
+      segment(pt(s, 0, 1.6), pt(s, 2.44, 1), "#ddd", width * 0.45);
+    }
+    segment(pt(-3.66, 2.44, 0), pt(3.66, 2.44, 0), "#fff", width);
+  }
+  function dugout(front) {
+    for (let i = -4; i <= 4; i++) {
+      let x = i * 0.85,
+        z = 4.65,
+        u = x - 0.36,
+        v = x + 0.36;
       poly(
         [
-          [x, 0.5, 4.5],
-          [u, 0.5, 4.5],
-          [u, 1.13, 4.64],
-          [x, 1.13, 4.64],
+          [u, 0.48, z],
+          [v, 0.48, z],
+          [v, 0.1, z],
+          [u, 0.1, z],
         ],
-        "#c14413",
+        "#192435",
       );
       poly(
         [
-          [x, 0.5, 4.5],
-          [u, 0.5, 4.5],
-          [u, 0.53, 3.98],
-          [x, 0.53, 3.98],
+          [u, 0.48, z - 0.22],
+          [v, 0.48, z - 0.22],
+          [v, 0.51, z + 0.24],
+          [u, 0.51, z + 0.24],
         ],
-        "#fd7622",
+        "#ff812d",
       );
       poly(
         [
-          [x, 0.5, 3.98],
-          [u, 0.5, 3.98],
-          [u, 0.35, 3.98],
-          [x, 0.35, 3.98],
+          [u, 0.52, z - 0.22],
+          [v, 0.52, z - 0.22],
+          [v, 0.39, z - 0.22],
+          [u, 0.39, z - 0.22],
         ],
-        "#912706",
+        "#b94410",
+      );
+      if (!front) continue;
+      poly(
+        [
+          [u, 0.5, z - 0.2],
+          [v, 0.5, z - 0.2],
+          [v, 1.04, z - 0.3],
+          [v - 0.09, 1.14, z - 0.3],
+          [u + 0.09, 1.14, z - 0.3],
+          [u, 1.04, z - 0.3],
+        ],
+        "#de5014",
+      );
+      segment(
+        [u + 0.05, 1.07, z - 0.29],
+        [v - 0.05, 1.07, z - 0.29],
+        "#ffa555",
+        3,
       );
     }
   }
-  function actor({ x, z, id, flip, h = 1.82, lift = 0 }) {
+  function actor({
+    x,
+    z,
+    id,
+    clip = "idle",
+    angle = 0,
+    time = 0,
+    kit = 0,
+    lift = 0,
+    card = false,
+  }) {
     let [px, py, k] = project(x, 0, z);
     if (px < -k || px > W + k) return;
     c.save();
@@ -256,135 +324,247 @@ function pitch() {
         c.fillRect(-0.022, 0.052, 0.045, 0.046);
       }
     } else {
-      let im = kits[id >> 3],
-        r = frames[id];
-      if (!im.complete || !im.naturalWidth || !r) {
-        im = kits[0];
-        r = frames[id % 8];
+      c.restore();
+      Cast.draw(c, px, py, k, id, clip, time, angle, kit, k > 85 ? 0.22 : 0.09);
+      if (card) {
+        c.fillStyle = "#ffe511";
+        c.fillRect(px - k * 0.05, py - k * 2.03, k * 0.12, k * 0.19);
       }
-      if (im.complete && im.naturalWidth) {
-        let w = (h * r[2]) / r[3];
-        if (flip) c.scale(-1, 1);
-        c.drawImage(im, ...r, -w * (id === 3 ? 0.63 : 0.5), -h, w, h);
-        if (id === 4) {
-          c.fillStyle = "#ffdf15";
-          c.translate(-0.214, -h + 0.034);
-          c.rotate(0.13);
-          c.fillRect(-0.057, -0.02, 0.116, 0.126);
-        }
-      }
+      return;
     }
     c.restore();
   }
-  frames.push(
-    [21, 5, 254, 622],
-    [355, 6, 206, 612],
-    [673, 6, 204, 617],
-    [977, 6, 254, 620],
-    [49, 659, 210, 595],
-    [388, 654, 120, 600],
-    [582, 677, 321, 486],
-    [918, 668, 310, 565],
-  );
-  return function (g, dt, speed, angle) {
-    let { x, z, t, watch, tx, tz, action } = g,
-      narrow = W < H;
-    phase += dt * speed * 10;
-    cx = x * 0.8;
-    cz = z + (narrow ? 6.18 : 5.84);
+  function scene(g, dt, speed, angle) {
+    const { t, watch, action } = g;
+    let narrow = W < H,
+      place = sideAt(g.x),
+      x = place[1],
+      z = g.z,
+      close = g.sitting || g.chat !== null;
+    side = place[0];
+    half = place[2];
+    phase += dt * speed;
+    cx = x;
+    cz = z + (narrow ? 5.6 : 5.16);
+    horizon = H * (narrow ? 0.362 : 0.306);
+    cy = narrow ? 2.95 : 2.67;
     let bg = skies[g.venue],
       edge = project(0, 0, -66)[1],
-      w = Math.max(W * 1.09, H * 1.66),
+      w = Math.max(W * 1.16, H * 1.78),
       bh = w / 3;
-    c.fillStyle = "#7fb4f4";
+    c.fillStyle = "#89bbe3";
     c.fillRect(0, 0, W, H);
-    if (bg.complete && bg.naturalWidth)
-      c.drawImage(
-        bg,
-        (W - w) / 2 - (cx * F) / 72,
-        edge - bh * (g.venue ? 0.815 : 0.868),
-        w,
-        bh,
-      );
+    if (bg.complete && bg.naturalWidth) {
+      let shift = (-cx * w) / 140;
+      for (let i = -1; i <= 1; i++) {
+        c.save();
+        c.translate(
+          W / 2 + shift + i * w,
+          edge - bh * (g.venue ? 0.815 : 0.868),
+        );
+        if (i) c.scale(-1, 1);
+        c.drawImage(bg, -w / 2, 0, w, bh);
+        c.restore();
+      }
+    }
     turf();
-    bench(-1);
-    bench(1);
-    circle(tx, tz, 0.87, "#0aeac041");
-    circle(tx, tz, 0.87, "#75ffdd", 3);
-    circle(tx, tz, 0.66 + 0.08 * Math.sin(t * 4), "#c5fff2a0", 1);
-    let bx = 12 * Math.sin(0.43 * t),
-      bz = -14 + 5 * Math.sin(0.78 * t),
-      dx = Math.cos(0.43 * t);
-    let actors = [
-      { x: bx, z: bz, id: -1, lift: 0.12 + 0.38 * Math.abs(Math.sin(t * 3.2)) },
-    ];
-    for (let i = 0; i < 20; i++) {
-      let u =
-          i < 2
-            ? bx + (i ? 1 : -1) * 0.92
-            : ((i % 6) - 2.5) * 6 + bx * 0.51 + 2 * Math.sin(t + i),
-        v =
-          i < 2
-            ? bz - 0.7
-            : -10 - Math.floor((i - 2) / 6) * 9 + 3 * Math.cos(t + i);
-      let right = (i < 2 ? dx : dx * 2.6 + 2 * Math.cos(t + i)) > 0;
-      let stride = Math.sin(11 * t + i * 4) > 0;
+    if (half === 52) {
+      goal(-52, -34, -1);
+      goal(52, -34, 1);
+    }
+    if (side === 0 && z > 2.2 && !close) dugout(false);
+    for (let s of [-1, 1]) {
+      let a = half * s;
+      segment([a, 0, -1], [a, 1.55, -1], "#fbfbec", 2);
+      poly(
+        [
+          [a, 1.55, -1],
+          [a + 0.36, 1.45, -1],
+          [a, 1.29, -1],
+        ],
+        "#ff6a1a",
+      );
+    }
+    const tx = x + delta(g.tx, g.x),
+      tz = g.tz;
+    if (!close && Math.abs(x - tx) < 20) {
+      circle(tx, tz, 0.84, "#08cbba40");
+      circle(tx, tz, 0.85, "#80ffdb", 2.6);
+      circle(tx, tz, 0.7 + 0.06 * Math.sin(t * 4), "#c5fff2aa", 1);
+    }
+    let actors = [];
+    function match(u, v, id, kit, i) {
+      let [xx, zz] = [
+        [u, v - 34],
+        [-v, u - 53],
+        [-u, -v - 34],
+        [v, -u - 53],
+      ][side];
       actors.push({
-        x: u,
-        z: v,
-        flip: right !== !!(i % 2),
-        id: 6 + (i % 2) + (stride ? 8 : 0),
-        lift: stride ? 0.09 : 0,
-        h: stride ? 1.62 : 1.74,
+        x: xx,
+        z: zz,
+        id,
+        kit,
+        clip: id === -1 ? "idle" : "run",
+        time: t + (i % 4) * 0.15,
+        angle:
+          ((Math.cos(0.39 * t + i * 0.15) > 0 ? 1 : -1) * Math.PI) / 2 +
+          (side * Math.PI) / 2,
+        lift: id === -1 ? 0.12 + 0.38 * Math.abs(Math.sin(t * 3)) : 0,
       });
     }
-    actors.push({
-      x: g.booking > 0 ? x + 1.65 : 3.9 * Math.sin(t * 0.44),
-      z: -2.8,
-      id: g.booking > 0 ? 4 : watch ? 12 : 5,
-      h: g.booking > 0 ? 2.04 : 1.82,
+    let bx = 20 * Math.sin(t * 0.39),
+      bz = 11 + 14 * Math.sin(t * 0.32);
+    match(bx, bz, -1, 0, 0);
+    for (let i = 0; i < 20; i++) {
+      let u =
+        i < 2
+          ? bx + (i ? 1 : -1) * 0.97
+          : ((i % 6) - 2.5) * 12 + bx * 0.45 + 2 * Math.sin(t + i);
+      let v =
+        i < 2
+          ? bz - 0.62
+          : 21 - Math.floor((i - 2) / 6) * 20 + Math.cos(t * 0.8 + i) * 5;
+      match(u, v, i % 2 ? 4 : 0, 1 + (i % 2), i);
+    }
+    castList.forEach(([name, u, v, id, kit, clip], i) => {
+      if (
+        sideAt(u)[0] !== side ||
+        (close && (clip === "sit" || i === g.chat)) ||
+        (clip === "sit" && z < 2.2)
+      )
+        return;
+      let a = i === 11 ? 1.7 + Math.sin(t * 0.8) * 1.35 : sideAt(u)[1];
+      actors.push({
+        x: a,
+        z: v,
+        id,
+        kit,
+        clip: i === 11 && g.booking > 0 ? "rant" : clip,
+        time: t + i * 0.41,
+        angle:
+          clip === "sit" || (i === 11 && !watch)
+            ? Math.PI
+            : Math.atan2(x - a, z - v),
+        card: i === 11 && g.booking > 0,
+      });
     });
-    let side = Math.abs(Math.sin(angle)) > 0.64,
-      id =
-        action === "clap"
-          ? Math.sin(t * 17) > 0
-            ? 2
-            : 10
-          : action === "rant"
-            ? 3
-            : speed < 0.12
-              ? 0
-              : side
-                ? Math.sin(phase * 1.6) > 0
-                  ? 1
-                  : 9
-                : Math.cos(angle) > 0
-                  ? 11
-                  : 8;
-    actors.push({
-      x,
-      z,
-      id,
-      flip: action ? x < 0 : side ? Math.sin(angle) < 0 : Math.sin(phase) < 0,
-      h: 1.84,
-      lift: 0.025 * speed * Math.abs(Math.sin(phase)),
-    });
+    if (!close)
+      actors.push({
+        x,
+        z,
+        id: 1,
+        clip:
+          action || (speed > 0.1 ? (speed > 0.72 ? "run" : "walk") : "idle"),
+        time: action ? 2.4 - g.cool + 0.37 : speed > 0.1 ? phase : t,
+        angle: action ? 2.38 : angle,
+      });
     actors.sort((a, b) => a.z - b.z).forEach(actor);
-    let light = c.createLinearGradient(0, 0, W, H);
-    light.addColorStop(0, "#ffd88022");
-    light.addColorStop(0.54, "#00000000");
-    light.addColorStop(1, "#00172950");
-    c.fillStyle = light;
+    if (half === 33) goal(0, -1, 0);
+    let shade = c.createLinearGradient(0, 0, W, H);
+    shade.addColorStop(0, "#ffd88020");
+    shade.addColorStop(0.54, "#00000000");
+    shade.addColorStop(1, "#00172949");
+    c.fillStyle = shade;
     c.fillRect(0, 0, W, H);
+    if (close) {
+      // Reverse angle facing the bench, with a closer lens for conversations.
+      let chatting = g.chat !== null;
+      let k = Math.min(
+          H * (chatting ? 0.4 : 0.39),
+          W * (chatting ? 0.49 : 0.51),
+        ),
+        base = H * (chatting ? 0.88 : 0.84);
+      if (narrow) base = H * (chatting ? 0.625 : 0.775);
+      if (g.sitting && chatting) base -= H * 0.035;
+      if (g.sitting) {
+        let width = 6.96 * k,
+          height = width / 3;
+        let center = W / 2 - (chatting ? 0.425 * k : g.x * k);
+        let top = base - k * 0.47 - height * 0.685;
+        c.fillStyle = "#112035";
+        c.fillRect(0, 0, W, base);
+        if (bench.complete && bench.naturalWidth) {
+          for (let i = -1; i <= 1; i++)
+            c.drawImage(
+              bench,
+              center - width * 0.5 + i * width,
+              top,
+              width,
+              height,
+            );
+        }
+        c.fillStyle = "#09142955";
+        c.fillRect(0, 0, W, Math.max(0, top));
+      }
+      if (chatting) {
+        let p = castList[g.chat],
+          space = g.sitting ? k * 0.425 : Math.min(W * 0.219, k * 0.63);
+        Cast.draw(
+          c,
+          W / 2 - space,
+          base,
+          k,
+          1,
+          g.sitting ? "shrug" : g.answered ? "talk" : "idle",
+          g.sceneTime,
+          0.78,
+          0,
+          0.03,
+        );
+        Cast.draw(
+          c,
+          W / 2 + space,
+          base,
+          k,
+          p[3],
+          g.sitting ? "sit" : g.answered ? "idle" : "talk",
+          g.sceneTime,
+          -0.78,
+          p[4],
+          0.03,
+        );
+      } else {
+        for (let i of [0, 1, 2]) {
+          let p = castList[i];
+          Cast.draw(
+            c,
+            W / 2 + (p[1] - g.x) * k,
+            base,
+            k,
+            p[3],
+            "sit",
+            t + i,
+            0.11,
+            p[4],
+            0.03,
+          );
+        }
+        Cast.draw(
+          c,
+          W / 2,
+          base,
+          k,
+          1,
+          action ? "shrug" : "sit",
+          t,
+          0,
+          0,
+          0.03,
+        );
+      }
+    }
+    $("marker").hidden = close || g.route !== null;
     let p = project(tx, 0.45, tz);
-    markTarget(g, p[0], p[1]);
-  };
+    if (!$("marker").hidden) markTarget(g, p[0], p[1]);
+  }
+  return scene;
 }
 function markTarget(g, left, top) {
   let m = $("marker"),
     w = innerWidth,
     h = innerHeight;
-  let dx = g.tx - g.x,
+  let dx = delta(g.tx, g.x),
     dz = g.tz - g.z,
     off = left < 75 || left > w - 75 || top > h * 0.77;
   let direction = Math.atan2(dz, dx);
