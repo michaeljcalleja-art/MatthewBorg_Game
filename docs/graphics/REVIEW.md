@@ -23,3 +23,10 @@ Groups in every pass
 - Drama — the same wear, dark blades and heavy dust behind the cast compete with the action.
 - Exit — contact, ambient light and the fixed strip of turf still come from different sources.
 - Lightened the leaf colour, eased detail contrast and dust, softened the stripe differential and brought technical marks closer to the weight of match lines.
+
+## 3 · Ground
+- Bench — repeated shelter bays, empty end seats and the dark foot rail.
+- Field — the front row is tall, lamps lack glow, boards can repeat.
+- Drama — stand density, repeated faces and the jump when a crowd stands.
+- Exit — empty seats, hazy entrance and a floating sign.
+- Adjusted the rail spectators, brought supporters into the tunnel stand, reduced entrance wash, positioned the entrance panel lower and added a light spill around floodlight clusters. The grandstand remains a view-dependent backdrop.

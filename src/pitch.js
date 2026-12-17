@@ -9,6 +9,7 @@ function pitch() {
     i.src = src;
     return i;
   };
+  const venueArt=Arena(load);
   const bench = load("bench.jpg"),
     tunnel = load("tunnel.webp");
   for (const name of ["office", "reply", "warning"]) load(name + ".webp");
@@ -233,16 +234,21 @@ function pitch() {
     function pt(u, y, d) {
       return dir ? [x + d * dir, y, z + u] : [x + u, y, z + d];
     }
-    let width = Math.max(1.5, center[2] * 0.095);
+    let width = Math.max(1.2,center[2]*.09);
+    let flutter=.09*Math.sin(g.t*9)*Math.max(0,1-(g.t%11)*1.35)*(g.goals>0?1:0);
     for (let i = -3.66; i < 3.7; i += 0.19)
-      segment(pt(i, 0, 1.6), pt(i, 2.44, 1), "#ffffff5e", 0.7);
+      {
+       let mid=pt(i,1.13,1.44+.09*Math.cos(i*.43)+flutter);
+       segment(pt(i,0,1.6),mid,"#ffffff70",.73);
+       segment(mid,pt(i,2.44,1),"#ffffff70",.73);
+       segment(pt(i,2.44,1),pt(i,2.44,0),"#ffffff63",.73);
+      }
     for (let i = 0; i <= 2.45; i += 0.16)
-      segment(
-        pt(-3.66, i, 1.6 - i * 0.246),
-        pt(3.66, i, 1.6 - i * 0.246),
-        "#ffffff5e",
-        0.7,
-      );
+     for(let j=0;j<8;j++){
+       let a=-3.66+.915*j;
+       const net=u=>pt(u,i,1.6-i*.246+(.23+.09*Math.cos(u*.43)+flutter)*Math.sin(i*1.29));
+       segment(net(a),net(a+.915),"#ffffff63",.73)
+     }
     for (let s of [-3.66, 3.66]) {
       segment(pt(s, 0, 0), pt(s, 2.44, 0), "#fcfff9", width);
       segment(pt(s, 2.44, 0), pt(s, 2.44, 1), "#fff", width * 0.5);
@@ -399,7 +405,7 @@ function pitch() {
     let { t, watch, action } = g;
     const sc = g.scene;
     if (sc?.id === "exit" && sc.t >= 2.25) {
-      throughTunnel(c, W, H, sc.t - 2.25, tunnel);
+      throughTunnel(c, W, H, sc.t - 2.25, tunnel,venueArt);
       return;
     }
     if (sc) t += sc.t;
@@ -439,7 +445,10 @@ function pitch() {
             edge - bh * (g.venue ? 0.815 : 0.868),
           );
           if (i % 2) c.scale(-1, 1);
-          c.drawImage(bg, -w / 2, 0, w, bh);
+          if(Math.abs(shift+i*w)<(w+W)*.5){
+           c.drawImage(bg, -w / 2, 0, w, bh);
+           venueArt.stand(c,w,bh,g.venue,t,g,i%2!==0)
+          }
           c.restore();
         }
       }
@@ -458,13 +467,30 @@ function pitch() {
         poly(
           [
             [a, 1.55, -1],
-            [a + 0.36, 1.45, -1],
+            [a + 0.4+.065*Math.sin(t*3.6), 1.45+.064*Math.sin(t*5), -1-.11*Math.cos(t*3)],
             [a, 1.29, -1],
           ],
           "#ff6a1a",
         );
       }
 
+      if(Look.cfg.extras&&side===0&&!sc&&!close){
+        for(let a of [-6.7,-5.75,4.9,6.1,7.4]){
+          if(depth(a,3.28)<1.2)continue;
+          const [px,py,k]=project(a,0,3.28);
+          c.save();c.translate(px,py);c.scale(k,k);
+          c.fillStyle="#15191488";c.beginPath();c.ellipse(.05,.01,.19,.037,0,0,7);c.fill();
+          if(a<0){water(c,0,-.13,1,.02)}
+          else if(a===4.9){
+            c.fillStyle="#161a27";c.fillRect(-.22,-.3,.55,.3);
+            c.fillStyle="#bc392d";c.fillRect(-.18,-.26,.46,.22);
+            c.fillStyle="white";c.fillRect(-.023,-.225,.046,.15);c.fillRect(-.075,-.17,.15,.046)
+          }else{
+            c.fillStyle="#f67322";c.beginPath();c.moveTo(-.1,0);c.lineTo(-.018,-.25);c.lineTo(.018,-.25);c.lineTo(.1,0);c.fill();
+            c.fillStyle="#fff1d8";c.fillRect(-.052,-.14,.104,.034)
+          }c.restore()
+        }
+      }
       if (!sc && !g.sitting && !close && Math.abs(x - tx) < 20) {
         circle(tx, tz, 0.84, "#08cbba40");
         circle(tx, tz, 0.85, "#80ffdb", 2.6);
@@ -511,6 +537,14 @@ function pitch() {
       }
       match(-50.5, 2 * Math.sin(t * 0.38), 11, 4, 20);
       match(50.5, 2 * Math.cos(t * 0.38), 13, 5, 21);
+      if(Look.cfg.extras){
+        for(let j=0;j<(Look.q>0?9:5);j++){
+         let warming=j===2||j===6;
+         actors.push({x:(j-4)*half*.194+(warming?Math.sin(t*.8)*3:0),z:half===52?-68:-106,
+           id:[0,6,14,4,5,2,11,12,3][j],kit:[3,0,1,2,0,0,2,3,0][j],time:t+j,
+           angle:warming?Math.cos(t*.8)>0?1.57:-1.57:0,clip:warming?"run":j%2?"idle":"scan"})
+        }
+      }
       if (sc) {
         actors.sort((a, b) => a.z - b.z).forEach(actor);
         incidentShot(c, W, H, sc);
@@ -618,6 +652,13 @@ function pitch() {
               width,
               height,
             );
+        }
+        if(Look.cfg.extras){
+          let l=c.createLinearGradient(0,top,0,base);
+          l.addColorStop(0,"#08204580");l.addColorStop(.25,"#e4f2ff1a");l.addColorStop(.63,"#0613241b");l.addColorStop(1,"#02091950");
+          c.fillStyle=l;c.fillRect(0,top,W,base-top);
+          if(!narrow)for(let sign of [-1,1])venueArt.banner(c,sign>0?2:4,W/2+sign*W*.31-W*.077,base-k*1.955,W*.154,W*.013);
+          for(let i=0;i<6;i++){let a=(base-.29*k)+i*.002*k;c.fillStyle="#060d1930";c.fillRect(0,a,W,.112*k)}
         }
         c.fillStyle = "#09142955";
         c.fillRect(0, 0, W, Math.max(0, top));

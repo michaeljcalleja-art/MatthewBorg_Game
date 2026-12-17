@@ -9,7 +9,7 @@ function vignette(c, W, H, amount) {
   c.fillStyle = grad;
   c.fillRect(0, 0, W, H);
 }
-function throughTunnel(c, W, H, t, tunnel) {
+function throughTunnel(c, W, H, t, tunnel,art) {
   const u = clamp(t / 4.45, 0, 1);
   const h = Math.max(H, (W * 9) / 16),
     w = (h * 16) / 9;
@@ -17,6 +17,7 @@ function throughTunnel(c, W, H, t, tunnel) {
   c.fillRect(0, 0, W, H);
   if (tunnel.naturalWidth)
     c.drawImage(tunnel, (W - w) * 0.5, (H - h) * 0.5, w, h);
+  art.tunnel(c,w,h,(W-w)*.5,(H-h)*.5,u);
   let scale = (H * 0.37) / (1 + 3.2 * u),
     x = W * 0.5 + Math.sin(t * 3) * scale * 0.03,
     y = H * 0.47 + scale * 1.11;
@@ -31,6 +32,7 @@ function throughTunnel(c, W, H, t, tunnel) {
   c.restore();
   c.save();
   c.globalAlpha = 1 - 0.95 * clamp((u - 0.5) * 2, 0, 1);
+  if(Look.cfg.extras){c.shadowBlur=5;c.shadowColor="#ffdca482";c.shadowOffsetX=-2}
   Cast.draw(c, x, y, scale, 1, "exit", t * 1.14, Math.PI, 0, 0.06);
   c.restore();
   vignette(c, W, H, 0.85);
