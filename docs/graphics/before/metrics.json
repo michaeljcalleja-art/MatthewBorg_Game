@@ -1,0 +1,178 @@
+{
+  "version": "156.0.8078.79",
+  "size": [
+    1920,
+    1080
+  ],
+  "bytes": 12948639,
+  "tiers": {
+    "low": {
+      "bench": {
+        "cpuMs": 9.17,
+        "frameMs": 32.6,
+        "fps": 30.7,
+        "drawOps": 15.21,
+        "triangles": 3106.67,
+        "sourceMiB": 92.01,
+        "poseCacheMiB": 7.75,
+        "payload": 12946496
+      },
+      "orbit": {
+        "cpuMs": 19.88,
+        "frameMs": 51.37,
+        "fps": 19.5,
+        "drawOps": 311.71,
+        "triangles": 22667.67,
+        "sourceMiB": 92.01,
+        "poseCacheMiB": 14.32,
+        "payload": 12946496
+      },
+      "touchline": {
+        "cpuMs": 11.55,
+        "frameMs": 38.78,
+        "fps": 25.8,
+        "drawOps": 291.38,
+        "triangles": 29233.08,
+        "sourceMiB": 92.01,
+        "poseCacheMiB": 6.03,
+        "payload": 12946496
+      },
+      "trip": {
+        "cpuMs": 26.45,
+        "frameMs": 55.47,
+        "fps": 18,
+        "drawOps": 295.92,
+        "triangles": 33233.17,
+        "sourceMiB": 92.01,
+        "poseCacheMiB": 25.43,
+        "payload": 12946496
+      }
+    },
+    "medium": {
+      "bench": {
+        "cpuMs": 7.55,
+        "frameMs": 27.02,
+        "fps": 37,
+        "drawOps": 15.21,
+        "triangles": 3106.67,
+        "sourceMiB": 92.01,
+        "poseCacheMiB": 7.75,
+        "payload": 12946496
+      },
+      "orbit": {
+        "cpuMs": 17.34,
+        "frameMs": 49.07,
+        "fps": 20.4,
+        "drawOps": 311.71,
+        "triangles": 22667.67,
+        "sourceMiB": 92.01,
+        "poseCacheMiB": 14.32,
+        "payload": 12946496
+      },
+      "touchline": {
+        "cpuMs": 12.65,
+        "frameMs": 39.82,
+        "fps": 25.1,
+        "drawOps": 291.38,
+        "triangles": 29233.08,
+        "sourceMiB": 92.01,
+        "poseCacheMiB": 6.03,
+        "payload": 12946496
+      },
+      "trip": {
+        "cpuMs": 24.75,
+        "frameMs": 52.84,
+        "fps": 18.9,
+        "drawOps": 295.92,
+        "triangles": 33233.17,
+        "sourceMiB": 92.01,
+        "poseCacheMiB": 25.43,
+        "payload": 12946496
+      }
+    },
+    "high": {
+      "bench": {
+        "cpuMs": 7.67,
+        "frameMs": 30.81,
+        "fps": 32.5,
+        "drawOps": 15.21,
+        "triangles": 3106.67,
+        "sourceMiB": 92.01,
+        "poseCacheMiB": 7.75,
+        "payload": 12946496
+      },
+      "orbit": {
+        "cpuMs": 18.59,
+        "frameMs": 46.28,
+        "fps": 21.6,
+        "drawOps": 311.71,
+        "triangles": 22667.67,
+        "sourceMiB": 92.01,
+        "poseCacheMiB": 14.32,
+        "payload": 12946496
+      },
+      "touchline": {
+        "cpuMs": 12.89,
+        "frameMs": 41.75,
+        "fps": 24,
+        "drawOps": 291.38,
+        "triangles": 29233.08,
+        "sourceMiB": 92.01,
+        "poseCacheMiB": 6.03,
+        "payload": 12946496
+      },
+      "trip": {
+        "cpuMs": 26.75,
+        "frameMs": 55.74,
+        "fps": 17.9,
+        "drawOps": 295.92,
+        "triangles": 33233.17,
+        "sourceMiB": 92.01,
+        "poseCacheMiB": 25.43,
+        "payload": 12946496
+      }
+    },
+    "ultra": {
+      "bench": {
+        "cpuMs": 7.75,
+        "frameMs": 27.81,
+        "fps": 36,
+        "drawOps": 15.21,
+        "triangles": 3106.67,
+        "sourceMiB": 92.01,
+        "poseCacheMiB": 7.75,
+        "payload": 12946496
+      },
+      "orbit": {
+        "cpuMs": 15.3,
+        "frameMs": 43.31,
+        "fps": 23.1,
+        "drawOps": 311.71,
+        "triangles": 22667.67,
+        "sourceMiB": 92.01,
+        "poseCacheMiB": 14.32,
+        "payload": 12946496
+      },
+      "touchline": {
+        "cpuMs": 11.64,
+        "frameMs": 38.71,
+        "fps": 25.8,
+        "drawOps": 291.38,
+        "triangles": 29233.08,
+        "sourceMiB": 92.01,
+        "poseCacheMiB": 6.03,
+        "payload": 12946496
+      },
+      "trip": {
+        "cpuMs": 33.11,
+        "frameMs": 61.97,
+        "fps": 16.1,
+        "drawOps": 295.92,
+        "triangles": 33233.17,
+        "sourceMiB": 92.01,
+        "poseCacheMiB": 25.43,
+        "payload": 12946496
+      }
+    }
+  }
+}
