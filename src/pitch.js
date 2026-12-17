@@ -37,10 +37,10 @@ function pitch() {
     W = innerWidth;
     H = innerHeight;
     ratio = Math.min(1.5, devicePixelRatio, Math.sqrt(2250000 / (W * H)));
-    canvas.width = W * ratio;
-    canvas.height = H * ratio;
+    ratio*=Look.ratio;canvas.width = Math.round(W * ratio);
+    canvas.height = Math.round(H * ratio);
     c.setTransform(ratio, 0, 0, ratio, 0, 0);
-    F = H * (W < H ? 0.78 : 1.02);
+    c.imageSmoothingQuality=Look.q>1?"high":"medium"; F = H * (W < H ? 0.78 : 1.02);
     cy = W < H ? 3.25 : 2.94;
     horizon = H * (W < H ? 0.353 : 0.322);
   }
@@ -405,13 +405,7 @@ function pitch() {
     c.save();
     c.translate(px, py);
     c.scale(k, k);
-    c.save();
-    c.transform(1, 0, 0.68 * co - 0.5 * si, 0.21, 0, 0);
-    c.fillStyle = "#0c150b65";
-    c.beginPath();
-    c.ellipse(0.02, 0.69, 0.22, 0.94, 0, 0, 7);
-    c.fill();
-    c.restore();
+    if(id===-1){c.fillStyle="#0716165a";c.beginPath();c.ellipse(.01,0,.155,.042,0,0,7);c.fill()}
     c.translate(0, -lift);
     if (id === -1) {
       let grad = c.createRadialGradient(-0.04, -0.05, 0, 0, 0, 0.117);
@@ -459,7 +453,7 @@ function pitch() {
     if (sc) t += sc.t;
     const orbit = g.view && g.chat === null && !sc;
     yaw = orbit ? g.yaw : 0;
-    co = Math.cos(yaw);
+    Look.begin(yaw+sideAt(g.x)[0]*Math.PI/2);co = Math.cos(yaw);
     si = Math.sin(yaw);
     let narrow = W < H,
       place = sideAt(g.x),
@@ -754,7 +748,7 @@ function pitch() {
       markTarget(g, p[0], p[1], a);
     }
   }
-  return scene;
+  return (g,dt,speed,angle)=>{scene(g,dt,speed,angle);Look.tint(c,W,H,g.t)};
 }
 function markTarget(g, left, top, direction) {
   let m = $("marker"),

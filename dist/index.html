@@ -6,7 +6,7 @@
   /><title>Matthew • Stay on the Bench</title>
   <link rel="preload" href="turf.jpg" as="image" />
 
-  <link rel="preload" href="match-d2949d725780.js" as="script" />
+  <link rel="preload" href="match-29627942e899.js" as="script" />
   <style>
     @font-face {
       font-family: A;
@@ -1234,6 +1234,14 @@
         padding: 6px 10px;
       }
     }
+    .looks{display:grid;grid-template-columns:1fr 1fr;gap:9px 15px}
+    .looks label{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:14px}
+    .looks label:nth-child(-n+5){grid-column:1/-1}
+    .looks select{width:52%;background:#192e4c;color:white;border:1px solid #55708a;border-radius:5px;padding:7px;font-size:15px}
+    .looks input{width:19px;height:19px;accent-color:#ff823b}
+    .looks input[type=range]{width:52%;touch-action:none}
+    #game #pictures{display:none}
+    @media(max-width:395px){.looks{gap:4px}.looks label{font-size:12px}#home nav{gap:3px}#home header{font-size:13px}#home nav button{width:34px;height:34px}}
   </style>
   <body>
     <section id="home">
@@ -1338,6 +1346,7 @@
       </div>
     </section>
     <nav id="nav">
+      <button id="pictures" aria-label="Graphics settings"><svg viewBox="0 0 24 24"><path d="M3 6H8 M12 6H21 M3 17H13 M17 17H21"/><circle cx="10" cy="6" r="2.5"/><circle cx="15" cy="17" r="2.5"/></svg></button>
       <button id="pause" hidden aria-label="Pause">
         <svg viewBox="0 0 24 24">
           <path d="M8 5V19M16 5V19" style="stroke-width: 4" />
@@ -1351,6 +1360,6 @@
     </nav>
     <div id="shade" hidden><article id="panel"></article></div>
 
-    <script src="match-d2949d725780.js"></script>
+    <script src="match-29627942e899.js"></script>
   </body>
 </html>

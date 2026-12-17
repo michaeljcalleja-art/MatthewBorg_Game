@@ -167,7 +167,8 @@ const Cast = (() => {
         y = normals[i + 1],
         z = normals[i + 2],
         inv = 1 / (Math.sqrt(x * x + y * y + z * z) || 1);
-      lightAt[i / 3] = (0.46 * x + 0.72 * y + 0.56 * z) * inv;
+      const front=z<0?-1:1;
+      lightAt[i/3]=Look.shade(x*inv*front,y*inv*front,z*inv*front);
     }
     let depth = new Float32Array(w * h);
     depth.fill(-100000);
@@ -195,7 +196,7 @@ const Cast = (() => {
         z2 = xyz[d + 2] - z;
       let det = x1 * y2 - x2 * y1;
       if (Math.abs(det) < 0.0001) continue;
-      let sign = Math.sign(det),
+      let sign = 1,
         baseLight = sign * lightAt[A],
         dl = sign * lightAt[B] - baseLight,
         el = sign * lightAt[C] - baseLight;
@@ -229,7 +230,7 @@ const Cast = (() => {
             G = cloth[index + 1],
             L = cloth[index + 2];
           const light =
-            0.87 + 0.35 * Math.max(-0.52, baseLight + dl * f + el * q);
+            baseLight + dl*f+el*q;
           if (kit && V < 1) {
             const center = U > 0.302 && U < 0.698;
             if ((center && V < 0.855) || (V > 0.31 && V < 0.56)) {
@@ -312,9 +313,10 @@ const Cast = (() => {
             L *= 1.36;
           }
           let n = pos * 4;
-          out[n] = R * light * 1.06;
-          out[n + 1] = G * light * 1.02;
-          out[n + 2] = L * light;
+          const row=Math.min(255,Math.max(0,light*140|0))<<8;
+          out[n]=Look.luts[0][row+Math.min(R|0,255)];
+          out[n+1]=Look.luts[1][row+Math.min(G|0,255)];
+          out[n+2]=Look.luts[2][row+Math.min(L|0,255)];
           out[n + 3] = 255;
         }
     }
@@ -419,7 +421,7 @@ const Cast = (() => {
     let f = Math.floor(((Math.max(0, time) * 30) % length) / step) * step;
     let a = Math.round((angle * (far ? 4 : 12)) / Math.PI) % (far ? 8 : 24),
       scale = far ? 62 : k < 111 ? 110 : k < 198 ? 198 : k < 320 ? 302 : 375;
-    let key = [id, clip, f, a, scale, kit, tilt, shirt].join("/");
+    let key = [Look.serial,Math.round(Look.view*4),id, clip, f, a, scale, kit, tilt, shirt].join("/");
     let o = cache.get(key);
     if (!o) {
       o = pose(
@@ -441,6 +443,8 @@ const Cast = (() => {
       }
       cache.set(key, o);
     }
+    const seated=["sit","relaxed","scan","nervous","scratch","shrug"].includes(clip)||clip.startsWith("sit-");
+    if(ctx.canvas===document.querySelector("#game>canvas")&&clip!=="tumble"&&clip!=="exit")Look.shadow(ctx,x,y,k,o,seated);
     let s = k / o.scale;
     ctx.drawImage(
       o.surface,

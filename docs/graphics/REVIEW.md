@@ -1,0 +1,18 @@
+# Image review
+
+Each row lists three weaknesses shared across the named frames or their background plate. Each pass was reviewed against the starting contact sheet and a daylight televised match still kept outside this project. The first renders were temporary. The second renders and the full baseline are archived. Reused stills have the same limitations throughout.
+
+Groups in every pass
+
+* Bench includes bench, wide, chat, nicky, liam and squad.
+* Field includes solo, touchline, gantry, orbit, away, east, far and west.
+* Drama includes argument, booking, kick, throw, trip, lecture, whistle, award, card and coach.
+* Exit is tunnel. Office, reply and verdict are existing narrative stills with fixed light, baked focus and no parallax. Title uses an existing poster with fixed lighting, framing and typography.
+* Menu, pause, seats, map and result share the field background, dim overlay and constrained phone panel. Their field observations apply to the underlying render.
+
+## 1 · Lighting
+- Bench — bright foreheads, blue shadows, weak contact at shoes.
+- Field — elongated shadows, dim foreground, saturated yellow tint.
+- Drama — overbright whites, dense edge to shadows, flat ground.
+- Exit — dark floor, unchanged seat rows, painted light.
+- Kept the ACES fit for better separation in suit folds and skin than the softer AgX fit. Reduced warm exposure, increased contact size, softened silhouette masks and reduced the bottom vignette. Other issues continue into the field, ground and camera passes.

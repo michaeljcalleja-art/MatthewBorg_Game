@@ -257,6 +257,7 @@ function pauseGame() {
     resume,
     true,
   );
+ if(typeof Look!=="undefined"){let b=document.createElement("button");b.textContent="Graphics settings";b.onclick=Look.panel;$("back").before(b)}
 }
 $("pause").onclick = pauseGame;
 function reset() {

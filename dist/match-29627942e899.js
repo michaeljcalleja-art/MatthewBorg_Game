@@ -1,3 +1,123 @@
+// Kloppenheim 06, CC0. Baked cosine irradiance and rough specular, RGB linear.
+const outdoorProbe={"sunElevation":0.08283496254582468,"light":[[0.5446,0.7122,0.988,0.2641,0.4027,0.6683],[0.5637,0.7265,0.9939,0.2812,0.4206,0.6851],[0.5836,0.7417,1.0004,0.307,0.4479,0.7114],[0.6014,0.7556,1.0065,0.3359,0.479,0.7422],[0.6139,0.7656,1.0112,0.3592,0.5053,0.7691],[0.6186,0.7697,1.0134,0.3696,0.5185,0.7841],[0.6145,0.767,1.0125,0.364,0.5145,0.7821],[0.6022,0.758,1.0087,0.3449,0.4949,0.764],[0.5842,0.7444,1.0028,0.319,0.4666,0.7359],[0.5638,0.729,0.9961,0.2936,0.4379,0.7064],[0.5445,0.7144,0.9899,0.2739,0.4152,0.6828],[0.5289,0.7025,0.9849,0.2614,0.4008,0.668],[0.5187,0.6946,0.9815,0.2552,0.3936,0.661],[0.5153,0.6916,0.9802,0.2531,0.3912,0.6586],[0.5188,0.6936,0.9808,0.2533,0.3913,0.6584],[0.5289,0.7007,0.9834,0.2559,0.3941,0.6606],[0.4933,0.6501,0.9067,0.3089,0.471,0.7756],[0.5411,0.685,0.9209,0.3511,0.5067,0.7966],[0.5946,0.7264,0.94,0.4673,0.6153,0.8837],[0.6449,0.7676,0.9617,0.6247,0.7659,1.0093],[0.683,0.8006,0.9812,0.7643,0.9029,1.1255],[0.6982,0.8156,0.9914,0.8252,0.9736,1.1927],[0.687,0.8087,0.9894,0.78,0.9499,1.1879],[0.6512,0.781,0.975,0.6585,0.8418,1.1094],[0.5995,0.7396,0.9527,0.5166,0.694,0.9816],[0.5446,0.6956,0.9298,0.402,0.5667,0.8596],[0.497,0.6584,0.9124,0.3356,0.4936,0.7893],[0.4622,0.6315,0.9015,0.3079,0.4691,0.7757],[0.4412,0.6148,0.8954,0.3111,0.4791,0.7979],[0.4348,0.6096,0.8941,0.3303,0.5013,0.8242],[0.4402,0.6131,0.8951,0.3392,0.5088,0.8279],[0.4591,0.6262,0.8988,0.3228,0.4892,0.802],[0.4447,0.5811,0.7965,0.4311,0.6343,0.9755],[0.4984,0.6176,0.8075,0.4791,0.6532,0.9494],[0.5672,0.6694,0.8308,0.6427,0.7897,1.0322],[0.636,0.7259,0.8615,0.9052,1.0215,1.195],[0.6909,0.7753,0.8936,1.1865,1.2622,1.3602],[0.7151,0.8004,0.9129,1.3103,1.379,1.4472],[0.6991,0.7911,0.9103,1.2026,1.3295,1.4344],[0.6462,0.749,0.8857,0.9923,1.1843,1.3661],[0.5725,0.6883,0.8498,0.7541,0.9509,1.2039],[0.4989,0.6282,0.8169,0.5396,0.7225,1.0145],[0.4433,0.5842,0.7961,0.439,0.6214,0.9339],[0.4102,0.5587,0.7879,0.4109,0.6142,0.9617],[0.3954,0.5486,0.7884,0.4388,0.6668,1.0464],[0.3939,0.5502,0.794,0.4861,0.7268,1.1157],[0.4,0.5553,0.7972,0.5038,0.7429,1.1254],[0.4138,0.5628,0.796,0.4698,0.6954,1.0639],[0.3916,0.4985,0.6589,0.4755,0.6304,0.8463],[0.4334,0.5226,0.659,0.4878,0.6024,0.7696],[0.4989,0.5698,0.6772,0.5978,0.6725,0.7806],[0.5715,0.6282,0.7085,0.8229,0.8583,0.8931],[0.6321,0.683,0.7446,1.0538,1.053,1.0232],[0.6593,0.7122,0.7681,1.1136,1.1051,1.0588],[0.6405,0.7016,0.7654,0.9825,1.0096,0.9996],[0.5826,0.6553,0.7377,0.8402,0.9302,0.9782],[0.5048,0.5911,0.6991,0.6645,0.7755,0.8872],[0.433,0.5322,0.6666,0.4759,0.596,0.7603],[0.3859,0.4954,0.6515,0.4301,0.5607,0.7493],[0.365,0.4816,0.6528,0.4484,0.6022,0.8212],[0.3621,0.4852,0.666,0.512,0.6926,0.9339],[0.3669,0.4942,0.6796,0.5754,0.7735,1.0147],[0.369,0.4958,0.6807,0.5831,0.7834,1.0218],[0.3739,0.4938,0.6706,0.5301,0.7144,0.9523],[0.3291,0.4005,0.501,0.2484,0.2885,0.3245],[0.3538,0.4101,0.4916,0.2417,0.2651,0.2882],[0.4029,0.443,0.5004,0.2729,0.2781,0.2813],[0.4637,0.4895,0.5229,0.3483,0.3373,0.3128],[0.5154,0.5351,0.5514,0.4085,0.3922,0.3482],[0.5394,0.5612,0.572,0.4114,0.3979,0.349],[0.5225,0.5524,0.5706,0.3628,0.3506,0.3168],[0.4728,0.5139,0.549,0.3267,0.3295,0.312],[0.4089,0.4619,0.5187,0.2713,0.2903,0.2893],[0.3544,0.4177,0.496,0.213,0.2451,0.2626],[0.3237,0.3953,0.4906,0.2233,0.2587,0.2838],[0.3147,0.3934,0.5008,0.2502,0.2901,0.3224],[0.3206,0.4062,0.5216,0.2855,0.3321,0.3669],[0.3285,0.4182,0.538,0.3148,0.3687,0.3974],[0.3287,0.418,0.5375,0.3161,0.3728,0.4005],[0.3253,0.4081,0.5211,0.2808,0.3322,0.3679],[0.2653,0.2997,0.3438,0.1456,0.1428,0.1365],[0.2735,0.2978,0.3305,0.1386,0.13,0.1213],[0.2995,0.3128,0.3302,0.1362,0.1238,0.1118],[0.3356,0.3385,0.34,0.1269,0.1166,0.1028],[0.367,0.364,0.3534,0.1159,0.1106,0.0973],[0.3818,0.38,0.3649,0.1172,0.1141,0.0992],[0.3718,0.3761,0.3659,0.1161,0.1141,0.0995],[0.3393,0.3527,0.3549,0.1173,0.1181,0.1056],[0.3011,0.3231,0.3395,0.1213,0.1248,0.1135],[0.2732,0.3017,0.3314,0.1325,0.136,0.125],[0.2605,0.2947,0.3348,0.1524,0.1545,0.1444],[0.2601,0.3,0.3477,0.1605,0.1631,0.1538],[0.2686,0.3139,0.3668,0.1584,0.162,0.153],[0.2764,0.3244,0.3801,0.1633,0.1682,0.1593],[0.2766,0.3238,0.3793,0.1713,0.176,0.1688],[0.2698,0.3124,0.364,0.1601,0.1625,0.1569],[0.2077,0.2124,0.2162,0.1636,0.1529,0.1475],[0.2074,0.2071,0.2063,0.1563,0.1418,0.133],[0.2143,0.2095,0.2025,0.1504,0.1336,0.1215],[0.2257,0.2167,0.2037,0.1429,0.1264,0.1126],[0.2356,0.2237,0.2062,0.1396,0.1244,0.11],[0.2401,0.2281,0.2088,0.1457,0.1304,0.1148],[0.2347,0.2257,0.2083,0.1554,0.1399,0.1235],[0.2227,0.2182,0.2055,0.1682,0.1534,0.1377],[0.2107,0.2101,0.2029,0.1873,0.173,0.1588],[0.2041,0.2064,0.2043,0.2084,0.1944,0.1812],[0.2031,0.2084,0.2101,0.2198,0.2074,0.1957],[0.2072,0.2155,0.2199,0.2138,0.2047,0.195],[0.2143,0.2248,0.2308,0.1985,0.1923,0.1848],[0.2186,0.23,0.237,0.1882,0.1833,0.1781],[0.2182,0.229,0.2361,0.1833,0.1779,0.1744],[0.2132,0.2217,0.228,0.1743,0.1669,0.1637],[0.1674,0.1588,0.1478,0.2249,0.2016,0.1885],[0.1662,0.157,0.1457,0.2221,0.1972,0.1826],[0.1661,0.1563,0.1442,0.2213,0.1946,0.1782],[0.1666,0.1564,0.1434,0.2226,0.1941,0.1759],[0.1673,0.1567,0.1431,0.2262,0.1961,0.1763],[0.1677,0.1571,0.1431,0.2319,0.2005,0.1795],[0.1674,0.1571,0.1432,0.2393,0.207,0.1853],[0.1667,0.1569,0.1436,0.2476,0.2151,0.1932],[0.1662,0.1572,0.1445,0.2555,0.2235,0.2022],[0.1662,0.1579,0.1459,0.2611,0.2303,0.2101],[0.1669,0.1593,0.1476,0.2627,0.2337,0.215],[0.1685,0.1612,0.1496,0.2594,0.2326,0.2157],[0.1702,0.1629,0.1513,0.2525,0.2278,0.2129],[0.171,0.1636,0.1521,0.2442,0.2211,0.2078],[0.1707,0.163,0.1516,0.2363,0.214,0.2016],[0.1693,0.1611,0.15,0.2297,0.2073,0.195]]};
+
+;
+// Scene-linear lighting for the software rasteriser. Sky irradiance is baked from
+// Kloppenheim 06. Lux sets the key/fill ratio before camera exposure adaptation.
+const Look=(()=>{
+ const presets={
+  afternoon:{title:"Bright afternoon",lux:85000,ev:1.02,tint:[1.01,1,.96],sky:"#7fb1e6",air:"#e2ebee",length:.74,shadow:.37},
+  golden:{title:"Golden hour",lux:36000,ev:.99,tint:[1.11,.985,.915],sky:"#f7c584",air:"#ffdfa3",length:1.26,shadow:.34},
+  cloud:{title:"Overcast",lux:9800,ev:1.1,tint:[.94,.99,1.04],sky:"#8495a8",air:"#becdd7",length:.42,shadow:.14,cold:true},
+  night:{title:"Floodlit night",lux:1800,ev:.96,tint:[.88,.98,1.14],sky:"#06122a",air:"#557092",length:.76,shadow:.25,lamps:true,cold:true},
+  rain:{title:"Rain",lux:5200,ev:1.04,tint:[.82,.94,1.1],sky:"#47586e",air:"#8bafc1",length:.54,shadow:.15,lamps:true,cold:true,wet:true}
+ };
+ const levels=["low","medium","high","ultra"],test=typeof capture!=="undefined"?capture:null;
+ const cfg={preset:test?.preset||"golden",tier:test?.tier||"auto",tone:test?.tone||"aces",stripes:"stripes",attendance:.73,
+  shadows:true,grade:true,focus:true,detail:true,actors:true,extras:true,weather:true,motion:true,cinema:true,autoScale:true,gantry:false};
+ const luts=Array.from({length:3},()=>new Uint8ClampedArray(65536));
+ const linear=Float32Array.from({length:256},(_,c)=>c<11?c/3294.6:((c/255+.055)/1.055)**2.4);
+ const srgb=t=>255*(t<=.0031308?12.92*t:1.055*t**(1/2.4)-.055);
+ function film(x){
+  if(cfg.tone==="agx"){
+   // AgX base-contrast sigmoid applied per channel, contrast fit over log exposure.
+   let a=Math.min(1,Math.max(0,(Math.log2(Math.max(x,1e-6))+12.47393)/16.5));
+   return Math.max(0,15.5*a**6-40.14*a**5+31.96*a**4-6.868*a**3+.4298*a*a+.1191*a-.00232)**2.2;
+  }
+  return x*(2.51*x+.03)/(x*(2.43*x+.59)+.14)
+ }
+ function bench(){
+  let sample=0,t=performance.now();
+  for(let i=0;i<450000;i++)sample+=Math.sqrt(i+.35)*.001;
+  const ms=performance.now()-t; if(!sample)return 0;
+  return ms>14||navigator.hardwareConcurrency<=2?0:ms>7||Math.min(innerWidth,innerHeight)<650?1:ms<3&&navigator.hardwareConcurrency>=8?3:2
+ }
+ const auto=bench();
+ let q,light,serial=0,scale=1,view=0;
+ function setup(){
+  q=cfg.tier==="auto"?auto:Math.max(0,levels.indexOf(cfg.tier));
+  light=presets[cfg.preset]||presets.golden;
+  for(let ch=0;ch<3;ch++)for(let l=0;l<256;l++){
+   const energy=light.ev*light.tint[ch]*(l/140)**1.62;
+   for(let b=0;b<256;b++){
+    const x=linear[b]*energy;
+    luts[ch][l*256+b]=cfg.grade?srgb(film(x*.86)*.71+.29*Math.min(1,x)):(b*l/140);
+   }
+  }
+  scale=1;serial++;
+ }
+ setup();
+ function begin(angle){view=angle}
+ function shade(x,y,z){
+  // Camera-to-world rotation about the vertical.
+  const a=(Math.round(view*16/Math.PI)%32)*Math.PI/16,co=Math.cos(a),si=Math.sin(a);
+  const X=x*co+z*si,Z=z*co-x*si;
+  const i=(Math.round(8*Math.atan2(Z,X)/Math.PI)+16)%16;
+  const j=Math.min(7,Math.floor(Math.acos(Math.min(1,Math.max(-1,-y)))*8/Math.PI));
+  const sample=outdoorProbe.light[j*16+i],direct=light.lux/(light.lux+13000);
+  const ndl=Math.max(-.32,-.63*X-.64*y+.44*Z);
+  return .755+.18*(sample[1]-.17)+(.23+.26*direct)*ndl+.06*sample[4];
+ }
+ function tint(c,w,h,t){
+  if(!cfg.grade)return;
+  const dark=cfg.preset==="night", wet=cfg.preset==="rain";
+  c.save();
+  let shade=c.createLinearGradient(0,0,0,h);
+  shade.addColorStop(0,dark?"#02132ac4":wet?"#23375387":cfg.preset==="cloud"?"#a5b8ca68":"#35192c12");
+  shade.addColorStop(.48,dark?"#1326443d":"#061b2900");
+  shade.addColorStop(1,"#00132c29");
+  c.fillStyle=shade;c.fillRect(0,0,w,h);
+  c.restore()
+ }
+ // Project each cached actor silhouette onto its receiving plane. A shared
+ // contact lobe keeps the sole in contact even when the sun is behind it.
+ function shadow(ctx,x,y,k,o,seated){
+  if(!cfg.shadows||k<4)return;
+  ctx.save();ctx.translate(x,y);ctx.scale(k,k);
+  const contact=ctx.createRadialGradient(0,0,0,0,0,.49);
+  contact.addColorStop(0,"#0a0b11a8");contact.addColorStop(1,"#090d1000");
+  ctx.save();ctx.scale(1.15,.27);ctx.fillStyle=contact;ctx.fillRect(-.45,-.45,.9,.9);ctx.restore();
+  if(seated){ctx.restore();return}
+  if(!o.mask){
+    let mask=document.createElement("canvas"),r=Math.min(1,[36,52,74,104][q]/o.scale);
+    mask.width=Math.max(2,o.surface.width*r);mask.height=Math.max(2,o.surface.height*r);
+    const a=mask.getContext("2d");a.drawImage(o.surface,0,0,mask.width,mask.height);a.globalCompositeOperation="source-in";a.fillStyle="#071522";a.fillRect(0,0,mask.width,mask.height);o.mask=mask;
+  }
+  for(let n=0;n<(light.lamps?2:1);n++){
+    let az=.59-view+n*2.34;
+    ctx.save();ctx.globalAlpha=light.shadow*(n?.54:1);
+    ctx.transform(1,0,-Math.cos(az)*light.length,-Math.sin(az)*light.length*.21,0,0);
+    if(q>0){ctx.globalAlpha*=.5; ctx.drawImage(o.mask,-o.ox/o.scale+.024,-o.oy/o.scale-.017,o.surface.width/o.scale,o.surface.height/o.scale)}ctx.drawImage(o.mask,-o.ox/o.scale,-o.oy/o.scale,o.surface.width/o.scale,o.surface.height/o.scale);
+    ctx.restore();
+  }
+  ctx.restore();
+ }
+ function panel(){
+  const playing=active,paused=!playing&&!$("game").hidden;
+  const back=()=>{setup();dispatchEvent(new Event("resize"));if(playing||paused)resume();else home()};
+  modal("Match pictures","Changes apply to this session.","Apply",back);
+  const form=document.createElement('div');form.className="looks";
+  const list=(key,title,items)=>{
+   let label=document.createElement('label');label.textContent=title;let s=document.createElement("select");
+   for(let [id,text] of Object.entries(items)){let opt=new Option(text,id);opt.selected=id===cfg[key];s.add(opt)}
+   s.onchange=()=>cfg[key]=s.value;label.append(s);form.append(label)
+  };
+  list("preset","Conditions",Object.fromEntries(Object.entries(presets).map(([id,p])=>[id,p.title])));
+  list("tier","Quality",{auto:"Auto · "+levels[auto],low:"Low",medium:"Medium",high:"High",ultra:"Ultra"});
+  list("tone","Filmic curve",{aces:"ACES fit",agx:"AgX fit"});
+  list("stripes","Mowing",{stripes:"Stripes",checks:"Checks",circles:"Circles",off:"Off"});
+  let l=document.createElement("label");l.textContent="Attendance";let slider=document.createElement("input");slider.type="range";slider.min=0;slider.max=1;slider.step=.05;slider.value=cfg.attendance;slider.oninput=()=>cfg.attendance=+slider.value;l.append(slider);form.append(l);
+  for(let [id,title] of Object.entries({shadows:"Cast shadows",grade:"Colour grade",detail:"Grass detail",focus:"Lens blur",extras:"Stadium details",actors:"Fine materials",motion:"Extra gestures",cinema:"TV cuts",weather:"Atmosphere",autoScale:"Dynamic resolution",gantry:"Gantry camera"})){
+   let box=document.createElement("input");box.type="checkbox";box.checked=cfg[id];box.onchange=()=>cfg[id]=box.checked;
+   let label=document.createElement("label");label.append(title,box);form.append(label)
+  }
+  $("go").before(form);
+ }
+ document.getElementById("pictures").onclick=panel;
+ return {cfg,setup,shade,begin,shadow,panel,luts,tint,get q(){return q},get light(){return light},get view(){return view},get serial(){return serial},get ratio(){return scale*[.74,.88,1,1.2][q]}}
+})();
+
+;
 // Microsoft Rocketbox, MIT. World-space bone transforms sampled at 30 Hz.
 // Rasterise the deformed mesh into a local depth buffer so mobile browsers
 // and devices without a GPU can use the very same geometry and animation.
@@ -167,7 +287,8 @@ const Cast = (() => {
         y = normals[i + 1],
         z = normals[i + 2],
         inv = 1 / (Math.sqrt(x * x + y * y + z * z) || 1);
-      lightAt[i / 3] = (0.46 * x + 0.72 * y + 0.56 * z) * inv;
+      const front=z<0?-1:1;
+      lightAt[i/3]=Look.shade(x*inv*front,y*inv*front,z*inv*front);
     }
     let depth = new Float32Array(w * h);
     depth.fill(-100000);
@@ -195,7 +316,7 @@ const Cast = (() => {
         z2 = xyz[d + 2] - z;
       let det = x1 * y2 - x2 * y1;
       if (Math.abs(det) < 0.0001) continue;
-      let sign = Math.sign(det),
+      let sign = 1,
         baseLight = sign * lightAt[A],
         dl = sign * lightAt[B] - baseLight,
         el = sign * lightAt[C] - baseLight;
@@ -229,7 +350,7 @@ const Cast = (() => {
             G = cloth[index + 1],
             L = cloth[index + 2];
           const light =
-            0.87 + 0.35 * Math.max(-0.52, baseLight + dl * f + el * q);
+            baseLight + dl*f+el*q;
           if (kit && V < 1) {
             const center = U > 0.302 && U < 0.698;
             if ((center && V < 0.855) || (V > 0.31 && V < 0.56)) {
@@ -312,9 +433,10 @@ const Cast = (() => {
             L *= 1.36;
           }
           let n = pos * 4;
-          out[n] = R * light * 1.06;
-          out[n + 1] = G * light * 1.02;
-          out[n + 2] = L * light;
+          const row=Math.min(255,Math.max(0,light*140|0))<<8;
+          out[n]=Look.luts[0][row+Math.min(R|0,255)];
+          out[n+1]=Look.luts[1][row+Math.min(G|0,255)];
+          out[n+2]=Look.luts[2][row+Math.min(L|0,255)];
           out[n + 3] = 255;
         }
     }
@@ -419,7 +541,7 @@ const Cast = (() => {
     let f = Math.floor(((Math.max(0, time) * 30) % length) / step) * step;
     let a = Math.round((angle * (far ? 4 : 12)) / Math.PI) % (far ? 8 : 24),
       scale = far ? 62 : k < 111 ? 110 : k < 198 ? 198 : k < 320 ? 302 : 375;
-    let key = [id, clip, f, a, scale, kit, tilt, shirt].join("/");
+    let key = [Look.serial,Math.round(Look.view*4),id, clip, f, a, scale, kit, tilt, shirt].join("/");
     let o = cache.get(key);
     if (!o) {
       o = pose(
@@ -441,6 +563,8 @@ const Cast = (() => {
       }
       cache.set(key, o);
     }
+    const seated=["sit","relaxed","scan","nervous","scratch","shrug"].includes(clip)||clip.startsWith("sit-");
+    if(ctx.canvas===document.querySelector("#game>canvas")&&clip!=="tumble"&&clip!=="exit")Look.shadow(ctx,x,y,k,o,seated);
     let s = k / o.scale;
     ctx.drawImage(
       o.surface,
@@ -501,10 +625,10 @@ function pitch() {
     W = innerWidth;
     H = innerHeight;
     ratio = Math.min(1.5, devicePixelRatio, Math.sqrt(2250000 / (W * H)));
-    canvas.width = W * ratio;
-    canvas.height = H * ratio;
+    ratio*=Look.ratio;canvas.width = Math.round(W * ratio);
+    canvas.height = Math.round(H * ratio);
     c.setTransform(ratio, 0, 0, ratio, 0, 0);
-    F = H * (W < H ? 0.78 : 1.02);
+    c.imageSmoothingQuality=Look.q>1?"high":"medium"; F = H * (W < H ? 0.78 : 1.02);
     cy = W < H ? 3.25 : 2.94;
     horizon = H * (W < H ? 0.353 : 0.322);
   }
@@ -869,13 +993,7 @@ function pitch() {
     c.save();
     c.translate(px, py);
     c.scale(k, k);
-    c.save();
-    c.transform(1, 0, 0.68 * co - 0.5 * si, 0.21, 0, 0);
-    c.fillStyle = "#0c150b65";
-    c.beginPath();
-    c.ellipse(0.02, 0.69, 0.22, 0.94, 0, 0, 7);
-    c.fill();
-    c.restore();
+    if(id===-1){c.fillStyle="#0716165a";c.beginPath();c.ellipse(.01,0,.155,.042,0,0,7);c.fill()}
     c.translate(0, -lift);
     if (id === -1) {
       let grad = c.createRadialGradient(-0.04, -0.05, 0, 0, 0, 0.117);
@@ -923,7 +1041,7 @@ function pitch() {
     if (sc) t += sc.t;
     const orbit = g.view && g.chat === null && !sc;
     yaw = orbit ? g.yaw : 0;
-    co = Math.cos(yaw);
+    Look.begin(yaw+sideAt(g.x)[0]*Math.PI/2);co = Math.cos(yaw);
     si = Math.sin(yaw);
     let narrow = W < H,
       place = sideAt(g.x),
@@ -1218,7 +1336,7 @@ function pitch() {
       markTarget(g, p[0], p[1], a);
     }
   }
-  return scene;
+  return (g,dt,speed,angle)=>{scene(g,dt,speed,angle);Look.tint(c,W,H,g.t)};
 }
 function markTarget(g, left, top, direction) {
   let m = $("marker"),
@@ -1502,6 +1620,7 @@ function pauseGame() {
     resume,
     true,
   );
+ if(typeof Look!=="undefined"){let b=document.createElement("button");b.textContent="Graphics settings";b.onclick=Look.panel;$("back").before(b)}
 }
 $("pause").onclick = pauseGame;
 function reset() {
