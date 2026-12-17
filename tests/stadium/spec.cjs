@@ -12,3 +12,10 @@ for(const g of scene.groups){
  assert(shape.indices.every(i=>12*i<shape.data.length));
 }
 console.log(scene.groups.length,"finite stadium batches",scene.groups.reduce((n,g)=>n+g.data.length/16,0),"instances");
+function instances(key, zone) {
+ return scene.groups.filter(g=>g.key===key && g.zone.startsWith(zone)).reduce((n,g)=>n+g.data.length/16,0)
+}
+assert.equal(instances("bucket","terrace"),1692)
+assert.equal(instances("chair","bench"),34)
+assert.equal(s.perimeter.masts.length,4)
+assert.equal(s.stand.columns.length,6)

@@ -14,6 +14,7 @@ let js = [
   "officeRenderer",
   "hearing",
   "centenarySite",
+  "centenaryGround",
   "pitch",
   "game",
   "touchline",
