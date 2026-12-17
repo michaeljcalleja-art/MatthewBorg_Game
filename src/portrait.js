@@ -69,13 +69,16 @@ vec3 team(vec3 c){
       return l*mix(base,vec3(.97),kit==1||v<.49 ? label:0.);
     }
     if((v<.21||v>.86)&&c.g>.53&&abs(c.r-c.g)<.12)return vec3(.1,.11,.17);
-    if(actor==4||actor==9||actor==12)c*=vec3(.81,.78,.73);
+    // These players share a bare arm atlas. Calibrate exposed skin to
+    // the cheek samples from their individual heads.
+    if(actor==9)c*=vec3(.69,.65,.6);
+    if(actor==12)c*=vec3(.82,.79,.73);
   }else if(actor>=5&&actor<=7){
     if((u<.33||u>.67)&&v<.44)c=vec3(.032,.036,.051)+c.g*.19;
     else if((u>.33&&u<.67)||(v>.44&&v<.8)){
       if(c.g<.408)c=vec3(.055,.271,.555)+c.g*vec3(.18,.49,.89);
       else if(c.r>.4&&c.g>.412&&c.b>.425&&abs(u-.5)>.008)c*=vec3(.14,.47,.94);
-    }
+    } else if(actor!=5&&v>.8&&c.r>c.g+.04)c*=vec3(1.21,1.26,1.39);
   }
   return c;
 }

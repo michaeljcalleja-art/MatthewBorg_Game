@@ -1,10 +1,11 @@
 // Use the same rig, skin weights, UVs and 30 Hz clips as the touchline.
 // Attach geometry in head space so the spectacles follow gaze and nods.
 function headDetails(president) {
+  if (president) return presidentDetails();
   const extra = officeMesh(),
     { pipe, round } = extra;
-  const tint = president ? 0x393230 : 0x111824,
-    r = president ? 0.00129 : 0.00273;
+  const tint = 0x111824,
+    r = 0.00273;
   for (let side of [-1, 1]) {
     let last;
     for (let j = 0; j <= 32; j++) {
@@ -41,61 +42,24 @@ function headDetails(president) {
     round(side * 0.066, -0.117, 1.694, 0.003, 0.003, 0.003, 0x9b846c, 7, 6);
   }
   pipe([-0.01, -0.137, 1.694], [0.01, -0.137, 1.694], r, r, tint, 7, 8);
-  if (president) {
-    // Hair follows the same head bone as the scalp and glasses.
-    const { vertex, indices } = extra;
-    const { unit } = OfficeMath;
-    function grid(rows, cols, sample) {
-      for (let i = 0; i <= rows; i++)
-        for (let j = 0; j <= cols; j++) {
-          const [p, n, u, v] = sample(i / rows, j / cols);
-          const k = vertex(p, unit(n), 0xffffff, 1, u, v),
-            a = k - cols - 1;
-          if (i && j) indices.push(a - 1, a, k, a - 1, k, k - 1);
-        }
-    }
-    // A swept crown with a soft hairline at the temples.
-    grid(18, 48, (t, u) => {
-      const theta = Math.PI * 2 * u;
-      const c = Math.cos(theta),
-        s = Math.sin(theta);
-      const turn = t * (1.715 - 0.72 * c + 0.096 * Math.sin(3 * theta + 0.85));
-      const r = Math.sin(turn);
-      const wave =
-        r *
-        (0.0025 * Math.sin(19 * theta - 2 * turn) +
-          0.003 * Math.sin(9 * theta + 7 * turn));
-      const z = 1.712 + (0.111 + 0.007 * s * r + wave) * Math.cos(turn);
-      const taper = Math.min(1, Math.max(0, (t - 0.64) * 2.8));
-      const X =
-        s * r * (0.093 + 0.76 * wave - 0.012 * taper * taper) - 0.008 * (1 - r);
-      const Y = -0.018 - c * r * (0.108 + 0.72 * wave - 0.029 * taper * taper);
-      return [
-        [X, Y, z],
-        [s * r, -c * r, Math.cos(turn)],
-        0.147 + X * 1.46,
-        0.15 + 0.94 * Y + 0.009 * r,
-      ];
-    });
-  }
+  // Fit the bridge to the secretary's brow. Leave the hooks at the ears.
+  for (let i = 0; i < extra.data.length; i += 12)
+    extra.data[i + 1] +=
+      0.0065 *
+      Math.max(0, Math.min(1, (-extra.data[i + 1] - 0.02) * 11)) *
+      Math.min(1, Math.max(0.22, (extra.data[i + 2] - 1.67) * 50));
   return extra.pack();
 }
 function officeCharacter(rig, president) {
-  const source = president ? rig.polo : rig.matt;
-  const { vertices: v, indices: tri } = source,
+  const source = president ? rig.polo : fitNeck(rig.matt);
+  const { vertices: v } = source,
+    tri = source.indices.slice(),
     { motion, info } = rig;
   const details = headDetails(president),
     count = v.length / 11;
   const side = president ? 1 : -1,
     offset = 12 * count;
-  const data = new Float32Array(offset + details.data.length);
-  const indices = new Uint32Array(tri.length + details.indices.length);
-  indices.set(tri);
-  indices.set(
-    details.indices.map((j) => j + count),
-    tri.length,
-  );
-  data.set(details.data, offset);
+  let data = new Float32Array(offset);
   const bind = v.slice(),
     stride = info.count * 12,
     bones = new Float32Array(stride);
@@ -120,13 +84,27 @@ function officeCharacter(rig, president) {
     data[p + 7] = v[j + 4] - (head ? 1 : 0);
     data[p + 8] = (president ? 1 : 3) + (head ? 0 : 1);
     data[p + 9] = data[p + 10] = data[p + 11] = 1;
-    if (president && !head && a > 0.22 && z > 1.015) {
-      // Restore upper-arm volume under the now shorter right sleeve.
-      const amount = saturate((a - 0.22) * 10) * saturate((0.605 - a) * 8);
-      bind[j + 1] += (b + 0.011) * 0.21 * amount;
-    }
   }
   if (president) fitPresident(bind, v);
+  const outfit = president && presidentOutfit(bind, v, data, tri, rig);
+  const beard = president && presidentWhiskers(bind, tri);
+  const parts = [
+    { data, indices: tri },
+    details,
+    ...(president ? [outfit, beard] : []),
+  ];
+  const indices = new Uint32Array(
+    parts.reduce((n, p) => n + p.indices.length, 0),
+  );
+  data = new Float32Array(parts.reduce((n, p) => n + p.data.length, 0));
+  let baseIndex = 0,
+    baseVertex = 0;
+  for (const part of parts) {
+    part.start = baseVertex;
+    data.set(part.data, baseVertex);
+    for (const id of part.indices) indices[baseIndex++] = id + baseVertex / 12;
+    baseVertex += part.data.length;
+  }
   const smoothJoints = jointFilter(v, tri, 12, president);
   function animate(t, beat, phase, cheeky, talking) {
     const speaking = president ? phase !== 1 : phase === 1;
@@ -194,7 +172,7 @@ function officeCharacter(rig, president) {
       ? pivot(55, -0.41615, 0.01921, 1.22987)
       : pivot(36, 0.41615, 0.01921, 1.22987);
     const wrist = president
-      ? pivot(56, -0.595, -0.074, 1.033)
+      ? pivot(56, -0.58765, -0.08089, 1.04557)
       : pivot(37, 0.595, -0.074, 1.033);
     const bendWrist = activity * (0.39 - 0.26 * lift);
     const E = Math.cos(armTurn),
@@ -317,19 +295,33 @@ function officeCharacter(rig, president) {
       data[p + 3] = data[p + 4] = data[p + 5] = 0;
     }
     smoothJoints(data);
+    const axes = [0, 1, 2].map((i) => {
+      const x = bones[60 + i],
+        y = bones[64 + i],
+        z = bones[68 + i],
+        u = a2 * x + a1 * y;
+      return [
+        (a1 * x - a2 * y) * side,
+        u * v2 + z * v1,
+        (-u * v1 + z * v2) * side,
+      ];
+    });
     for (let p = 0; p < details.data.length; p += 12) {
       const g = details.data,
-        k = 60;
-      const pos = pivot(5, g[p], g[p + 1], g[p + 2]);
-      put(p + offset, ...pos, 1, 0);
-      for (let j = 0; j < 3; j++) {
-        let i = k + [0, 8, 4][j];
+        x = g[p],
+        y = g[p + 1],
+        z = g[p + 2];
+      put(
+        p + offset,
+        bones[60] * x + bones[61] * y + bones[62] * z + bones[63],
+        bones[64] * x + bones[65] * y + bones[66] * z + bones[67],
+        bones[68] * x + bones[69] * y + bones[70] * z + bones[71],
+        1,
+        0,
+      );
+      for (let j = 0; j < 3; j++)
         data[p + offset + 3 + j] =
-          (bones[i] * g[p + 3] +
-            bones[i + 1] * g[p + 4] +
-            bones[i + 2] * g[p + 5]) *
-          [side, 1, -side][j];
-      }
+          axes[0][j] * g[p + 3] + axes[1][j] * g[p + 4] + axes[2][j] * g[p + 5];
     }
     for (let j = 0; j < tri.length; j += 3) {
       let a = tri[j] * 12,
@@ -363,6 +355,13 @@ function officeCharacter(rig, president) {
       data[i + 1] *= m;
       data[i + 2] *= m;
     }
+    if (!president) source.blendNormals(data, 12, 3);
+    if (president) {
+      outfit.update(data);
+      beard.update(data, axes[0]);
+      data.set(outfit.data, outfit.start);
+      data.set(beard.data, beard.start);
+    }
   }
   return { indices, data, animate };
 }
@@ -374,44 +373,7 @@ function officeClothes(rig) {
     c.putImageData(new ImageData(data, n, n), 0, 0);
     return cv;
   };
-  const polo = shortSleeves(rig.polo.tex);
-  for (let p = 0; p < polo.length; p += 4) {
-    const r = polo[p],
-      g = polo[p + 1],
-      x = (p >> 2) % 1024,
-      y = p >> 12;
-    if ((x > 318 && x < 706 && y < 897) || (y > 442 && y < 640 && r > g)) {
-      let fold = 5 + (r - 65) * 0.319;
-      if (y > 625 && (x < 307 || x > 715))
-        fold *= 0.79 + 0.18 * Math.cos(2.6 * x);
-      polo[p] = fold;
-      polo[p + 1] = fold + 2;
-      polo[p + 2] = fold + 5;
-    }
-  }
-  const black = from(polo, 1024),
-    c = black.getContext("2d");
-  poloCollar(c);
-  c.fillStyle = "#efe9d9";
-  c.beginPath();
-  c.moveTo(551, 575);
-  c.lineTo(579, 575);
-  c.quadraticCurveTo(579, 605, 565, 612);
-  c.quadraticCurveTo(551, 606, 551, 575);
-  c.fill();
-  c.strokeStyle = "#ff8330";
-  c.stroke();
-  c.fillStyle = "#0e2337";
-  c.font = "bold 6px Arial";
-  c.fillText("SWIEQI", 553, 584);
-  c.fillText("UNITED", 554, 591);
-  c.beginPath();
-  c.moveTo(556, 594);
-  c.lineTo(575, 594);
-  c.lineTo(565, 605);
-  c.fill();
-  c.fillStyle = "#ff8035";
-  c.fillRect(563, 595, 4, 4);
+  const black = presidentClothMap(rig);
   const blue = new Uint8ClampedArray(rig.matt.tex);
   for (let p = 0; p < blue.length; p += 4)
     if (blue[p] < 80 && blue[p + 1] < 80) {

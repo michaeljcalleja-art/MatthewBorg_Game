@@ -14,6 +14,8 @@ let js = [
   "lens",
   "officeSet",
   "presidentHead",
+  "presidentGroom",
+  "presidentOutfit",
   "officeActors",
   "officeRenderer",
   "hearing",

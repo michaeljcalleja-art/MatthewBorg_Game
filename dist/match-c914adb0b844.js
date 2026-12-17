@@ -494,10 +494,11 @@ function seatedTurn(bones, start, stride, angle, speaker, frame) {
 }
 
 ;
-function shortSleeves(tex) {
+function shortSleeves(tex, arms) {
   let polo = new Uint8ClampedArray(tex);
   // The original shirt has one rolled sleeve and one long sleeve.
-  // Project the bare arm swatch onto both forearms at the same cuff line.
+  // The athlete's matching arm UVs carry full-length bare forearms.
+  // Leave the wristbands, individual finger charts and boot islands alone.
   for (let y = 640; y < 866; y++)
     for (let x = 0; x < 1024; x++) {
       const p = (y * 1024 + x) * 4;
@@ -509,12 +510,14 @@ function shortSleeves(tex) {
       if (y > 709 && r <= g && g > 0) continue;
       if (left || (right && (y <= 850 || r > g * 1.6))) {
         if (left && y >= 829) continue;
-        const u = Math.max(42, Math.min(236, left ? x : 1024 - x));
-        const v = 746 + Math.round(0.337 * (y - 640));
-        const src = (v * 1024 + u) * 4;
+        const u = Math.max(41, Math.min(232, left ? x : 1023 - x));
+        const v = arms ? y : 746 + Math.round(0.337 * (y - 640));
+        const src = (v * 1024 + (arms && !left ? 1023 - u : u)) * 4;
         for (let i = 0; i < 3; i++)
           polo[p + i] =
-            tex[src + i] * (0.87 + Math.min(1, (y - 639) / 18) * 0.13);
+            (arms || tex)[src + i] *
+            (arms ? 0.93 : 1) *
+            (0.87 + Math.min(1, (y - 639) / 18) * 0.13);
       }
     }
   return polo;
@@ -568,12 +571,12 @@ function poloCollar(c, coach = false) {
 }
 // The two officials share the cut of the shirt but have different fabric,
 // finishes and insignia. Draw the embroidery in UV space once at load.
-function officialKit(tex, coach) {
+function officialKit(tex, coach, arms) {
   const n = 1024,
     canvas = document.createElement("canvas");
   canvas.width = canvas.height = n;
   const c = canvas.getContext("2d", { willReadFrequently: true });
-  const buf = new ImageData(shortSleeves(tex), n),
+  const buf = new ImageData(shortSleeves(tex, arms), n),
     a = buf.data;
   for (let y = 0; y < n; y++)
     for (let x = 0; x < n; x++) {
@@ -592,9 +595,9 @@ function officialKit(tex, coach) {
         a[i + 1] = (coach ? 94 : 30) * rib * f;
         a[i + 2] = (coach ? 177 : 35) * rib * f;
       } else if (sleeves && y >= 640 && r > g * 1.06) {
-        a[i] *= coach ? 0.976 : 0.94;
-        a[i + 1] *= coach ? 0.85 : 0.78;
-        a[i + 2] *= coach ? 0.79 : 0.69;
+        a[i] *= coach ? 0.95 : 0.98;
+        a[i + 1] *= coach ? 0.84 : 0.88;
+        a[i + 2] *= coach ? 0.77 : 0.79;
       } else if (y < 437 || (!sleeves && y > 920)) {
         const l = 0.25 * r + 0.57 * g + 0.18 * b;
         a[i] = l * (coach ? 0.36 : 0.52);
@@ -732,6 +735,141 @@ function jointFilter(v, tri, spacing, president = false) {
   };
 }
 
+// Some kit swaps pair different neck and shirt openings. Keep the two UV
+// charts and fit the lower neck to the collar before any pose is sampled.
+// The winding is monotone around the neck. Use the smaller ring's count,
+// interpolating the surplus points on straight edges of the shared polygon.
+function fitNeck(source) {
+  const { vertices: v, indices: t } = source;
+  const points = new Map(),
+    ids = new Int32Array(v.length / 11);
+  const corners = [null];
+  for (let j = 0; j < v.length; j += 11) {
+    if (v[j + 2] < 1.39 || v[j + 2] > 1.65 || Math.abs(v[j]) > 0.145) continue;
+    const key = [v[j], v[j + 1], v[j + 2], v[j + 4] >= 1].join("/");
+    if (!points.has(key)) points.set(key, corners.push([]) - 1);
+    const id = (ids[j / 11] = points.get(key));
+    corners[id].push(j / 11);
+  }
+  const boundary = new Map();
+  for (let i = 0; i < t.length; i += 3) {
+    for (let d = 0; d < 3; d++) {
+      const a = ids[t[i + d]],
+        b = ids[t[i + ((d + 1) % 3)]];
+      if (!a || !b || a === b) continue;
+      const key = Math.min(a, b) * corners.length + Math.max(a, b);
+      if (boundary.has(key)) boundary.delete(key);
+      else boundary.set(key, a);
+    }
+  }
+  const rings = [[], []];
+  for (const id of boundary.values()) {
+    const group = corners[id],
+      j = group[0] * 11;
+    const a = Math.atan2(v[j], -v[j + 1]);
+    rings[+(v[j + 4] >= 1)].push({
+      group,
+      j,
+      theta: a < -0.001 ? a + 2 * Math.PI : a,
+    });
+  }
+  for (const ring of rings) ring.sort((a, b) => a.theta - b.theta);
+  const [body, head] = rings;
+  if (!body.length || !head.length) return { ...source, blendNormals() {} };
+  const size = Math.min(body.length, head.length);
+  const step = (ring, i) => Math.round((i * ring.length) / size);
+  const vertices = v.slice(),
+    smooth = [];
+  // Only the suit's flattened neckline uses the tall folded UV cap.
+  const mixed = head.length === 28;
+  // Identical weights keep every edge subdivision collinear after skinning.
+  const weights = mixed ? [3, 0.84, 4, 0.16, 0, 0] : [3, 1, 0, 0, 0, 0];
+  const anchor = (i, k) => {
+    const x = v[body[step(body, i % size)].j + k],
+      y = v[head[step(head, i % size)].j + k];
+    const shirt = mixed ? 0.7 : 0.9;
+    return x * shirt + y * (1 - shirt);
+  };
+  for (let i = 0; i < size; i++) {
+    smooth.push([...body[step(body, i)].group, ...head[step(head, i)].group]);
+    for (const ring of rings) {
+      const start = step(ring, i),
+        end = step(ring, i + 1);
+      for (let j = start; j < end; j++) {
+        const f = (j - start) / (end - start);
+        for (const p of ring[j].group) {
+          for (let k = 0; k < 3; k++)
+            vertices[p * 11 + k] =
+              (1 - f) * anchor(i, k) + f * anchor(i + 1, k);
+          vertices.set(weights, p * 11 + 5);
+        }
+      }
+    }
+  }
+  // Relax the displacement over several edge rings. This avoids
+  // folding a stiff neck backwards into a high shirt collar.
+  const fixed = new Set([...rings[0], ...rings[1]].map((row) => row.group));
+  for (const group of corners) {
+    if (!group || fixed.has(group)) continue;
+    const j = group[0] * 11;
+    const ring = rings[+(v[j + 4] >= 1)];
+    let sum = 0,
+      x = 0,
+      y = 0,
+      z = 0;
+    for (const a of ring) {
+      const k = a.j,
+        dx = v[k] - v[j],
+        dy = v[k + 1] - v[j + 1],
+        dz = v[k + 2] - v[j + 2];
+      const r2 = (dx * dx + dy * dy + dz * dz) / 0.0049;
+      if (r2 >= 1) continue;
+      const weight = (1 - r2) ** 2 / (r2 + 0.012);
+      sum += weight;
+      x += weight * (vertices[k] - v[k]);
+      y += weight * (vertices[k + 1] - v[k + 1]);
+      z += weight * (vertices[k + 2] - v[k + 2]);
+    }
+    const free =
+      v[j + 4] >= 1
+        ? Math.max(
+            0,
+            Math.min(
+              1,
+              mixed ? (1.57 - v[j + 2]) * 25 : (1.59 - v[j + 2]) * 20,
+            ),
+          )
+        : 1;
+    const f = free / (sum + 1.5);
+    for (const p of group) {
+      vertices[11 * p] += x * f;
+      vertices[11 * p + 1] += y * f;
+      vertices[11 * p + 2] += z * f;
+    }
+  }
+  function blendNormals(normals, stride = 3, offset = 0) {
+    for (const seam of smooth) {
+      let x = 0,
+        y = 0,
+        z = 0;
+      for (const index of seam) {
+        const p = index * stride + offset;
+        x += normals[p];
+        y += normals[p + 1];
+        z += normals[p + 2];
+      }
+      const inv = 1 / (Math.sqrt(x * x + y * y + z * z) || 1);
+      for (const index of seam) {
+        const p = index * stride + offset;
+        normals[p] = x * inv;
+        normals[p + 1] = y * inv;
+        normals[p + 2] = z * inv;
+      }
+    }
+  }
+  return { ...source, vertices, blendNormals };
+}
+
 ;
 // One reusable, tightly cropped WebGL surface for near-field characters.
 // Pose vertices are shared with the CPU path, including the hand sockets.
@@ -804,13 +942,16 @@ vec3 team(vec3 c){
       return l*mix(base,vec3(.97),kit==1||v<.49 ? label:0.);
     }
     if((v<.21||v>.86)&&c.g>.53&&abs(c.r-c.g)<.12)return vec3(.1,.11,.17);
-    if(actor==4||actor==9||actor==12)c*=vec3(.81,.78,.73);
+    // These players share a bare arm atlas. Calibrate exposed skin to
+    // the cheek samples from their individual heads.
+    if(actor==9)c*=vec3(.69,.65,.6);
+    if(actor==12)c*=vec3(.82,.79,.73);
   }else if(actor>=5&&actor<=7){
     if((u<.33||u>.67)&&v<.44)c=vec3(.032,.036,.051)+c.g*.19;
     else if((u>.33&&u<.67)||(v>.44&&v<.8)){
       if(c.g<.408)c=vec3(.055,.271,.555)+c.g*vec3(.18,.49,.89);
       else if(c.r>.4&&c.g>.412&&c.b>.425&&abs(u-.5)>.008)c*=vec3(.14,.47,.94);
-    }
+    } else if(actor!=5&&v>.8&&c.r>c.g+.04)c*=vec3(1.21,1.26,1.39);
   }
   return c;
 }
@@ -1160,15 +1301,14 @@ const Cast = (() => {
         const vertices = new Float32Array(file, offset + 8, n * 11);
         const indices = new Uint16Array(file, offset + 8 + n * 44, m);
         offset = (offset + 8 + n * 44 + m * 2 + 3) & ~3;
-        const hero = { vertices, indices, tex: bodies[body], head: heads[id] };
-        hero.far = lod(hero);
-        return hero;
+        return { vertices, indices, tex: bodies[body], head: heads[id] };
       },
     );
-    dressed = people.slice();
-    dressed[1] = fitSpectacles(people[1], info.head);
+    dressed = people.map(fitNeck);
     for (let i of [16, 17])
-      dressed[i] = { ...people[i], tex: officialKit(people[i].tex, i === 17) };
+      dressed[i].tex = officialKit(people[i].tex, i === 17, bodies[0]);
+    for (let i = 0; i < people.length; i++) people[i].far = lod(dressed[i]);
+    dressed[1] = fitSpectacles(dressed[1], info.head);
     for (const id of [1, 16, 17]) {
       const rig = dressed[id];
       rig.smooth = jointFilter(rig.vertices, rig.indices, 3);
@@ -1313,6 +1453,23 @@ const Cast = (() => {
       m = seatedTurn(m, start, stride, angle, speaker, frame);
       start = 0;
     }
+    // Rotate the rig's jaw, lower lip and tongue around their common
+    // pivot. The jaw skin and any textured stubble use the same weights.
+    if (fine && Look.cfg.motion && mouth) {
+      m = m.slice(start, start + stride);
+      start = 0;
+      const c = Math.cos(mouth * 9),
+        s = Math.sin(mouth * 9);
+      for (let bone = 8; bone <= 12; bone++) {
+        for (let j = bone * 12; j < (bone + 1) * 12; j += 4) {
+          const y = m[j + 1],
+            z = m[j + 2];
+          m[j + 1] = c * y + s * z;
+          m[j + 2] = c * z - s * y;
+          m[j + 3] += (y - m[j + 1]) * -0.02537 + (z - m[j + 2]) * 1.6177;
+        }
+      }
+    }
     for (let j = 0, p = 0; j < v.length; j += 11, p += 3) {
       let a = v[j],
         b = v[j + 1],
@@ -1337,8 +1494,6 @@ const Cast = (() => {
           if (blink) d += (1.687 - d) * 0.78;
           else if (b < -0.101) a += 0.0018 * Math.sin((frame >> 3) * 3 + id);
         }
-        if (d < 1.649 && d > 1.564 && Math.abs(a) < 0.042)
-          d -= mouth * Math.max(0, 1 - Math.abs(d - 1.61) * 20);
       }
       for (let l = j + 5; l < j + 11 && v[l + 1]; l += 2) {
         let k = start + v[l] * 12,
@@ -1414,6 +1569,7 @@ const Cast = (() => {
         normals[i + 2] += dz;
       }
     }
+    if (fine) dressed[id].blendNormals(normals);
     // Hand attachment for the referee’s card and Matthew’s bottle.
     const k = start + 56 * 12;
     let x = m[k] * -0.615 - m[k + 1] * 0.087 + m[k + 2] * 1.012 + m[k + 3],
@@ -1595,10 +1751,10 @@ const Cast = (() => {
               ) {
                 R = G = 27;
                 L = 41;
-              } else if (id === 4 || id === 9 || id === 12) {
-                R *= 0.81;
-                G *= 0.78;
-                L *= 0.73;
+              } else if (id === 9 || id === 12) {
+                R *= id === 9 ? 0.69 : 0.82;
+                G *= id === 9 ? 0.65 : 0.79;
+                L *= id === 9 ? 0.6 : 0.73;
               }
             } else if (id >= 5 && id <= 7 && V < 1) {
               if ((U < 0.33 || U > 0.67) && V < 0.44) {
@@ -1622,47 +1778,10 @@ const Cast = (() => {
                   L *= 0.94;
                 }
               } else if (id !== 5 && V > 0.8 && R > G + 10) {
-                R *= 1.32;
-                G *= 1.46;
-                L *= 1.55;
+                R *= 1.21;
+                G *= 1.26;
+                L *= 1.39;
               }
-            }
-            if (id >= 16 && scale <= 62 && V < 1 && R > G * 1.81 && G < 108) {
-              const v = R / 158;
-              if (id === 16) {
-                R = 23 * v;
-                G = 28 * v;
-                L = 32 * v;
-              } else {
-                R = 14 * v;
-                G = 97 * v;
-                L = 181 * v;
-              }
-              if (
-                U > 0.535 &&
-                U < 0.559 &&
-                V > 0.577 &&
-                V < 0.615 &&
-                Math.abs(U - 0.547) < Math.min(0.012, (0.616 - V) * 0.72)
-              ) {
-                R = 246;
-                G = 228;
-                L = 196;
-                if (V > 0.582 && V < 0.606 && Math.abs(U - 0.547) < 0.008) {
-                  R = 239;
-                  G = 91;
-                  L = 16;
-                }
-              }
-            }
-            if (
-              id === 17 &&
-              V < 1 &&
-              (V < 0.44 || (U > 0.292 && U < 0.707 && V > 0.89))
-            ) {
-              R *= 0.49;
-              G *= 0.52;
-              L *= 0.61;
             }
             if (id === 16 && V >= 1 && v[A * 11 + 2] > 1.745 && R > 63) {
               const hair = Math.max(0.24, 1 - (v[A * 11 + 2] - 1.745) * 25);
@@ -3145,13 +3264,892 @@ function fitPresident(bind, v) {
 }
 
 ;
+// Deterministic wavy locks. Use the same head-local transform as the cranium.
+// U is strand cross-section, V runs from the buried root to the tip.
+function presidentDetails() {
+  const m = officeMesh(),
+    { vertex, indices, pipe, round } = m;
+  const { unit } = OfficeMath;
+  let seed = 7164;
+  function rnd() {
+    return (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  }
+  const tau = Math.PI * 2;
+  // Hooks, hinge blocks, pads, rectangular rims and optically clear inserts.
+  const metal = 0x251e1a;
+  for (const side of [-1, 1]) {
+    const centre = vertex(
+      [0.0325 * side, -0.132, 1.685],
+      [side * 0.14, -1, 0],
+      0xffffff,
+      14,
+    );
+    let last, previous;
+    for (let i = 0; i <= 36; i++) {
+      const a = (tau * i) / 36;
+      const x =
+        side *
+        (0.0325 +
+          0.0245 * Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** 0.45);
+      const z =
+        1.6845 + 0.014 * Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** 0.52;
+      const point = [
+        x,
+        -0.137 + 0.015 * (x / 0.06) ** 2 + (0.002 * (1.686 - z)) / 0.016,
+        z,
+      ];
+      const k = vertex(point, [x * 3.1, -1, 0.16], 0xffffff, 14);
+      if (last) {
+        pipe(last, point, 0.00103, 0.00103, metal, 15, 7, false);
+        indices.push(centre, previous, k);
+      }
+      last = point;
+      previous = k;
+    }
+    round(side * 0.009, -0.129, 1.679, 0.0019, 0.0038, 0.004, 0x806552, 15, 8);
+    const arm = [
+      [0.056, -0.124, 1.691],
+      [0.063, -0.118, 1.691],
+      [0.073, -0.079, 1.69],
+      [0.081, -0.029, 1.685],
+      [0.081, -0.01, 1.678],
+      [0.079, 0.004, 1.66],
+    ];
+    for (let i = 1; i < arm.length; i++) {
+      const a = arm[i - 1].slice(),
+        b = arm[i].slice();
+      a[0] *= side;
+      b[0] *= side;
+      pipe(
+        a,
+        b,
+        i === 1 ? 0.0025 : 0.0016,
+        i === 1 ? 0.0029 : 0.00165,
+        metal,
+        15,
+        8,
+      );
+    }
+    round(side * 0.061, -0.12, 1.691, 0.002, 0.003, 0.0013, 0xb6a084, 15, 8);
+  }
+  pipe(
+    [-0.008, -0.137, 1.691],
+    [0, -0.139, 1.692],
+    0.0013,
+    0.0013,
+    metal,
+    15,
+    8,
+  );
+  pipe(
+    [0.008, -0.137, 1.691],
+    [0, -0.139, 1.692],
+    0.0013,
+    0.0013,
+    metal,
+    15,
+    8,
+  );
+  function scalp(u, theta, extra = 0) {
+    const s = Math.sin(u),
+      c = Math.cos(u),
+      a = Math.sin(theta),
+      b = Math.cos(theta);
+    const lift =
+      0.0022 * Math.cos(u * 11 + theta * 6) * a +
+      0.003 * Math.sin(u * 6 - theta * 2) * a;
+    const d = extra + lift;
+    const point = [
+      (0.086 + d) * s * a - 0.003 * (1 - a),
+      -0.017 - (0.109 + d) * c * a,
+      1.71 + (0.106 + d) * b + 0.004 * s * a,
+    ];
+    return [point, unit([s * a, -c * a, b])];
+  }
+  function edge(u) {
+    const c = Math.cos(u);
+    return (
+      2.376 -
+      1.129 * Math.max(0, c) ** 0.99 -
+      0.082 * Math.sin(3 * u + 0.2) -
+      0.024 * Math.sin(7 * u)
+    );
+  }
+  for (let i = 0; i <= 19; i++)
+    for (let j = 0; j <= 60; j++) {
+      const u = (tau * j) / 60,
+        phi = (i / 19) * (edge(u) - 0.2 - 0.16 * Math.max(0, Math.cos(u)));
+      const [p, n] = scalp(u, phi, -0.001);
+      const k = vertex(
+        p,
+        n,
+        0x261e19,
+        1,
+        0.098 + 0.061 * Math.sin(u),
+        0.044 + (0.102 * i) / 19,
+      );
+      if (i && j) indices.push(k - 62, k - 61, k, k - 62, k, k - 1);
+    }
+  // Interleaved bands overlap from nape to crown. The texture of each card
+  // is generated in the shader so the fine strands survive a close zoom.
+  for (let layer = 0; layer < 5; layer++)
+    for (let i = 0; i < 116; i++) {
+      const u = (tau * (i + rnd())) / 116,
+        limit = edge(u),
+        fringe = Math.max(0, Math.cos(u)) ** 6;
+      const stop =
+        limit * (1 - 0.18 * layer) + 0.175 * (rnd() - 0.5) + 0.085 * fringe;
+      const start = Math.max(-0.15, stop - 0.49 - rnd() * 0.44);
+      const w = 0.043 + rnd() * 0.045,
+        bend = (rnd() - 0.46) * 0.26 + fringe * 0.55;
+      const col = [
+        0x30231c, 0x382a23, 0x241914, 0x251c19, 0x483831, 0x352921, 0x211a16,
+      ][Math.floor(rnd() * 7)];
+      const curl = rnd() * tau;
+      for (let s = 0; s <= 5; s++) {
+        const t = s / 5;
+        const phi = start + (stop - start) * t;
+        const wave = Math.sin(t * Math.PI);
+        const theta =
+          u + bend * (t - 1) + 0.055 * Math.sin(t * 5 + curl) * wave;
+        const thick =
+          0.005 +
+          0.005 * wave +
+          0.002 * Math.cos(curl) -
+          0.01 * (1 - t) ** 4 -
+          0.005 * t ** 5;
+        for (let e of [-1, 1]) {
+          const [p, n] = scalp(
+            theta + e * w * (1 - 0.75 * t ** 5),
+            phi,
+            thick + 0.003 * e * Math.sin(curl + 3 * t),
+          );
+          const k = vertex(p, n, col, 13, (e + 1) * 0.5, t);
+          if (s && e === 1) indices.push(k - 3, k - 2, k, k - 3, k, k - 1);
+        }
+      }
+    }
+  return m.pack();
+}
+
+// Every facial lock is rooted in a specific triangle of the *animated* face.
+// Roots inherit the exact final deformation, including the jaw and smoothing.
+function presidentWhiskers(bind, tri) {
+  const m = officeMesh(),
+    roots = [],
+    { vertex, indices } = m;
+  let seed = 597;
+  const random = () =>
+    (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  for (let i = 0; i < tri.length; i += 3) {
+    const ia = tri[i] * 11,
+      ib = tri[i + 1] * 11,
+      ic = tri[i + 2] * 11;
+    if (bind[ia + 4] < 1 || bind[ia + 4] > 1.65) continue;
+    const sub = (k) => [0, 1, 2].map((j) => bind[k + j] - bind[ia + j]);
+    const area = Math.hypot(...OfficeMath.cross(sub(ib), sub(ic))) * 0.5;
+    const count = Math.floor(area * 104000 + random());
+    for (let j = 0; j < count; j++) {
+      let a = random(),
+        b = random();
+      if (a + b > 1) {
+        a = 1 - a;
+        b = 1 - b;
+      }
+      const c = 1 - a - b;
+      const at = (k) => a * bind[ia + k] + b * bind[ib + k] + c * bind[ic + k];
+      const x = at(0),
+        y = at(1),
+        z = at(2),
+        u = Math.abs(at(3) - 0.5),
+        v = at(4) - 1,
+        h = Math.abs(x);
+      if (y > -0.027 || v > 0.535 || v < 0.327 || z < 1.536 || u > 0.225)
+        continue;
+      const lip = h < 0.033 && z > 1.615 && z < 1.636 - h * 0.18 && y < -0.12;
+      if (
+        !lip &&
+        (z > 1.603 + Math.max(0, h - 0.018) * 0.8 + 0.012 * random() ||
+          (z < 1.578 && y > -0.101 + 0.44 * h) ||
+          (h < 0.03 && z > 1.602))
+      )
+        continue;
+      const chin = h < 0.039 && z < 1.59;
+      const gray = random() < (chin ? 0.29 : lip ? 0.075 : 0.068);
+      const color = (
+        gray
+          ? [0x473e38, 0x564f49, 0x534a46, 0x726760]
+          : [0x2d221e, 0x43332a, 0x352826, 0x251d1a]
+      )[Math.floor(4 * random())];
+      const len = lip ? 0.004 + random() * 0.005 : 0.008 + random() * 0.008;
+      const width = lip ? 0.0012 : 0.0008 + random() * 0.00125;
+      const lean = lip ? x * 0.19 : (random() - 0.5) * 0.007 - x * 0.067;
+      roots.push([
+        tri[i] * 12,
+        tri[i + 1] * 12,
+        tri[i + 2] * 12,
+        a,
+        b,
+        c,
+        width,
+        len,
+        lean,
+      ]);
+      for (let s = 0; s < 3; s++)
+        for (let e = 0; e < 2; e++) {
+          const k = vertex([0, 0, 0], [0, 0, 0], color, 16, e, s * 0.5);
+          if (e && s) indices.push(k - 3, k - 2, k, k - 3, k, k - 1);
+        }
+    }
+  }
+  let out = m.pack();
+  function update(d, right) {
+    let p = 0;
+    for (let j = 0; j < roots.length; j++) {
+      const [a, b, c, wa, wb, wc, width, len, lean] = roots[j];
+      const at = (k) => wa * d[a + k] + wb * d[b + k] + wc * d[c + k];
+      const nx = at(3),
+        ny = at(4),
+        nz = at(5);
+      const X = at(0),
+        Y = at(1),
+        Z = at(2);
+      const dx = nz,
+        dz = -nx;
+      for (let s = 0; s < 3; s++) {
+        const t = 0.5 * s,
+          lift = len * (s === 0 ? -0.045 : s === 1 ? 0.26 : 0.3);
+        for (let e = -1; e <= 1; e += 2) {
+          const w =
+            e * width * (0.66 + 0.37 * Math.sin(t * 3.14) - 0.54 * t * t) +
+            Math.sin(j) * 0.0013 * (s === 1);
+          const arr = out.data;
+          arr[p] = X + lift * nx + dx * w + right[0] * lean * t;
+          arr[p + 1] = Y + lift * ny - len * t * 0.72 + right[1] * lean * t;
+          arr[p + 2] = Z + lift * nz + dz * w + right[2] * lean * t;
+          arr[p + 3] = nx;
+          arr[p + 4] = ny;
+          arr[p + 5] = nz;
+          p += 12;
+        }
+      }
+    }
+  }
+  return { ...out, update };
+}
+
+;
+// Three islands in a single 2K map. The original, asymmetric shirt atlas
+// supplies the fold pattern. Both arms share a continuous high-density island
+// with independent skin grain, wrist and fingertip detail, without a watch.
+function presidentClothMap(rig) {
+  const cv = document.createElement("canvas"),
+    c = cv.getContext("2d");
+  cv.width = cv.height = 2048;
+  const atlas = c.createImageData(2048, 2048),
+    dst = atlas.data,
+    src = rig.polo.tex;
+  let seed = 162844;
+  const rand = () =>
+    (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296 - 0.5;
+  for (let y = 0; y < 1024; y++) {
+    for (let x = 0; x < 1024; x++) {
+      const i = 4 * (y * 2048 + x),
+        k = 4 * (1024 * y + x),
+        r = src[k];
+      const body = x > 320 && x < 704 && y < 898;
+      const l = body
+        ? Math.min(49, Math.max(12, (r - 78) * 0.271 + 9))
+        : r * 0.26;
+      const f = l + rand() * 3;
+      dst[i] = f;
+      dst[i + 1] = f + 1;
+      dst[i + 2] = f + 3;
+      dst[i + 3] = 255;
+    }
+  }
+  // Old UVs over the sleeve were stretched onto a 77-pixel arm sample.
+  // Paint hairs and pores in the remapped sleeve and palm chart instead.
+  const marbling = Float32Array.from({ length: 4096 }, (_, i) =>
+    Math.sin((i * Math.PI) / 2048),
+  );
+  for (let y = 0; y < 2048; y++) {
+    const row = (y - 15) / 3.52 + 443;
+    const cuff = row < 633;
+    const finger = Math.max(0, Math.min(1, (row - 881) / 43));
+    const contact = 0.7 + 0.3 * Math.min(1, Math.max(0, (row - 633) / 14));
+    for (let x = 0; x < 1024; x++) {
+      const sx = (x - 8) / 3.42;
+      const k =
+        4 *
+        (Math.min(1023, Math.floor(row)) * 1024 + Math.max(0, Math.floor(sx)));
+      const i = 4 * (y * 2048 + 1024 + x);
+      if (cuff) {
+        const edge = row > 622;
+        const f =
+          (edge
+            ? 19 + (x % 9 < 4 ? 3 : 0)
+            : Math.max(14, Math.min(44, 8 + (src[k] - 78) * 0.27))) +
+          3 * rand();
+        dst[i] = f;
+        dst[i + 1] = f + 1;
+        dst[i + 2] = f + 3;
+      } else {
+        const anatomy =
+          finger * Math.max(-26, Math.min(32, (src[k] - 182) * 0.65));
+        const l =
+          anatomy +
+          10 * rand() +
+          2.1 * marbling[(41 * x + 23 * y) & 4095] +
+          2.5 * marbling[(11 * x - 32 * y) & 4095];
+        dst[i] = (191 + l) * contact;
+        dst[i + 1] = (141 + l - finger * 1.5) * contact;
+        dst[i + 2] = (111 + l + finger * 4) * contact;
+      }
+      dst[i + 3] = 255;
+    }
+  }
+  c.putImageData(atlas, 0, 0);
+  c.beginPath();
+  for (let k = 0; k < 2650; k++) {
+    const x = 1110 + 790 * (rand() + 0.5),
+      y = 697 + 776 * (rand() + 0.5);
+    c.moveTo(x, y);
+    c.quadraticCurveTo(
+      x + rand() * 16,
+      y + 7,
+      x + rand() * 19,
+      y + 10 + 15 * rand(),
+    );
+  }
+  c.strokeStyle = "rgba(82,51,29,.27)";
+  c.lineWidth = 0.85;
+  c.stroke();
+  // Inner V, partly shaded by the rolled edge. Reserve the lower-left
+  // quadrant for the raised badge and the rib-knit collar and button band.
+  c.beginPath();
+  c.moveTo(474, 483);
+  c.lineTo(550, 483);
+  c.lineTo(512, 548);
+  c.closePath();
+  const chest = c.createLinearGradient(0, 490, 0, 549);
+  chest.addColorStop(0, "#b68567");
+  chest.addColorStop(0.64, "#b68567");
+  chest.addColorStop(1, "#946549");
+  c.fillStyle = chest;
+  c.fill();
+  c.save();
+  c.translate(0, 1024);
+  c.fillStyle = "#252628";
+  c.fillRect(0, 0, 1024, 1024);
+  const collar = c.createLinearGradient(809, 0, 1016, 0);
+  collar.addColorStop(0, "#17171b");
+  collar.addColorStop(0.21, "#2c2d30");
+  collar.addColorStop(0.75, "#222428");
+  collar.addColorStop(1, "#141417");
+  c.fillStyle = collar;
+  c.fillRect(800, 0, 224, 1024);
+  c.fillStyle = "#13131666";
+  for (let x = 809; x < 1024; x += 4) c.fillRect(x, 0, 1.5, 1024);
+  c.strokeStyle = "#707073";
+  c.lineWidth = 2.25;
+  c.setLineDash([6, 3]);
+  c.strokeRect(818, 15, 186, 992);
+  c.setLineDash([]);
+  // Vector trace of the in-game Swieqi shield, independent of atlas mip.
+  c.fillStyle = "#f6f2e7";
+  c.strokeStyle = "#e87532";
+  c.lineWidth = 19;
+  c.beginPath();
+  c.moveTo(53, 78);
+  c.quadraticCurveTo(394, 30, 735, 78);
+  c.bezierCurveTo(764, 485, 671, 754, 394, 910);
+  c.bezierCurveTo(117, 754, 24, 485, 53, 78);
+  c.closePath();
+  c.fill();
+  c.stroke();
+  c.fillStyle = "#0d2032";
+  c.font = "900 151px Arial";
+  c.textAlign = "center";
+  c.fillText("SWIEQI", 394, 256, 598);
+  c.font = "900 84px Arial";
+  c.fillText("UNITED F.C.", 394, 361, 540);
+  c.beginPath();
+  c.moveTo(106, 451);
+  c.quadraticCurveTo(394, 523, 682, 451);
+  c.lineTo(581, 550);
+  c.lineTo(637, 532);
+  c.quadraticCurveTo(429, 724, 394, 829);
+  c.quadraticCurveTo(359, 724, 151, 532);
+  c.lineTo(207, 550);
+  c.closePath();
+  c.fill();
+  c.fillStyle = "#f58431";
+  for (let x of [324, 464]) {
+    c.beginPath();
+    c.ellipse(x, 589, 47, 31, x < 394 ? 0.65 : -0.65, 0, 2 * Math.PI);
+    c.fill();
+  }
+  // Reserved swatch for the stitched seam. Fade under the back collar.
+  const skirt = c.createLinearGradient(36, 0, 124, 0);
+  skirt.addColorStop(0, "#96684e");
+  skirt.addColorStop(0.38, "#92644a");
+  skirt.addColorStop(0.7, "#232124");
+  skirt.addColorStop(1, "#1b1b1d");
+  c.fillStyle = skirt;
+  c.fillRect(0, 945, 190, 75);
+  c.restore();
+  return cv;
+}
+
+function presidentOutfit(bind, v, data, tri) {
+  const sat = (x) => Math.max(0, Math.min(1, x)),
+    sq = (x) => x * x;
+  const count = v.length / 11,
+    watch = new Set(),
+    joints = new Map();
+  for (let i = 0; i < count; i++) {
+    const k = i * 11,
+      p = i * 12,
+      x = v[k],
+      y = v[k + 1],
+      z = v[k + 2],
+      U = v[k + 3],
+      V = v[k + 4],
+      h = Math.abs(x);
+    if (z > 0.86 && V < 1) {
+      const key = x + " " + y + " " + z;
+      if (!joints.has(key)) joints.set(key, []);
+      joints.get(key).push(p);
+    }
+    if (V >= 1) continue;
+    if (V > 0.93 && U > 0.5 && U < 0.57 && x < -0.5) {
+      watch.add(i);
+      continue;
+    }
+    const arm = z > 0.86 && V > 0.455 && (U < 0.3 || U > 0.7);
+    data[p + 6] = arm
+      ? (1032 + 3.42 * 1024 * (x > 0 ? 1 - U : U)) / 2048
+      : U / 2;
+    data[p + 7] = arm ? (15 + 3.52 * (1024 * V - 443)) / 2048 : V / 2;
+    if (arm && V > 0.624) data[p + 8] = 12;
+    if (z < 0.86) continue;
+    // Fuller collarbone and chest. Move both UV copies at the shoulder.
+    const chest =
+      sat((z - 0.96) * 4) * sat((1.53 - z) * 9) * sat((0.275 - h) * 12);
+    const neck = sat((z - 1.42) * 12) * sat((0.16 - h) * 16);
+    bind[k] = x * (1 + 0.086 * chest + 0.08 * neck);
+    bind[k + 1] = y * (1 + 0.125 * chest + 0.08 * neck);
+    if (h < 0.2) continue;
+    // Relax the elbow weights across the shortened sleeve. Smoothing
+    // limits pinching as the forearm rises for the reprimand.
+    if (h > 0.305 && h < 0.513) {
+      const blend = sat(
+        ((h - 0.416) * 0.7 - (z - 1.23) * 0.71 + 0.075) / 0.148,
+      );
+      bind.set(
+        [x < 0 ? 54 : 35, 1 - blend, x < 0 ? 55 : 36, blend, 0, 0],
+        k + 5,
+      );
+      if (blend === 1) bind.set([x < 0 ? 55 : 36, 1, 0, 0], k + 5);
+    }
+
+    // Project on the upper-arm and forearm axes in bind space. Thicken
+    // radially to keep elbows, wrists and fingertips at their rig lengths.
+    const t = (h - 0.21) * 0.72 - (z - 1.428) * 0.693,
+      fore = (h - 0.416) * 0.63 - (y - 0.019) * 0.368 - (z - 1.23) * 0.675;
+    const weight = sat((t - 0.186) * 8),
+      past = sat((fore - 0.194) * 12);
+    const cx =
+      (0.21 + 0.72 * t) * (1 - weight) + (0.416 + 0.63 * fore) * weight;
+    const cy =
+      (0.025 - 0.02 * t) * (1 - weight) + (0.019 - 0.368 * fore) * weight;
+    const cz =
+      (1.428 - 0.693 * t) * (1 - weight) + (1.23 - 0.675 * fore) * weight;
+    const width =
+      sat((h - 0.2) * 14) * (0.15 + 0.102 * sat((t - 0.05) * 6) - 0.18 * past);
+    // Round the legacy rolled cuffs into the muscle belly, preserving
+    // the taper to the wrist. The authored hand retains its bone weights.
+    const r = Math.sqrt(sq(h - cx) + sq(y - cy) + sq(z - cz)) || 1;
+    const target = 0.058 - 0.026 * sat((fore - 0.079) / 0.18);
+    const relax = sat((fore + 0.014) * 15) * sat((0.279 - fore) * 21);
+    const growth = width * (1 - relax) + (target / r - 1) * relax;
+    const f0 = x < 0 ? 60 : 41;
+    const finger = sat((0.998 - z) * 14);
+    if (finger && v[k + 5] >= f0 && v[k + 5] < f0 + 12) {
+      const digit = Math.floor((v[k + 5] - f0) / 3);
+      bind[k + 1] += (digit - 1.5) * 0.008 * finger;
+      bind[k] += Math.sign(x) * (0.004 - 0.004 * digit) * finger;
+    }
+    bind[k] += (h - cx) * growth * Math.sign(x);
+    bind[k + 1] += (y - cy) * growth;
+    bind[k + 2] += (z - cz) * growth;
+  }
+  // The watch is a disconnected component. The arm is closed underneath.
+  for (let k = 0; k < tri.length; k += 3)
+    if (watch.has(tri[k])) tri.fill(0, k, k + 3);
+  const seams = [...joints.values()].filter((g) => g.length > 1);
+  // Anchor the new garment pieces to the original torso triangles by UV.
+  // Precompute barycentrics once so they follow the skinned and seated body.
+  const surfaces = [];
+  for (let k = 0; k < tri.length; k += 3) {
+    const a = tri[k] * 11,
+      b = tri[k + 1] * 11,
+      c = tri[k + 2] * 11;
+    if (
+      v[a + 4] >= 1 ||
+      v[a + 1] > 0.075 ||
+      v[a + 2] < 1.05 ||
+      Math.abs(v[a]) > 0.2
+    )
+      continue;
+    const x = v[a + 3] * 1024,
+      y = v[a + 4] * 1024;
+    const bx = v[b + 3] * 1024 - x,
+      by = v[b + 4] * 1024 - y,
+      cx = v[c + 3] * 1024 - x,
+      cy = v[c + 4] * 1024 - y;
+    const det = bx * cy - cx * by;
+    if (Math.abs(det) > 0.01)
+      surfaces.push([
+        x,
+        y,
+        bx,
+        by,
+        cx,
+        cy,
+        det,
+        (a / 11) * 12,
+        (b / 11) * 12,
+        (c / 11) * 12,
+      ]);
+  }
+  const weights = [],
+    output = [],
+    indices = [];
+  function pin(x, y, lift, u, t, material = 2, color = 1) {
+    let best = -Infinity,
+      match;
+    for (const [x0, y0, bx, by, cx, cy, det, a, b, c] of surfaces) {
+      const wb = ((x - x0) * cy - (y - y0) * cx) / det,
+        wc = ((y - y0) * bx - (x - x0) * by) / det,
+        wa = 1 - wb - wc;
+      const score = Math.min(wa, wb, wc);
+      if (score > best) {
+        best = score;
+        match = [a, b, c, wa, wb, wc, lift];
+        if (best >= -1e-6) break;
+      }
+    }
+    weights.push(match);
+    output.push(
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      u / 2048,
+      (t + 1024) / 2048,
+      material,
+      color,
+      color,
+      color,
+    );
+  }
+  function patch(rows, cols, fn) {
+    for (let j = 0; j <= rows; j++)
+      for (let i = 0; i <= cols; i++) {
+        const k = weights.length,
+          d = k - cols - 1;
+        fn(i / cols, j / rows);
+        if (i && j) indices.push(d - 1, k - 1, d, d, k - 1, k);
+      }
+  }
+  // Each collar leaf rolls out from the neck to a pointed tip. Separate
+  // placket and gently convex buttons catch light as his shoulders shift.
+  for (const side of [-1, 1]) {
+    patch(10, 8, (u, t) => {
+      const x = 512 + side * ((28 + 26 * u) * (1 - t) + (2 + 36 * u) * t);
+      const y = (492 + 14 * u) * (1 - t) + (546 + 9 * u) * t;
+      const lift =
+        0.004 + 0.015 * (1 - t) * Math.sin(u * Math.PI) + 0.008 * (1 - u);
+      pin(x, y, lift, 811 + 199 * u, 8 + 1008 * t);
+    });
+  }
+  patch(12, 4, (u, t) =>
+    pin(
+      505 + 14 * u,
+      543 + 54 * t,
+      0.004 + 0.0015 * Math.sin(u * Math.PI),
+      811 + 199 * u,
+      8 + 1008 * t,
+    ),
+  );
+  for (let y of [555, 581]) {
+    patch(4, 12, (u, t) => {
+      const a = u * Math.PI * 2;
+      pin(
+        512 + t * 2.45 * Math.cos(a),
+        y + t * 2.7 * Math.sin(a),
+        0.007 + 0.0018 * (1 - t * t),
+        900,
+        200,
+        9,
+        0.19,
+      );
+    });
+  }
+  // Place the shield on his left, following the slope of the chest.
+  patch(10, 8, (u, t) => {
+    const outline = 1 - 0.92 * Math.pow(t, 3.8);
+    const h = (u - 0.5) * outline;
+    pin(565 + 27 * h, 558 + 41 * t, 0.0034, 394 + 756 * h, 21 + 921 * t);
+  });
+  // The head and the shirt are separately unwrapped. These are the two
+  // open loops in officials.bin, in order from the Adam's apple around
+  // the nape. Stitch every edge, including the two extra neck vertices.
+  const neckRim = [
+    2925, 2924, 2922, 2908, 2909, 2912, 2939, 2938, 2937, 2936, 2935, 2599,
+    2309, 2303, 2934, 2933, 2931, 2932, 2930, 2929, 2892, 2928, 2927, 2926,
+  ];
+  const shirtRim = [
+    452, 614, 584, 582, 576, 579, 603, 604, 605, 606, 607, 445, 444, 443, 442,
+    441, 440, 405, 404, 414, 416, 453,
+  ];
+  const joinAt = weights.length;
+  for (const id of [...neckRim, ...shirtRim]) {
+    const k = id * 12;
+    weights.push([k, k, k, 1, 0, 0, 0]);
+    const around = sat((v[id * 11 + 1] + 0.065) * 50);
+    output.push(
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      (32 + 103 * around) / 2048,
+      2003 / 2048,
+      12,
+      1,
+      1,
+      1,
+    );
+  }
+  for (let i = 0, j = 0; i < neckRim.length || j < shirtRim.length; ) {
+    const p = joinAt + (i % neckRim.length),
+      q = joinAt + neckRim.length + (j % shirtRim.length);
+    if ((i + 0.5) / neckRim.length < (j + 0.5) / shirtRim.length) {
+      indices.push(p, q, joinAt + (++i % neckRim.length));
+    } else {
+      indices.push(p, q, joinAt + neckRim.length + (++j % shirtRim.length));
+    }
+  }
+  // Soften the exposed V of the open neck. This gently convex patch starts
+  // on the exact ring of the head and tucks under the collar and button band.
+  const inner = [2892, 2928, 2927, 2926, 2925, 2924, 2922, 2908, 2909];
+  patch(8, 8, (u, t) => {
+    const a = 12 * inner[Math.round(8 * u)];
+    const b = 12 * 485,
+      c = 12 * 484;
+    const h = 0.49 * t * t;
+    const lift = 0.004 * Math.sin(Math.PI * t);
+    weights.push([a, b, c, 1 - t, t - h, h, lift]);
+    output.push(
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      (507 + u * 10) / 2048,
+      (510 + t * 17) / 2048,
+      12,
+      1,
+      1,
+      1,
+    );
+  });
+  // Fold a standing collar around the nape, descending to both leaves.
+  const roll = neckRim.slice(4, 21);
+  const neckline = shirtRim.slice(3, 20);
+  patch(4, roll.length - 1, (u, t) => {
+    const i = Math.round(u * (roll.length - 1)),
+      a = 12 * roll[i],
+      b = 12 * neckline[i];
+    const blend = t * 1.03;
+    const extra = 0.001 + 0.003 * Math.sin(t * Math.PI);
+    weights.push([a, b, b, 1 - blend, blend, 0, extra]);
+    output.push(
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      (811 + u * 199) / 2048,
+      (1031 + 1008 * t) / 2048,
+      2,
+      1,
+      1,
+      1,
+    );
+  });
+  const cut = [],
+    byVertex = new Map();
+  for (let i = 0; i < count; i++) {
+    const k = 11 * i,
+      x = Math.abs(v[k]),
+      z = v[k + 2];
+    if (x < 0.3 || z < 0.92 || watch.has(i)) continue;
+    const axis = (x - 0.416) * 0.7 - (z - 1.23) * 0.71;
+    const r = sat((0.14 - Math.abs(axis)) / 0.056);
+    if (!r) continue;
+    const links = joints.get(v[k] + " " + v[k + 1] + " " + z);
+    if (!links || links[0] !== 12 * i) continue;
+    const row = { links, near: new Set(), r: 0.48 * r };
+    cut.push(row);
+    for (const k of links) byVertex.set(k, row);
+  }
+  for (let i = 0; i < tri.length; i += 3)
+    for (let j = i; j < i + 3; j++) {
+      const row = byVertex.get(12 * tri[j]);
+      if (row)
+        for (let q = i; q < i + 3; q++) {
+          const n = tri[q] * 12;
+          if (byVertex.get(n) !== row) row.near.add(n);
+        }
+    }
+  for (const row of cut) row.near = [...row.near];
+  const relaxed = new Float32Array(3 * cut.length);
+  const result = new Float32Array(output);
+  function update(d) {
+    // Smooth only the flexing elbow and the old rolled cuff. Keep UV seams
+    // welded while redistributing the high-curvature folds of each pose.
+    for (let pass = 0; pass < 3; pass++) {
+      let i = 0;
+      for (const row of cut)
+        for (let j = 0; j < 3; j++) {
+          let n = 0;
+          for (const p of row.near) n += d[p + j];
+          relaxed[i++] =
+            d[row.links[0] + j] * (1 - row.r) + (row.r * n) / row.near.length;
+        }
+      i = 0;
+      for (const row of cut) {
+        for (const p of row.links)
+          for (let j = 0; j < 3; j++) d[p + j] = relaxed[i + j];
+        i += 3;
+      }
+    }
+    for (const ps of seams) {
+      let x = 0,
+        y = 0,
+        z = 0;
+      for (const p of ps) {
+        x += d[p + 3];
+        y += d[p + 4];
+        z += d[p + 5];
+      }
+      const l = Math.sqrt(sq(x) + sq(y) + sq(z)) || 1;
+      const q = ps[ps.length - 1];
+      for (const p of ps) {
+        d[p] = d[q];
+        d[p + 1] = d[q + 1];
+        d[p + 2] = d[q + 2];
+        d[p + 3] = x / l;
+        d[p + 4] = y / l;
+        d[p + 5] = z / l;
+      }
+    }
+    for (const row of cut) {
+      let x = 0,
+        y = 0,
+        z = 0;
+      for (const p of row.near) {
+        x += d[p + 3];
+        y += d[p + 4];
+        z += d[p + 5];
+      }
+      const l = Math.sqrt(x * x + y * y + z * z) || 1;
+      for (const p of row.links) {
+        d[p + 3] = d[p + 3] * (1 - row.r) + (row.r * x) / l;
+        d[p + 4] = d[p + 4] * (1 - row.r) + (row.r * y) / l;
+        d[p + 5] = d[p + 5] * (1 - row.r) + (row.r * z) / l;
+      }
+    }
+    for (let k = 0; k < weights.length; k++) {
+      const [a, b, c, wa, wb, wc, lift] = weights[k],
+        p = k * 12;
+      for (let j = 0; j < 3; j++) {
+        const n = d[a + 3 + j] * wa + d[b + 3 + j] * wb + d[c + 3 + j] * wc;
+        result[p + j] =
+          d[a + j] * wa + d[b + j] * wb + d[c + j] * wc + n * lift;
+        result[p + 3 + j] = 0;
+      }
+    }
+    for (let i = 0; i < indices.length; i += 3) {
+      const a = indices[i] * 12,
+        b = indices[i + 1] * 12,
+        c = indices[i + 2] * 12;
+      const x = result[b] - result[a],
+        y = result[b + 1] - result[a + 1],
+        z = result[b + 2] - result[a + 2];
+      const m = result[c] - result[a],
+        n = result[c + 1] - result[a + 1],
+        o = result[c + 2] - result[a + 2];
+      for (let j = i; j < i + 3; j++) {
+        const k = indices[j] * 12;
+        result[k + 3] += y * o - z * n;
+        result[k + 4] += z * m - x * o;
+        result[k + 5] += x * n - y * m;
+      }
+    }
+    for (let p = 3; p < result.length; p += 12) {
+      if (result[p] === 0 && result[p + 1] === 0 && result[p + 2] === 0)
+        result[p + 2] = 1;
+      const l = Math.sqrt(
+        sq(result[p]) + sq(result[p + 1]) + sq(result[p + 2]),
+      );
+      result[p] /= l;
+      result[p + 1] /= l;
+      result[p + 2] /= l;
+    }
+    // Match the head's interpolated edge normals exactly where the exposed
+    // chest and neck join, then turn gradually into the chest normals.
+    for (let i = 0; i < neckRim.length; i++) {
+      const p = 12 * (joinAt + i),
+        q = 12 * neckRim[i];
+      for (let j = 3; j < 6; j++) result[p + j] = d[q + j];
+    }
+    for (let row = 0; row < 5; row++)
+      for (let i = 0; i < inner.length; i++) {
+        const p =
+            12 *
+            (joinAt +
+              neckRim.length +
+              shirtRim.length +
+              row * inner.length +
+              i),
+          q = 12 * inner[i];
+        for (let j = 3; j < 6; j++)
+          result[p + j] =
+            d[q + j] * (1 - row * 0.2) + result[p + j] * (row * 0.2);
+      }
+  }
+  return { data: result, indices: new Uint32Array(indices), update };
+}
+
+;
 // Use the same rig, skin weights, UVs and 30 Hz clips as the touchline.
 // Attach geometry in head space so the spectacles follow gaze and nods.
 function headDetails(president) {
+  if (president) return presidentDetails();
   const extra = officeMesh(),
     { pipe, round } = extra;
-  const tint = president ? 0x393230 : 0x111824,
-    r = president ? 0.00129 : 0.00273;
+  const tint = 0x111824,
+    r = 0.00273;
   for (let side of [-1, 1]) {
     let last;
     for (let j = 0; j <= 32; j++) {
@@ -3188,61 +4186,24 @@ function headDetails(president) {
     round(side * 0.066, -0.117, 1.694, 0.003, 0.003, 0.003, 0x9b846c, 7, 6);
   }
   pipe([-0.01, -0.137, 1.694], [0.01, -0.137, 1.694], r, r, tint, 7, 8);
-  if (president) {
-    // Hair follows the same head bone as the scalp and glasses.
-    const { vertex, indices } = extra;
-    const { unit } = OfficeMath;
-    function grid(rows, cols, sample) {
-      for (let i = 0; i <= rows; i++)
-        for (let j = 0; j <= cols; j++) {
-          const [p, n, u, v] = sample(i / rows, j / cols);
-          const k = vertex(p, unit(n), 0xffffff, 1, u, v),
-            a = k - cols - 1;
-          if (i && j) indices.push(a - 1, a, k, a - 1, k, k - 1);
-        }
-    }
-    // A swept crown with a soft hairline at the temples.
-    grid(18, 48, (t, u) => {
-      const theta = Math.PI * 2 * u;
-      const c = Math.cos(theta),
-        s = Math.sin(theta);
-      const turn = t * (1.715 - 0.72 * c + 0.096 * Math.sin(3 * theta + 0.85));
-      const r = Math.sin(turn);
-      const wave =
-        r *
-        (0.0025 * Math.sin(19 * theta - 2 * turn) +
-          0.003 * Math.sin(9 * theta + 7 * turn));
-      const z = 1.712 + (0.111 + 0.007 * s * r + wave) * Math.cos(turn);
-      const taper = Math.min(1, Math.max(0, (t - 0.64) * 2.8));
-      const X =
-        s * r * (0.093 + 0.76 * wave - 0.012 * taper * taper) - 0.008 * (1 - r);
-      const Y = -0.018 - c * r * (0.108 + 0.72 * wave - 0.029 * taper * taper);
-      return [
-        [X, Y, z],
-        [s * r, -c * r, Math.cos(turn)],
-        0.147 + X * 1.46,
-        0.15 + 0.94 * Y + 0.009 * r,
-      ];
-    });
-  }
+  // Fit the bridge to the secretary's brow. Leave the hooks at the ears.
+  for (let i = 0; i < extra.data.length; i += 12)
+    extra.data[i + 1] +=
+      0.0065 *
+      Math.max(0, Math.min(1, (-extra.data[i + 1] - 0.02) * 11)) *
+      Math.min(1, Math.max(0.22, (extra.data[i + 2] - 1.67) * 50));
   return extra.pack();
 }
 function officeCharacter(rig, president) {
-  const source = president ? rig.polo : rig.matt;
-  const { vertices: v, indices: tri } = source,
+  const source = president ? rig.polo : fitNeck(rig.matt);
+  const { vertices: v } = source,
+    tri = source.indices.slice(),
     { motion, info } = rig;
   const details = headDetails(president),
     count = v.length / 11;
   const side = president ? 1 : -1,
     offset = 12 * count;
-  const data = new Float32Array(offset + details.data.length);
-  const indices = new Uint32Array(tri.length + details.indices.length);
-  indices.set(tri);
-  indices.set(
-    details.indices.map((j) => j + count),
-    tri.length,
-  );
-  data.set(details.data, offset);
+  let data = new Float32Array(offset);
   const bind = v.slice(),
     stride = info.count * 12,
     bones = new Float32Array(stride);
@@ -3267,13 +4228,27 @@ function officeCharacter(rig, president) {
     data[p + 7] = v[j + 4] - (head ? 1 : 0);
     data[p + 8] = (president ? 1 : 3) + (head ? 0 : 1);
     data[p + 9] = data[p + 10] = data[p + 11] = 1;
-    if (president && !head && a > 0.22 && z > 1.015) {
-      // Restore upper-arm volume under the now shorter right sleeve.
-      const amount = saturate((a - 0.22) * 10) * saturate((0.605 - a) * 8);
-      bind[j + 1] += (b + 0.011) * 0.21 * amount;
-    }
   }
   if (president) fitPresident(bind, v);
+  const outfit = president && presidentOutfit(bind, v, data, tri, rig);
+  const beard = president && presidentWhiskers(bind, tri);
+  const parts = [
+    { data, indices: tri },
+    details,
+    ...(president ? [outfit, beard] : []),
+  ];
+  const indices = new Uint32Array(
+    parts.reduce((n, p) => n + p.indices.length, 0),
+  );
+  data = new Float32Array(parts.reduce((n, p) => n + p.data.length, 0));
+  let baseIndex = 0,
+    baseVertex = 0;
+  for (const part of parts) {
+    part.start = baseVertex;
+    data.set(part.data, baseVertex);
+    for (const id of part.indices) indices[baseIndex++] = id + baseVertex / 12;
+    baseVertex += part.data.length;
+  }
   const smoothJoints = jointFilter(v, tri, 12, president);
   function animate(t, beat, phase, cheeky, talking) {
     const speaking = president ? phase !== 1 : phase === 1;
@@ -3341,7 +4316,7 @@ function officeCharacter(rig, president) {
       ? pivot(55, -0.41615, 0.01921, 1.22987)
       : pivot(36, 0.41615, 0.01921, 1.22987);
     const wrist = president
-      ? pivot(56, -0.595, -0.074, 1.033)
+      ? pivot(56, -0.58765, -0.08089, 1.04557)
       : pivot(37, 0.595, -0.074, 1.033);
     const bendWrist = activity * (0.39 - 0.26 * lift);
     const E = Math.cos(armTurn),
@@ -3464,19 +4439,33 @@ function officeCharacter(rig, president) {
       data[p + 3] = data[p + 4] = data[p + 5] = 0;
     }
     smoothJoints(data);
+    const axes = [0, 1, 2].map((i) => {
+      const x = bones[60 + i],
+        y = bones[64 + i],
+        z = bones[68 + i],
+        u = a2 * x + a1 * y;
+      return [
+        (a1 * x - a2 * y) * side,
+        u * v2 + z * v1,
+        (-u * v1 + z * v2) * side,
+      ];
+    });
     for (let p = 0; p < details.data.length; p += 12) {
       const g = details.data,
-        k = 60;
-      const pos = pivot(5, g[p], g[p + 1], g[p + 2]);
-      put(p + offset, ...pos, 1, 0);
-      for (let j = 0; j < 3; j++) {
-        let i = k + [0, 8, 4][j];
+        x = g[p],
+        y = g[p + 1],
+        z = g[p + 2];
+      put(
+        p + offset,
+        bones[60] * x + bones[61] * y + bones[62] * z + bones[63],
+        bones[64] * x + bones[65] * y + bones[66] * z + bones[67],
+        bones[68] * x + bones[69] * y + bones[70] * z + bones[71],
+        1,
+        0,
+      );
+      for (let j = 0; j < 3; j++)
         data[p + offset + 3 + j] =
-          (bones[i] * g[p + 3] +
-            bones[i + 1] * g[p + 4] +
-            bones[i + 2] * g[p + 5]) *
-          [side, 1, -side][j];
-      }
+          axes[0][j] * g[p + 3] + axes[1][j] * g[p + 4] + axes[2][j] * g[p + 5];
     }
     for (let j = 0; j < tri.length; j += 3) {
       let a = tri[j] * 12,
@@ -3510,6 +4499,13 @@ function officeCharacter(rig, president) {
       data[i + 1] *= m;
       data[i + 2] *= m;
     }
+    if (!president) source.blendNormals(data, 12, 3);
+    if (president) {
+      outfit.update(data);
+      beard.update(data, axes[0]);
+      data.set(outfit.data, outfit.start);
+      data.set(beard.data, beard.start);
+    }
   }
   return { indices, data, animate };
 }
@@ -3521,44 +4517,7 @@ function officeClothes(rig) {
     c.putImageData(new ImageData(data, n, n), 0, 0);
     return cv;
   };
-  const polo = shortSleeves(rig.polo.tex);
-  for (let p = 0; p < polo.length; p += 4) {
-    const r = polo[p],
-      g = polo[p + 1],
-      x = (p >> 2) % 1024,
-      y = p >> 12;
-    if ((x > 318 && x < 706 && y < 897) || (y > 442 && y < 640 && r > g)) {
-      let fold = 5 + (r - 65) * 0.319;
-      if (y > 625 && (x < 307 || x > 715))
-        fold *= 0.79 + 0.18 * Math.cos(2.6 * x);
-      polo[p] = fold;
-      polo[p + 1] = fold + 2;
-      polo[p + 2] = fold + 5;
-    }
-  }
-  const black = from(polo, 1024),
-    c = black.getContext("2d");
-  poloCollar(c);
-  c.fillStyle = "#efe9d9";
-  c.beginPath();
-  c.moveTo(551, 575);
-  c.lineTo(579, 575);
-  c.quadraticCurveTo(579, 605, 565, 612);
-  c.quadraticCurveTo(551, 606, 551, 575);
-  c.fill();
-  c.strokeStyle = "#ff8330";
-  c.stroke();
-  c.fillStyle = "#0e2337";
-  c.font = "bold 6px Arial";
-  c.fillText("SWIEQI", 553, 584);
-  c.fillText("UNITED", 554, 591);
-  c.beginPath();
-  c.moveTo(556, 594);
-  c.lineTo(575, 594);
-  c.lineTo(565, 605);
-  c.fill();
-  c.fillStyle = "#ff8035";
-  c.fillRect(563, 595, 4, 4);
+  const black = presidentClothMap(rig);
   const blue = new Uint8ClampedArray(rig.matt.tex);
   for (let p = 0; p < blue.length; p += 4)
     if (blue[p] < 80 && blue[p + 1] < 80) {
@@ -3653,7 +4612,7 @@ function officeGPU(canvas, meshes, textures) {
  }
  vec3 surface(){
    if(kind==1)return texture(justin,uv,-.62).rgb;
-   if(kind==2)return texture(polo,uv,-.44).rgb;
+   if(kind==2||kind==12)return texture(polo,uv,-.44).rgb;
    if(kind==3)return texture(matt,uv,-.62).rgb;
    if(kind==4)return texture(suit,uv,-.44).rgb;
    if(kind==5||kind==11)return texture(art,uv,-.38).rgb;
@@ -3702,8 +4661,9 @@ function officeGPU(canvas, meshes, textures) {
      occlusion*=.64+.36*smoothstep(.104,.173,max(abs(P.x),abs(P.z-.06)*.8));
    }
    float diffuse=cosine*shadow;
-   bool skin=kind==1||kind==3;
-   bool eyes=skin&&uv.y>.84&&uv.x>.202;
+   bool bare=kind==12||(kind==2&&uv.x>.5&&uv.y>.33389);
+   bool skin=kind==1||kind==3||bare;
+   bool eyes=(kind==1||kind==3)&&uv.y>.84&&uv.x>.202;
    if(skin)diffuse=max(.0,dot(n,L)*.78+.22)*(.36+.64*vis);
    if(eyes)albedo*=vec3(.86,.85,.82);
    vec3 lamp=vec3(.823,1.22,-1.91)-P;
@@ -3718,13 +4678,13 @@ function officeGPU(canvas, meshes, textures) {
        vec3(1.12,.51,.21)*tungsten+
        vec3(.22,.15,.106)*max(0.,dot(n,D));
    if(skin)lights+=vec3(.058,.024,.021);
-   if(kind==2||kind==4) {
+   if(!bare&&(kind==2||kind==4)) {
      // Broad occlusion across the lower shirt, inside the sleeves and
      // beneath the chin, independent of the key-light shadow map.
      occlusion*=.59+.41*smoothstep(.61,.991,P.y);
      if(kind==2)occlusion*=1.-.49*exp(-34.*abs(P.y-1.159)-11.*abs(P.x));
    }
-   if(skin&&kind==1&&uv.y<.82) occlusion*=.39+.61*smoothstep(1.12,1.237,P.y);
+   if(kind==1||bare)occlusion*=1.-.22*exp(-20.*abs(P.y-1.135)-25.*abs(P.x));
    vec3 rgb=albedo*albedo*max(lights,.02)*occlusion;
    float gloss=kind==7?.47:kind==6?.041:skin?.105*(1.-rough):kind==9?.014:kind==2?.017:.016;
    float f=pow(1.-max(dot(n,V),0.),3.);
@@ -3755,7 +4715,7 @@ function officeGPU(canvas, meshes, textures) {
    }
    if(kind==11)rgb=albedo*vec3(1.18,1.31,1.46)+.19;
    if(kind==9)rgb+=.003*hash(floor(P.xy*640.));
-   if(kind==2||kind==4) {
+   if(!bare&&(kind==2||kind==4)) {
      vec3 thread=vec3(.048,.06,.085);
      rgb+=thread*f*(.12+.66*max(0.,dot(n,L)))*smoothstep(.66,1.14,P.y);
    }
@@ -3765,7 +4725,38 @@ function officeGPU(canvas, meshes, textures) {
      float gleam=smoothstep(.35,.91,-r.x)*smoothstep(.0,.44,r.y);
      rgb+=vec3(.079,.081,.094)*gleam;
    }
-   if(kind==2||kind==4)rgb*=.95+.098*hash(floor(uv*1200.));
+   if(!bare&&(kind==2||kind==4))rgb*=.95+.098*hash(floor(uv*1200.));
+   float coverage=1.;
+   if(kind==13||kind==16){
+     float braid=uv.x+.052*sin(11.*uv.y+25.*tint.r);
+     float thread=hash(vec2(floor(braid*10.),tint.r));
+     float fray=1.-.19*thread;
+
+     float strand=.5+.5*cos(31.4159*braid);
+     float edge=min(uv.x,1.-uv.x);
+     coverage=smoothstep(.0,.27,edge)*smoothstep(.0,.23,fray-uv.y)*smoothstep(.0,.22,uv.y)*(.68+.39*strand+.29*thread);
+     if(coverage<.14)discard;
+     // Tangent from the ribbon parametrisation, with a broad anisotropic lobe.
+     vec3 tangent=dFdy(P)*dFdx(uv.x)-dFdx(P)*dFdy(uv.x);
+     float hv=dot(normalize(tangent+vec3(1.e-13)),H);
+     float gloss=pow(max(0.,1.-hv*hv),18.)*pow(max(0.,dot(H,n)),7.);
+     rgb=albedo*albedo*(.62+.77*cosine)*(.64+.54*strand)+
+       vec3(.016,.014,.013)*gloss*strand*vis;
+     if(kind==13){
+       vec2 hairUV=vec2(.045+1.6*tint.r*.48+braid*.061,.035+uv.y*.13);
+       vec3 fibre=texture(justin,hairUV).rgb;
+       rgb=mix(rgb,fibre*fibre*(.6+.7*cosine),.34);
+     }else{
+       float salt=step(.79,thread);
+       rgb*=.86+salt*.93;
+     }
+   }
+   if(kind==15)rgb=albedo*albedo*(.55+diffuse)+.10*pow(max(dot(H,n),0.),33.);
+   if(kind==14){
+     float pane=pow(max(0.,dot(reflect(-V,n),normalize(vec3(-.72,.45,1.)))),12.);
+     coverage=.018+.087*pane;
+     rgb=vec3(.87,.92,.99);
+   }
    vec2 screen=gl_FragCoord.xy/viewport-.5;
    float vignette=1.-.53*dot(screen,screen);
    vec3 display=sqrt(max(rgb,0.))*vignette;
@@ -3774,7 +4765,7 @@ function officeGPU(canvas, meshes, textures) {
    vec3 high=max(display-.79,0.);
    display=display-high+high/(1.+high*3.86);
    display+=.013*(hash(gl_FragCoord.xy)-.5);
-   pixel=vec4(display,1.);
+   pixel=vec4(display,coverage);
  }`,
   );
   const loc = (p, name) => gl.getUniformLocation(p, name);
@@ -3863,6 +4854,20 @@ function officeGPU(canvas, meshes, textures) {
   gl.useProgram(depth);
   gl.uniformMatrix4fv(loc(depth, "light"), false, light);
   const batches = meshes.map((m, i) => {
+    let order = m.indices,
+      clear = 0;
+    if (i === 1) {
+      let solid = [],
+        glass = [];
+      for (let k = 0; k < order.length; k += 3)
+        (m.data[order[k] * 12 + 8] === 14 ? glass : solid).push(
+          order[k],
+          order[k + 1],
+          order[k + 2],
+        );
+      clear = glass.length;
+      order = new Uint32Array([...solid, ...glass]);
+    }
     let vao = own(gl.createVertexArray(), "deleteVertexArray");
     gl.bindVertexArray(vao);
     let vb = own(gl.createBuffer(), "deleteBuffer");
@@ -3880,8 +4885,8 @@ function officeGPU(canvas, meshes, textures) {
       gl.ELEMENT_ARRAY_BUFFER,
       own(gl.createBuffer(), "deleteBuffer"),
     );
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.indices, gl.STATIC_DRAW);
-    return { m, vao, vb };
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, order, gl.STATIC_DRAW);
+    return { m, vao, vb, clear };
   });
   gl.enable(gl.DEPTH_TEST);
   gl.depthFunc(gl.LEQUAL);
@@ -3893,7 +4898,7 @@ function officeGPU(canvas, meshes, textures) {
       gl.bindVertexArray(b.vao);
       gl.drawElements(
         gl.TRIANGLES,
-        b.m.indices.length - first,
+        b.m.indices.length - first - b.clear,
         gl.UNSIGNED_INT,
         first * 4,
       );
@@ -3939,7 +4944,24 @@ function officeGPU(canvas, meshes, textures) {
     gl.uniform3fv(pos, camera.eye);
     gl.uniform2f(res, canvas.width, canvas.height);
     gl.uniform1i(q, Look.cfg.shadows ? Look.q : 0);
+    gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     draw();
+    gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+    const actor = batches[1];
+    if (actor.clear) {
+      gl.bindVertexArray(actor.vao);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.depthMask(false);
+      gl.drawElements(
+        gl.TRIANGLES,
+        actor.clear,
+        gl.UNSIGNED_INT,
+        (actor.m.indices.length - actor.clear) * 4,
+      );
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
+    }
     fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     submitted = performance.now();
     gl.flush();
@@ -4004,7 +5026,15 @@ function officeCPU(canvas, meshes, textures) {
       e2 = (ax - cx) / area;
     let line1 = (minX - cx) * d1 + (minY - cy) * e1,
       line2 = (minX - cx) * d2 + (minY - cy) * e2;
-    const map = kind === 11 ? maps[4] : kind <= 5 ? maps[kind - 1] : null;
+    if (kind === 14) return;
+    const map =
+      kind === 12
+        ? maps[1]
+        : kind === 11
+          ? maps[4]
+          : kind <= 5
+            ? maps[kind - 1]
+            : null;
     if (kind === 8) {
       r *= 1.45;
       g *= 1.34;
@@ -7285,7 +8315,7 @@ function stadiumLineup(scene, images) {
       indices: t,
       head,
       tex,
-    } = far ? people[id].far : people[id];
+    } = far ? people[id].far : dressed[id];
     const fabric = id >= 16 ? dressed[id].tex : tex;
     if (!bodySlots.has(fabric)) bodySlots.set(fabric, bodySlots.size);
     if (!kit) kit = id >= 5 && id <= 7 ? 6 : 0;
@@ -7314,9 +8344,13 @@ function stadiumLineup(scene, images) {
       data[p + 1] -= 0.044 * Math.min(1, Math.max(0, data[p + 1] * 2.35));
       const isHead = v[j + 4] >= 1,
         tile = isHead ? face : body;
-      data[p + 6] = ((tile % 8) + clamp(v[j + 3], 0.003, 0.997)) / 8;
-      data[p + 7] =
-        ((tile >> 3) + clamp(v[j + 4] - (isHead ? 1 : 0), 0.003, 0.997)) / 4;
+      const rim = v[j + 3] < 0;
+      // The stadium atlas has no frame material. Sample a dark patch
+      // of the suit for the same head-mounted geometry used in chats.
+      const u = rim ? 0.5 : v[j + 3],
+        r = rim ? 0.24 : v[j + 4] - (isHead ? 1 : 0);
+      data[p + 6] = ((tile % 8) + clamp(u, 0.003, 0.997)) / 8;
+      data[p + 7] = ((tile >> 3) + clamp(r, 0.003, 0.997)) / 4;
     }
     const indices = [];
     for (let j = 0; j < t.length; j += 3) {
@@ -7338,6 +8372,7 @@ function stadiumLineup(scene, images) {
         data[k + 5] += x * v - y * u;
       }
     }
+    if (!far) dressed[id].blendNormals(data, 12, 3);
     for (let p = 3; p < data.length; p += 12) {
       const length = Math.hypot(data[p], data[p + 1], data[p + 2]);
       if (length === 0) data[p + 1] = 1;

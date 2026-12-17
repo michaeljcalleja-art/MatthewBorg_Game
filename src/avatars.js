@@ -104,15 +104,14 @@ const Cast = (() => {
         const vertices = new Float32Array(file, offset + 8, n * 11);
         const indices = new Uint16Array(file, offset + 8 + n * 44, m);
         offset = (offset + 8 + n * 44 + m * 2 + 3) & ~3;
-        const hero = { vertices, indices, tex: bodies[body], head: heads[id] };
-        hero.far = lod(hero);
-        return hero;
+        return { vertices, indices, tex: bodies[body], head: heads[id] };
       },
     );
-    dressed = people.slice();
-    dressed[1] = fitSpectacles(people[1], info.head);
+    dressed = people.map(fitNeck);
     for (let i of [16, 17])
-      dressed[i] = { ...people[i], tex: officialKit(people[i].tex, i === 17) };
+      dressed[i].tex = officialKit(people[i].tex, i === 17, bodies[0]);
+    for (let i = 0; i < people.length; i++) people[i].far = lod(dressed[i]);
+    dressed[1] = fitSpectacles(dressed[1], info.head);
     for (const id of [1, 16, 17]) {
       const rig = dressed[id];
       rig.smooth = jointFilter(rig.vertices, rig.indices, 3);
@@ -257,6 +256,23 @@ const Cast = (() => {
       m = seatedTurn(m, start, stride, angle, speaker, frame);
       start = 0;
     }
+    // Rotate the rig's jaw, lower lip and tongue around their common
+    // pivot. The jaw skin and any textured stubble use the same weights.
+    if (fine && Look.cfg.motion && mouth) {
+      m = m.slice(start, start + stride);
+      start = 0;
+      const c = Math.cos(mouth * 9),
+        s = Math.sin(mouth * 9);
+      for (let bone = 8; bone <= 12; bone++) {
+        for (let j = bone * 12; j < (bone + 1) * 12; j += 4) {
+          const y = m[j + 1],
+            z = m[j + 2];
+          m[j + 1] = c * y + s * z;
+          m[j + 2] = c * z - s * y;
+          m[j + 3] += (y - m[j + 1]) * -0.02537 + (z - m[j + 2]) * 1.6177;
+        }
+      }
+    }
     for (let j = 0, p = 0; j < v.length; j += 11, p += 3) {
       let a = v[j],
         b = v[j + 1],
@@ -281,8 +297,6 @@ const Cast = (() => {
           if (blink) d += (1.687 - d) * 0.78;
           else if (b < -0.101) a += 0.0018 * Math.sin((frame >> 3) * 3 + id);
         }
-        if (d < 1.649 && d > 1.564 && Math.abs(a) < 0.042)
-          d -= mouth * Math.max(0, 1 - Math.abs(d - 1.61) * 20);
       }
       for (let l = j + 5; l < j + 11 && v[l + 1]; l += 2) {
         let k = start + v[l] * 12,
@@ -358,6 +372,7 @@ const Cast = (() => {
         normals[i + 2] += dz;
       }
     }
+    if (fine) dressed[id].blendNormals(normals);
     // Hand attachment for the referee’s card and Matthew’s bottle.
     const k = start + 56 * 12;
     let x = m[k] * -0.615 - m[k + 1] * 0.087 + m[k + 2] * 1.012 + m[k + 3],
@@ -539,10 +554,10 @@ const Cast = (() => {
               ) {
                 R = G = 27;
                 L = 41;
-              } else if (id === 4 || id === 9 || id === 12) {
-                R *= 0.81;
-                G *= 0.78;
-                L *= 0.73;
+              } else if (id === 9 || id === 12) {
+                R *= id === 9 ? 0.69 : 0.82;
+                G *= id === 9 ? 0.65 : 0.79;
+                L *= id === 9 ? 0.6 : 0.73;
               }
             } else if (id >= 5 && id <= 7 && V < 1) {
               if ((U < 0.33 || U > 0.67) && V < 0.44) {
@@ -566,47 +581,10 @@ const Cast = (() => {
                   L *= 0.94;
                 }
               } else if (id !== 5 && V > 0.8 && R > G + 10) {
-                R *= 1.32;
-                G *= 1.46;
-                L *= 1.55;
+                R *= 1.21;
+                G *= 1.26;
+                L *= 1.39;
               }
-            }
-            if (id >= 16 && scale <= 62 && V < 1 && R > G * 1.81 && G < 108) {
-              const v = R / 158;
-              if (id === 16) {
-                R = 23 * v;
-                G = 28 * v;
-                L = 32 * v;
-              } else {
-                R = 14 * v;
-                G = 97 * v;
-                L = 181 * v;
-              }
-              if (
-                U > 0.535 &&
-                U < 0.559 &&
-                V > 0.577 &&
-                V < 0.615 &&
-                Math.abs(U - 0.547) < Math.min(0.012, (0.616 - V) * 0.72)
-              ) {
-                R = 246;
-                G = 228;
-                L = 196;
-                if (V > 0.582 && V < 0.606 && Math.abs(U - 0.547) < 0.008) {
-                  R = 239;
-                  G = 91;
-                  L = 16;
-                }
-              }
-            }
-            if (
-              id === 17 &&
-              V < 1 &&
-              (V < 0.44 || (U > 0.292 && U < 0.707 && V > 0.89))
-            ) {
-              R *= 0.49;
-              G *= 0.52;
-              L *= 0.61;
             }
             if (id === 16 && V >= 1 && v[A * 11 + 2] > 1.745 && R > 63) {
               const hair = Math.max(0.24, 1 - (v[A * 11 + 2] - 1.745) * 25);

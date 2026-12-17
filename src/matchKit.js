@@ -1,7 +1,8 @@
-function shortSleeves(tex) {
+function shortSleeves(tex, arms) {
   let polo = new Uint8ClampedArray(tex);
   // The original shirt has one rolled sleeve and one long sleeve.
-  // Project the bare arm swatch onto both forearms at the same cuff line.
+  // The athlete's matching arm UVs carry full-length bare forearms.
+  // Leave the wristbands, individual finger charts and boot islands alone.
   for (let y = 640; y < 866; y++)
     for (let x = 0; x < 1024; x++) {
       const p = (y * 1024 + x) * 4;
@@ -13,12 +14,14 @@ function shortSleeves(tex) {
       if (y > 709 && r <= g && g > 0) continue;
       if (left || (right && (y <= 850 || r > g * 1.6))) {
         if (left && y >= 829) continue;
-        const u = Math.max(42, Math.min(236, left ? x : 1024 - x));
-        const v = 746 + Math.round(0.337 * (y - 640));
-        const src = (v * 1024 + u) * 4;
+        const u = Math.max(41, Math.min(232, left ? x : 1023 - x));
+        const v = arms ? y : 746 + Math.round(0.337 * (y - 640));
+        const src = (v * 1024 + (arms && !left ? 1023 - u : u)) * 4;
         for (let i = 0; i < 3; i++)
           polo[p + i] =
-            tex[src + i] * (0.87 + Math.min(1, (y - 639) / 18) * 0.13);
+            (arms || tex)[src + i] *
+            (arms ? 0.93 : 1) *
+            (0.87 + Math.min(1, (y - 639) / 18) * 0.13);
       }
     }
   return polo;
@@ -72,12 +75,12 @@ function poloCollar(c, coach = false) {
 }
 // The two officials share the cut of the shirt but have different fabric,
 // finishes and insignia. Draw the embroidery in UV space once at load.
-function officialKit(tex, coach) {
+function officialKit(tex, coach, arms) {
   const n = 1024,
     canvas = document.createElement("canvas");
   canvas.width = canvas.height = n;
   const c = canvas.getContext("2d", { willReadFrequently: true });
-  const buf = new ImageData(shortSleeves(tex), n),
+  const buf = new ImageData(shortSleeves(tex, arms), n),
     a = buf.data;
   for (let y = 0; y < n; y++)
     for (let x = 0; x < n; x++) {
@@ -96,9 +99,9 @@ function officialKit(tex, coach) {
         a[i + 1] = (coach ? 94 : 30) * rib * f;
         a[i + 2] = (coach ? 177 : 35) * rib * f;
       } else if (sleeves && y >= 640 && r > g * 1.06) {
-        a[i] *= coach ? 0.976 : 0.94;
-        a[i + 1] *= coach ? 0.85 : 0.78;
-        a[i + 2] *= coach ? 0.79 : 0.69;
+        a[i] *= coach ? 0.95 : 0.98;
+        a[i + 1] *= coach ? 0.84 : 0.88;
+        a[i + 2] *= coach ? 0.77 : 0.79;
       } else if (y < 437 || (!sleeves && y > 920)) {
         const l = 0.25 * r + 0.57 * g + 0.18 * b;
         a[i] = l * (coach ? 0.36 : 0.52);
@@ -234,4 +237,139 @@ function jointFilter(v, tri, spacing, president = false) {
     for (const { p } of smooth)
       for (let d = 0; d < 3; d++) data[p + d] = dest[i++];
   };
+}
+
+// Some kit swaps pair different neck and shirt openings. Keep the two UV
+// charts and fit the lower neck to the collar before any pose is sampled.
+// The winding is monotone around the neck. Use the smaller ring's count,
+// interpolating the surplus points on straight edges of the shared polygon.
+function fitNeck(source) {
+  const { vertices: v, indices: t } = source;
+  const points = new Map(),
+    ids = new Int32Array(v.length / 11);
+  const corners = [null];
+  for (let j = 0; j < v.length; j += 11) {
+    if (v[j + 2] < 1.39 || v[j + 2] > 1.65 || Math.abs(v[j]) > 0.145) continue;
+    const key = [v[j], v[j + 1], v[j + 2], v[j + 4] >= 1].join("/");
+    if (!points.has(key)) points.set(key, corners.push([]) - 1);
+    const id = (ids[j / 11] = points.get(key));
+    corners[id].push(j / 11);
+  }
+  const boundary = new Map();
+  for (let i = 0; i < t.length; i += 3) {
+    for (let d = 0; d < 3; d++) {
+      const a = ids[t[i + d]],
+        b = ids[t[i + ((d + 1) % 3)]];
+      if (!a || !b || a === b) continue;
+      const key = Math.min(a, b) * corners.length + Math.max(a, b);
+      if (boundary.has(key)) boundary.delete(key);
+      else boundary.set(key, a);
+    }
+  }
+  const rings = [[], []];
+  for (const id of boundary.values()) {
+    const group = corners[id],
+      j = group[0] * 11;
+    const a = Math.atan2(v[j], -v[j + 1]);
+    rings[+(v[j + 4] >= 1)].push({
+      group,
+      j,
+      theta: a < -0.001 ? a + 2 * Math.PI : a,
+    });
+  }
+  for (const ring of rings) ring.sort((a, b) => a.theta - b.theta);
+  const [body, head] = rings;
+  if (!body.length || !head.length) return { ...source, blendNormals() {} };
+  const size = Math.min(body.length, head.length);
+  const step = (ring, i) => Math.round((i * ring.length) / size);
+  const vertices = v.slice(),
+    smooth = [];
+  // Only the suit's flattened neckline uses the tall folded UV cap.
+  const mixed = head.length === 28;
+  // Identical weights keep every edge subdivision collinear after skinning.
+  const weights = mixed ? [3, 0.84, 4, 0.16, 0, 0] : [3, 1, 0, 0, 0, 0];
+  const anchor = (i, k) => {
+    const x = v[body[step(body, i % size)].j + k],
+      y = v[head[step(head, i % size)].j + k];
+    const shirt = mixed ? 0.7 : 0.9;
+    return x * shirt + y * (1 - shirt);
+  };
+  for (let i = 0; i < size; i++) {
+    smooth.push([...body[step(body, i)].group, ...head[step(head, i)].group]);
+    for (const ring of rings) {
+      const start = step(ring, i),
+        end = step(ring, i + 1);
+      for (let j = start; j < end; j++) {
+        const f = (j - start) / (end - start);
+        for (const p of ring[j].group) {
+          for (let k = 0; k < 3; k++)
+            vertices[p * 11 + k] =
+              (1 - f) * anchor(i, k) + f * anchor(i + 1, k);
+          vertices.set(weights, p * 11 + 5);
+        }
+      }
+    }
+  }
+  // Relax the displacement over several edge rings. This avoids
+  // folding a stiff neck backwards into a high shirt collar.
+  const fixed = new Set([...rings[0], ...rings[1]].map((row) => row.group));
+  for (const group of corners) {
+    if (!group || fixed.has(group)) continue;
+    const j = group[0] * 11;
+    const ring = rings[+(v[j + 4] >= 1)];
+    let sum = 0,
+      x = 0,
+      y = 0,
+      z = 0;
+    for (const a of ring) {
+      const k = a.j,
+        dx = v[k] - v[j],
+        dy = v[k + 1] - v[j + 1],
+        dz = v[k + 2] - v[j + 2];
+      const r2 = (dx * dx + dy * dy + dz * dz) / 0.0049;
+      if (r2 >= 1) continue;
+      const weight = (1 - r2) ** 2 / (r2 + 0.012);
+      sum += weight;
+      x += weight * (vertices[k] - v[k]);
+      y += weight * (vertices[k + 1] - v[k + 1]);
+      z += weight * (vertices[k + 2] - v[k + 2]);
+    }
+    const free =
+      v[j + 4] >= 1
+        ? Math.max(
+            0,
+            Math.min(
+              1,
+              mixed ? (1.57 - v[j + 2]) * 25 : (1.59 - v[j + 2]) * 20,
+            ),
+          )
+        : 1;
+    const f = free / (sum + 1.5);
+    for (const p of group) {
+      vertices[11 * p] += x * f;
+      vertices[11 * p + 1] += y * f;
+      vertices[11 * p + 2] += z * f;
+    }
+  }
+  function blendNormals(normals, stride = 3, offset = 0) {
+    for (const seam of smooth) {
+      let x = 0,
+        y = 0,
+        z = 0;
+      for (const index of seam) {
+        const p = index * stride + offset;
+        x += normals[p];
+        y += normals[p + 1];
+        z += normals[p + 2];
+      }
+      const inv = 1 / (Math.sqrt(x * x + y * y + z * z) || 1);
+      for (const index of seam) {
+        const p = index * stride + offset;
+        normals[p] = x * inv;
+        normals[p + 1] = y * inv;
+        normals[p + 2] = z * inv;
+      }
+    }
+  }
+  return { ...source, vertices, blendNormals };
 }

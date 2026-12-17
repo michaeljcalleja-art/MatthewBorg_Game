@@ -84,7 +84,7 @@ function stadiumLineup(scene, images) {
       indices: t,
       head,
       tex,
-    } = far ? people[id].far : people[id];
+    } = far ? people[id].far : dressed[id];
     const fabric = id >= 16 ? dressed[id].tex : tex;
     if (!bodySlots.has(fabric)) bodySlots.set(fabric, bodySlots.size);
     if (!kit) kit = id >= 5 && id <= 7 ? 6 : 0;
@@ -113,9 +113,13 @@ function stadiumLineup(scene, images) {
       data[p + 1] -= 0.044 * Math.min(1, Math.max(0, data[p + 1] * 2.35));
       const isHead = v[j + 4] >= 1,
         tile = isHead ? face : body;
-      data[p + 6] = ((tile % 8) + clamp(v[j + 3], 0.003, 0.997)) / 8;
-      data[p + 7] =
-        ((tile >> 3) + clamp(v[j + 4] - (isHead ? 1 : 0), 0.003, 0.997)) / 4;
+      const rim = v[j + 3] < 0;
+      // The stadium atlas has no frame material. Sample a dark patch
+      // of the suit for the same head-mounted geometry used in chats.
+      const u = rim ? 0.5 : v[j + 3],
+        r = rim ? 0.24 : v[j + 4] - (isHead ? 1 : 0);
+      data[p + 6] = ((tile % 8) + clamp(u, 0.003, 0.997)) / 8;
+      data[p + 7] = ((tile >> 3) + clamp(r, 0.003, 0.997)) / 4;
     }
     const indices = [];
     for (let j = 0; j < t.length; j += 3) {
@@ -137,6 +141,7 @@ function stadiumLineup(scene, images) {
         data[k + 5] += x * v - y * u;
       }
     }
+    if (!far) dressed[id].blendNormals(data, 12, 3);
     for (let p = 3; p < data.length; p += 12) {
       const length = Math.hypot(data[p], data[p + 1], data[p + 2]);
       if (length === 0) data[p + 1] = 1;
