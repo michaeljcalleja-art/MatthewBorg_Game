@@ -44,3 +44,10 @@ Groups in every pass
 - Drama — a cropped forearm in the fall, a rigid final pose and an overlong slide.
 - Exit — brief reaction, a fixed camera, no reverse angle.
 - Reassigned several bodies and keeper kits, linked ball, crowd and net cues to the existing scoring schedule, eased selected upper-body gestures, widened the fall buffer and added ground contact and partial recovery. Preserved the official match timeline. The fall is a keyframed animation.
+
+## 6 · Cameras
+- Bench — cropped outer people, rain inside and slightly aggressive blur.
+- Field — referee in front of Matthew, bright grass flecks at night and dim stands.
+- Drama — a rigid background, sharp cut into the coach exchange and edge cropping on narrow screens.
+- Exit — static architecture, a very dark interior and the single walking angle.
+- Reduced portrait magnification and focus filtering, kept rain outside the shelter, applied the night falloff to tufts, added roof lights and shifted the referee clear of the player. The shoulder of the foreground listener is intentionally at the edge of the coach shot. 390 × 844, rainy Low and night High test renders were also reviewed.

@@ -59,8 +59,8 @@ const Look=(()=>{
   const dark=cfg.preset==="night", wet=cfg.preset==="rain";
   c.save();
   let shade=c.createLinearGradient(0,0,0,h);
-  shade.addColorStop(0,dark?"#02132ac4":wet?"#23375387":cfg.preset==="cloud"?"#a5b8ca68":"#35192c12");
-  shade.addColorStop(.48,dark?"#1326443d":"#061b2900");
+  shade.addColorStop(0,dark?"#02132a81":wet?"#23375387":cfg.preset==="cloud"?"#a5b8ca68":"#35192c12");
+  shade.addColorStop(.48,dark?"#13264428":"#061b2900");
   shade.addColorStop(1,"#00132c29");
   c.fillStyle=shade;c.fillRect(0,0,w,h);
   c.restore()

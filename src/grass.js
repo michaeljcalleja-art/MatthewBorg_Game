@@ -66,7 +66,7 @@ function Sward(_,blade,rough,side){
         const length=(strength*(2+(patch&3)))|0;
         for(let t=1;t<=length;t++){
           let l=j-4*(t*w-(t>>2));
-          p[l]=r+val;p[l+1]=g+val+6;p[l+2]=b+val*.54;
+          p[l]=(r+val)*fade;p[l+1]=(g+val+4)*fade;p[l+2]=b+val*.54+(wet?20:0);
         }
       }
       p[j+3]=255

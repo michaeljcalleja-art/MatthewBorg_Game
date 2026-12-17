@@ -9,7 +9,8 @@ function pitch() {
     i.src = src;
     return i;
   };
-  const venueArt=Arena(load);
+  const lens=Lens(),venueArt=Arena(load);
+  let highCamera=false;
   const bench = load("bench.jpg"),
     tunnel = load("tunnel.webp");
   for (const name of ["office", "reply", "warning"]) load(name + ".webp");
@@ -426,9 +427,17 @@ function pitch() {
     phase += dt * speed;
     cx = x;
     dist = orbit ? (narrow ? 5.95 : 5.56) : narrow ? 5.6 : 5.16;
+    const high=(Look.cfg.gantry||typeof capture!=="undefined"&&capture.scene==="gantry")&&!seatedHere&&!sc&&!orbit&&!close;
+    if(high!==highCamera){highCamera=high;lastX=NaN}
+    F=focal(narrow?28:24,W,H);
+    if(!narrow)F=Math.min(F,1.2*H);
     cz = z + dist;
     horizon = H * (narrow ? 0.362 : 0.306);
     cy = narrow ? 2.95 : 2.67;
+    if(high){
+      dist=narrow?23:40;cz=z+dist;F=narrow?focal(33,W,H):Math.min(H*2.02,focal(41,W,H));
+      cy=narrow?15.2:16.1;horizon=H*(narrow?.17:.045)
+    }
     const tx = x + delta(g.tx, g.x),
       tz = g.tz;
     if (!seatedHere || orbit) {
@@ -453,6 +462,19 @@ function pitch() {
            venueArt.stand(c,w,bh,g.venue,t,g,i%2!==0)
           }
           c.restore();
+        }
+      }
+      lens.air(c,W,edge,t);
+      if(Look.light.lamps&&Look.cfg.extras){
+        const y=edge-bh*(g.venue?.36:.314);
+        for(let x of [W*.17,W*.83]){
+          if(y<0)continue;
+          c.save();c.shadowBlur=14;c.shadowColor="#c6e2ff";c.fillStyle="#e0f5ff";
+          for(let col=-4;col<=4;col++){
+           c.fillRect(x+col*W*.006,y,W*.004,H*.005);
+           c.fillRect(x+col*W*.006,y+H*.007,W*.004,H*.005)
+          }
+          c.restore()
         }
       }
       turf();
@@ -553,7 +575,7 @@ function pitch() {
       }
       if (sc) {
         actors.sort((a, b) => a.z - b.z).forEach(actor);
-        incidentShot(c, W, H, sc);
+        lens.background(c,W,H,1.65);incidentShot(c, W, H, sc);
         return;
       }
       castList.forEach(([name, u, v, id, kit, clip], i) => {
@@ -563,7 +585,8 @@ function pitch() {
           (clip === "sit" && z < 2.2 && !orbit)
         )
           return;
-        let a = i === 11 ? 1.7 + Math.sin(t * 0.8) * 1.35 : sideAt(u)[1];
+        let a=i===11?1.7+Math.sin(t*.8)*1.35:sideAt(u)[1];
+        if(i===11&&Math.abs(a-x)<.91)a=x+.92;
         actors.push({
           x: a,
           z: v,
@@ -623,10 +646,13 @@ function pitch() {
     if (close) {
       // Reverse angle facing the bench, with a closer lens for conversations.
       let chatting = g.chat !== null;
-      let k = Math.min(H * (chatting ? 0.4 : 0.39), W * 0.49),
+      const closeF=focal(chatting?67:52,W,H);
+      let k=Math.min(closeF/(chatting?7.2:6.65),H*(chatting?.453:.402),W*(chatting?.51:.385)),
         base = H * (chatting ? 0.88 : 0.84);
       if (narrow) base = H * (chatting ? 0.625 : 0.762);
-      if (seatedHere && chatting) base -= H * 0.035;
+      if(seatedHere&&chatting)base-=H*.018;
+      if(chatting&&!seatedHere){k=Math.min(k,H*.37);base=H*(narrow?.62:.884)}
+      if(chatting&&Look.cfg.cinema){k*=1+.021*(1-Math.exp(-g.sceneTime*.9));base+=k*.009*Math.sin(g.sceneTime*1.6)}
       if (seatedHere) {
         let width = 6.96 * k,
           height = width / 3;
@@ -667,6 +693,7 @@ function pitch() {
             Cast.draw(c,px,base,k,a[3],seatPose(group[j]),benchClock(group[j],t),right?.26:-.26,a[4],.03)
           }
         }
+        lens.background(c,W,H,1.34);
         let p = castList[g.chat],
           space = seatedHere ? k * 0.425 : Math.min(W * 0.219, k * 0.63);
         Cast.draw(
@@ -705,6 +732,7 @@ function pitch() {
           p[4],
           0.03,p[6],
         );
+        if(!seatedHere)lens.breath(c,W/2+(g.answered?-1:1)*(space-.09*k),base-1.6*k,k,g.answered?1:-1,g.sceneTime);
       } else {
         for (let i of benchCrew) {
           let p = castList[i];
@@ -744,7 +772,11 @@ function pitch() {
       markTarget(g, p[0], p[1], a);
     }
   }
-  return (g,dt,speed,angle)=>{scene(g,dt,speed,angle);Look.tint(c,W,H,g.t)};
+  return (g,dt,speed,angle)=>{
+    scene(g,dt,speed,angle);
+    Look.tint(c,W,H,g.t);
+    lens.outdoors(c,W,H,g.t+(g.scene?.t||0)+(g.chat===null?0:g.sceneTime),g.sitting&&!g.view&&(g.chat===null||benchCrew.includes(g.chat))||g.scene?.id==="exit"&&g.scene.t>=tunnelStart);
+  };
 }
 function markTarget(g, left, top, direction) {
   let m = $("marker"),

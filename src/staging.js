@@ -11,7 +11,7 @@ function vignette(c, W, H, amount) {
 }
 function throughTunnel(c, W, H, t, tunnel,art) {
   const u = clamp(t / 4.45, 0, 1);
-  const h = Math.max(H, (W * 9) / 16),
+  const h = Math.max(H, (W * 9) / 16)*(Look.cfg.cinema?1+u*.095:1),
     w = (h * 16) / 9;
   c.fillStyle = "#0d0f15";
   c.fillRect(0, 0, W, H);
@@ -74,7 +74,7 @@ function incidentShot(c, W, H, scene) {
   const { id, t } = scene,
     k = Math.min(
       W * (id === "trip" || id === "kick" || id === "throw" ? 0.237 : 0.297),
-      H * 0.293,
+      H * 0.293*(Look.cfg.cinema?1+.042*clamp(t/3,0,1):1),
     ),
     base = H * (W < H ? 0.645 : 0.783);
   const ramp = (start, end) => clamp((t - start) / (end - start), 0, 1);
@@ -115,8 +115,15 @@ function incidentShot(c, W, H, scene) {
   if (id === "exit") {
     if(t>=1.78){
       let matt=t>=3.7&&t<4.96;
-      person(1,0,-.58,.04,1.19,matt?"argue":"glare",t-1.78);
-      person(17,0,.59,-.03,-1.2,matt?"idle":"argue",t-1.76);
+      if(Look.cfg.cinema){
+       let near=Math.min(H*.44,W*.47)*(1+.025*Math.sin((t-1.78)*1.1)),base=H*(W<H?.7:1.01);
+       let a=matt?1:-1;
+       Cast.draw(c,W*.5-a*near*.29,base,near,matt?1:17,"argue",t-1.78,.76*a,0,.032);
+       Cast.draw(c,W*.5+a*near*.72,base+near*.57,near*1.28,matt?17:1,"idle",t,-2.43*a,0,.032)
+      }else{
+       person(1,0,-.58,.04,1.19,matt?"argue":"glare",t-1.78);
+       person(17,0,.59,-.03,-1.2,matt?"idle":"argue",t-1.76)
+      }
       vignette(c,W,H,.62);return
     }
     person(1, 0, -0.64, 0, right, t < 1.5 ? "argue" : "glare", t + 0.65);
