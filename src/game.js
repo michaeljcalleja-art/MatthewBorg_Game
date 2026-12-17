@@ -257,7 +257,12 @@ function pauseGame() {
     resume,
     true,
   );
- if(typeof Look!=="undefined"){let b=document.createElement("button");b.textContent="Graphics settings";b.onclick=Look.panel;$("back").before(b)}
+  if (typeof Look !== "undefined") {
+    let b = document.createElement("button");
+    b.textContent = "Graphics settings";
+    b.onclick = Look.panel;
+    $("back").before(b);
+  }
 }
 $("pause").onclick = pauseGame;
 function reset() {
@@ -419,7 +424,7 @@ function step(dt) {
   let a = incidents[g.next];
   if (a && g.t >= a[0]) {
     g.next++;
-    if(g.goals!==a[1])g.lastGoal=g.t;
+    if (g.goals !== a[1]) g.lastGoal = g.t;
     g.goals = a[1];
     g.story = a[2];
     g.rage += g.t < 60 ? 16 : 23;
@@ -428,8 +433,10 @@ function step(dt) {
         g.next === 10
           ? 5
           : g.next >= 5
-            ? (g.cards||g.ref>40?24:[4,6,23,24,25,29][Math.floor(Math.random()*6)])
-            : [3,11,23,24,12,15][Math.floor(Math.random()*6)],
+            ? g.cards || g.ref > 40
+              ? 24
+              : [4, 6, 23, 24, 25, 29][Math.floor(Math.random() * 6)]
+            : [3, 11, 23, 24, 12, 15][Math.floor(Math.random() * 6)],
       );
       return;
     }
@@ -490,7 +497,7 @@ function step(dt) {
   let label = g.sitting ? "Stand · E" : "Sit · E";
   if ($("sit").textContent !== label) $("sit").textContent = label;
   $("talk").disabled = $("squad").disabled = g.booking > 0;
-  $("squad").hidden=false;
+  $("squad").hidden = false;
   $("mischief").disabled = g.cool > 0 || g.booking > 0;
   let destination =
     g.route === null
@@ -560,7 +567,11 @@ function step(dt) {
         ? "Ref watching · Stay calm"
         : "Ref looking away · Safe to clap") +
     "</small><br>" +
-    (g.booking>0?"Liam · Matt! My players are watching you. Sit down.":g.cool>1.5&&g.ref>25?"Liam · Pack it in. I’m trying to make a change.":g.story);
+    (g.booking > 0
+      ? "Liam · Matt! My players are watching you. Sit down."
+      : g.cool > 1.5 && g.ref > 25
+        ? "Liam · Pack it in. I’m trying to make a change."
+        : g.story);
   if (notice !== g.notice) {
     $("event").innerHTML = notice;
     g.notice = notice;

@@ -1,29 +1,60 @@
 // Touchline camera. Coordinates in metres, with the touchline at z = -1.
 function pitch() {
   const canvas = document.createElement("canvas"),
-    c = canvas.getContext("2d", { alpha: false });
+    screen = canvas.getContext("2d", { alpha: false }),
+    still = document.createElement("canvas"),
+    grounding = still.getContext("2d", { alpha: false });
+  let c = screen,
+    previousPlate = "",
+    loaded = 0;
+  // Rebuild static architecture only if the lens, scene or source changes.
+  // Scrolling, wind and reactions advance independently of skeletal animation.
+  function plate(key, paint) {
+    key = key.join("/") + "/" + loaded;
+    if (previousPlate !== key) {
+      c = grounding;
+      try {
+        paint();
+        previousPlate = key;
+      } finally {
+        c = screen;
+      }
+    }
+    c.save();
+    c.resetTransform();
+    c.drawImage(still, 0, 0);
+    c.restore();
+  }
+  canvas.id = "pitch";
   $("game").prepend(canvas);
   wireView(canvas);
   const load = (src) => {
     let i = new Image();
+    i.onload = () => loaded++;
     i.src = src;
     return i;
   };
-  const lens=Lens(),venueArt=Arena(load);
-  let highCamera=false;
-  const bench = load("bench.jpg"),
+  const lens = Lens(),
+    venueArt = Arena(load);
+  let highCamera = false;
+  const bench = load("bench.jpg");
+  let tunnel;
+  function afterCard() {
+    if (tunnel) return;
     tunnel = load("tunnel.webp");
-  for (const name of ["office", "reply", "warning"]) load(name + ".webp");
+    for (const name of ["office", "reply", "warning"]) load(name + ".webp");
+  }
   let yaw = 0,
     co = 1,
     si = 0,
     dist = 5,
     lastYaw;
-  const skies = [0, 1].map((i) => load("ground" + i + ".jpg")),
-    grass = load("leaf.webp"), soil=load("field.webp");
+  const skies = [],
+    grass = load("leaf.webp"),
+    soil = load("field.webp");
   let side = 0,
     half = 52;
-  let layer, buffer, pixels, lastX, lastZ, map, painted;
+  let layer, buffer, lastX, lastZ, map, painted;
   let W,
     H,
     F,
@@ -39,10 +70,16 @@ function pitch() {
     W = innerWidth;
     H = innerHeight;
     ratio = Math.min(1.5, devicePixelRatio, Math.sqrt(2250000 / (W * H)));
-    ratio*=Look.ratio;canvas.width = Math.round(W * ratio);
+    ratio = Math.min(1.65, ratio * Look.ratio);
+    canvas.width = Math.round(W * ratio);
     canvas.height = Math.round(H * ratio);
+    previousPlate = "";
+    still.width = canvas.width;
+    still.height = canvas.height;
+    grounding.setTransform(ratio, 0, 0, ratio, 0, 0);
     c.setTransform(ratio, 0, 0, ratio, 0, 0);
-    c.imageSmoothingQuality=Look.q>1?"high":"medium"; F = H * (W < H ? 0.78 : 1.02);
+    c.imageSmoothingQuality = Look.q === 3 ? "medium" : "low";
+    F = H * (W < H ? 0.78 : 1.02);
     cy = W < H ? 3.25 : 2.94;
     horizon = H * (W < H ? 0.353 : 0.322);
   }
@@ -88,7 +125,7 @@ function pitch() {
     c.fillStyle = color;
     c.fill();
   }
-  function line(x, z, u, v, w = 0.085, col = painted||"#ffffffdf") {
+  function line(x, z, u, v, w = 0.085, col = painted || "#ffffffdf") {
     let len = Math.hypot(u - x, v - z),
       a = ((v - z) * w) / (2 * len),
       b = ((x - u) * w) / (2 * len);
@@ -142,25 +179,46 @@ function pitch() {
     grad.addColorStop(1, "#314c20");
     c.fillStyle = grad;
     c.fillRect(0, edge - 1, W, H);
-    if (grass.naturalWidth && soil.naturalWidth){
-     if(!map || map.version!==Look.serial){
-      map=Sward(ground,grass,soil,side);
-      painted=c.createPattern(map.paint,"repeat")
-     }
-     if(!layer){
-       layer=document.createElement("canvas");
-       layer.width=Math.min([620,800,1240,1710][Look.q],W);
-       layer.height=Math.min([340,450,660,900][Look.q],Math.ceil(H-horizon));
-       ground=layer.getContext("2d");
-       buffer=ground.createImageData(layer.width,layer.height);
-       lastX=NaN
-     }
-     if(lastX!==cx||lastZ!==cz||lastYaw!==yaw||map.side!==side){
-       map.draw(buffer,cx,cz,cy,dist,F,W,H,horizon,co,si,side);
-       ground.putImageData(buffer,0,0);
-       lastX=cx;lastZ=cz;lastYaw=yaw
-     }
-     let y=layer.height*(edge-horizon)/(H-horizon);c.drawImage(layer,0,y,layer.width,layer.height-y,0,edge-1,W,H-edge+1);
+    if (grass.naturalWidth && soil.naturalWidth) {
+      if (!map || map.version !== Look.serial) {
+        map = Sward(grass, soil, side);
+        painted = c.createPattern(map.paint, "repeat");
+      }
+      if (!layer) {
+        layer = document.createElement("canvas");
+        layer.width = Math.min([620, 800, 1240, 1710][Look.q], W);
+        layer.height = Math.min(
+          [340, 450, 660, 900][Look.q],
+          Math.ceil(H - horizon),
+        );
+        ground = layer.getContext("2d");
+        buffer = ground.createImageData(layer.width, layer.height);
+        lastX = NaN;
+      }
+      if (
+        lastX !== cx ||
+        lastZ !== cz ||
+        lastYaw !== yaw ||
+        map.side !== side
+      ) {
+        map.draw(buffer, cx, cz, cy, dist, F, W, H, horizon, co, si, side);
+        ground.putImageData(buffer, 0, 0);
+        lastX = cx;
+        lastZ = cz;
+        lastYaw = yaw;
+      }
+      let y = (layer.height * (edge - horizon)) / (H - horizon);
+      c.drawImage(
+        layer,
+        0,
+        y,
+        layer.width,
+        layer.height - y,
+        0,
+        edge - 1,
+        W,
+        H - edge + 1,
+      );
     }
     let far = half === 52 ? -67 : -105;
     line(-half, -1, half, -1, 0.11);
@@ -201,12 +259,19 @@ function pitch() {
       for (let i = 0; i < 5; i += 0.65)
         for (let x of [-9.075, 9.925]) line(x, i, x, i + 0.38, 0.081);
     }
-   if(Look.cfg.detail){
-     for(let z of [5.36,5.49])line(-half,z,half,z,.065,"#394839");
-     for(let x=-half;x<half;x+=.22)if(depth(x,5.43)>.35)line(x,5.35,x,5.5,.055,"#c5c6b7b9");
-     for(let i=-half+3;i<half;i+=16){
-       circle(i,-.18,.087,"#142619aa");circle(i,-.18,.062,"#63783d");circle(i,-.18,.029,"#192119");
-     }
+    if (Look.cfg.detail) {
+      for (let z of [5.36, 5.49]) line(-half, z, half, z, 0.065, "#394839");
+      for (let x = -half; x < half; x += 0.22)
+        if (depth(x, 5.43) > 1.1) {
+          const point = project(x, 0, 5.43);
+          if (point[0] > -15 && point[0] < W + 15 && point[1] < H + 10)
+            line(x, 5.35, x, 5.5, 0.055, "#c5c6b7b9");
+        }
+      for (let i = -half + 3; i < half; i += 16) {
+        circle(i, -0.18, 0.087, "#142619aa");
+        circle(i, -0.18, 0.062, "#63783d");
+        circle(i, -0.18, 0.029, "#192119");
+      }
     }
   }
   function segment(a, b, color, width) {
@@ -231,25 +296,40 @@ function pitch() {
   }
   function goal(x, z, dir) {
     let center = project(x, 0, z);
-    if (center[0] < -W || center[0] > W * 2) return;
+    if (
+      center[0] < -center[2] * 5 ||
+      center[0] > W + center[2] * 5 ||
+      depth(x, z) < -4
+    )
+      return;
     function pt(u, y, d) {
       return dir ? [x + d * dir, y, z + u] : [x + u, y, z + d];
     }
-    let width = Math.max(1.2,center[2]*.09);
-    let flutter=.16*Math.sin(g.t*13)*Math.max(0,1-(g.t-(g.lastGoal??-2)))*(dir===1&&side===0||side===1&&!dir?1:0);
-    for (let i = -3.66; i < 3.7; i += 0.19)
-      {
-       let mid=pt(i,1.13,1.44+.09*Math.cos(i*.43)+flutter);
-       segment(pt(i,0,1.6),mid,"#ffffff70",.73);
-       segment(mid,pt(i,2.44,1),"#ffffff70",.73);
-       segment(pt(i,2.44,1),pt(i,2.44,0),"#ffffff63",.73);
+    let width = Math.max(1.2, center[2] * 0.09);
+    let flutter =
+      0.16 *
+      Math.sin(g.t * 13) *
+      Math.max(0, 1 - (g.t - (g.lastGoal ?? -2))) *
+      ((dir === 1 && side === 0) || (side === 1 && !dir) ? 1 : 0);
+    for (let i = -3.66; i < 3.7; i += Look.q < 2 ? 0.33 : 0.19) {
+      let mid = pt(i, 1.13, 1.44 + 0.09 * Math.cos(i * 0.43) + flutter);
+      segment(pt(i, 0, 1.6), mid, "#ffffff70", 0.73);
+      segment(mid, pt(i, 2.44, 1), "#ffffff70", 0.73);
+      segment(pt(i, 2.44, 1), pt(i, 2.44, 0), "#ffffff63", 0.73);
+    }
+    for (let i = 0; i <= 2.45; i += Look.q < 2 ? 0.31 : 0.16)
+      for (let j = 0; j < 8; j++) {
+        let a = -3.66 + 0.915 * j;
+        const net = (u) =>
+          pt(
+            u,
+            i,
+            1.6 -
+              i * 0.246 +
+              (0.23 + 0.09 * Math.cos(u * 0.43) + flutter) * Math.sin(i * 1.29),
+          );
+        segment(net(a), net(a + 0.915), "#ffffff63", 0.73);
       }
-    for (let i = 0; i <= 2.45; i += 0.16)
-     for(let j=0;j<8;j++){
-       let a=-3.66+.915*j;
-       const net=u=>pt(u,i,1.6-i*.246+(.23+.09*Math.cos(u*.43)+flutter)*Math.sin(i*1.29));
-       segment(net(a),net(a+.915),"#ffffff63",.73)
-     }
     for (let s of [-3.66, 3.66]) {
       segment(pt(s, 0, 0), pt(s, 2.44, 0), "#fcfff9", width);
       segment(pt(s, 2.44, 0), pt(s, 2.44, 1), "#fff", width * 0.5);
@@ -364,7 +444,12 @@ function pitch() {
     c.save();
     c.translate(px, py);
     c.scale(k, k);
-    if(id===-1){c.fillStyle="#0716165a";c.beginPath();c.ellipse(.01,0,.155,.042,0,0,7);c.fill()}
+    if (id === -1) {
+      c.fillStyle = "#0716165a";
+      c.beginPath();
+      c.ellipse(0.01, 0, 0.155, 0.042, 0, 0, 7);
+      c.fill();
+    }
     c.translate(0, -lift);
     if (id === -1) {
       let grad = c.createRadialGradient(-0.04, -0.05, 0, 0, 0, 0.11);
@@ -374,13 +459,22 @@ function pitch() {
       c.beginPath();
       c.arc(0, 0, 0.11, 0, 7);
       c.fill();
-      c.rotate(time*7);
-      c.strokeStyle="#263352aa";c.lineWidth=.004;
-      c.beginPath();c.arc(0,0,.053,0,7);c.stroke();
+      c.rotate(time * 7);
+      c.strokeStyle = "#263352aa";
+      c.lineWidth = 0.004;
+      c.beginPath();
+      c.arc(0, 0, 0.053, 0, 7);
+      c.stroke();
       c.fillStyle = "#162239";
       for (let i = 0; i < 5; i++) {
         c.rotate(1.257);
-        c.beginPath();for(let n=0;n<5;n++)c.lineTo(Math.sin(n*1.2566)*.024,.074+Math.cos(n*1.2566)*.025);c.fill();
+        c.beginPath();
+        for (let n = 0; n < 5; n++)
+          c.lineTo(
+            Math.sin(n * 1.2566) * 0.024,
+            0.074 + Math.cos(n * 1.2566) * 0.025,
+          );
+        c.fill();
       }
     } else {
       c.restore();
@@ -406,16 +500,20 @@ function pitch() {
   }
   function scene(g, dt, speed, angle) {
     let { t, watch, action } = g;
+    skies[g.venue] ??= load("ground" + g.venue + ".jpg");
     const sc = g.scene;
+    if (g.cards > 0 || sc) afterCard();
     if (sc?.id === "exit" && sc.t >= tunnelStart) {
-      throughTunnel(c, W, H, sc.t - tunnelStart, tunnel,venueArt);
+      throughTunnel(c, W, H, sc.t - tunnelStart, tunnel, venueArt);
       return;
     }
     if (sc) t += sc.t;
-    const seatedHere=g.sitting&&(g.chat===null||benchCrew.includes(g.chat));
+    const seatedHere =
+      g.sitting && (g.chat === null || benchCrew.includes(g.chat));
     const orbit = g.view && g.chat === null && !sc;
     yaw = orbit ? g.yaw : 0;
-    Look.begin(yaw+sideAt(g.x)[0]*Math.PI/2);co = Math.cos(yaw);
+    Look.begin(yaw + (sideAt(g.x)[0] * Math.PI) / 2);
+    co = Math.cos(yaw);
     si = Math.sin(yaw);
     let narrow = W < H,
       place = sideAt(g.x),
@@ -427,95 +525,158 @@ function pitch() {
     phase += dt * speed;
     cx = x;
     dist = orbit ? (narrow ? 5.95 : 5.56) : narrow ? 5.6 : 5.16;
-    const high=(Look.cfg.gantry||typeof capture!=="undefined"&&capture.scene==="gantry")&&!seatedHere&&!sc&&!orbit&&!close;
-    if(high!==highCamera){highCamera=high;lastX=NaN}
-    F=focal(narrow?28:24,W,H);
-    if(!narrow)F=Math.min(F,1.2*H);
+    const high =
+      (Look.cfg.gantry ||
+        (typeof capture !== "undefined" && capture.scene === "gantry")) &&
+      !seatedHere &&
+      !sc &&
+      !orbit &&
+      !close;
+    if (high !== highCamera) {
+      highCamera = high;
+      lastX = NaN;
+    }
+    F = focal(narrow ? 28 : 24, W, H);
+    if (!narrow) F = Math.min(F, 1.2 * H);
     cz = z + dist;
     horizon = H * (narrow ? 0.362 : 0.306);
     cy = narrow ? 2.95 : 2.67;
-    if(high){
-      dist=narrow?23:40;cz=z+dist;F=narrow?focal(33,W,H):Math.min(H*2.02,focal(41,W,H));
-      cy=narrow?15.2:16.1;horizon=H*(narrow?.17:.045)
+    if (high) {
+      dist = narrow ? 23 : 40;
+      cz = z + dist;
+      F = narrow ? focal(33, W, H) : Math.min(H * 2.02, focal(41, W, H));
+      cy = narrow ? 15.2 : 16.1;
+      horizon = H * (narrow ? 0.17 : 0.045);
     }
     const tx = x + delta(g.tx, g.x),
       tz = g.tz;
     if (!seatedHere || orbit) {
-      let bg = skies[g.venue],
-        edge = horizon + (cy * F) / (cz + 66),
-        w = Math.max(W * 1.16, H * 1.78),
-        bh = w / 3;
-      c.fillStyle = Look.light.sky;
-      c.fillRect(0, 0, W, H);
-      if (bg.complete && bg.naturalWidth) {
-        let shift = (-cx * w) / 140 + (yaw * w) / Math.PI;
-        shift -= Math.round(shift / (2 * w)) * w;
-        for (let i = -2; i <= 2; i++) {
-          c.save();
-          c.translate(
-            W / 2 + shift + i * w,
-            edge - bh * (g.venue ? 0.815 : 0.868),
-          );
-          if (i % 2) c.scale(-1, 1);
-          if(Math.abs(shift+i*w)<(w+W)*.5){
-           c.drawImage(bg, -w / 2, 0, w, bh);
-           venueArt.stand(c,w,bh,g.venue,t,g,i%2!==0)
+      plate(
+        [
+          "field",
+          g.venue,
+          side,
+          cx,
+          cz,
+          yaw,
+          F,
+          cy,
+          high,
+          close,
+          g.goals,
+          Math.floor(g.t),
+          g.booking > 0,
+          sc?.id,
+          Math.floor(t * [5, 7, 9, 12][Look.q]),
+        ],
+        () => {
+          let bg = skies[g.venue],
+            edge = horizon + (cy * F) / (cz + 66),
+            w = Math.max(W * 1.16, H * 1.78),
+            bh = w / 3;
+          c.fillStyle = Look.light.sky;
+          c.fillRect(0, 0, W, H);
+          if (bg.complete && bg.naturalWidth) {
+            let shift = (-cx * w) / 140 + (yaw * w) / Math.PI;
+            shift -= Math.round(shift / (2 * w)) * w;
+            for (let i = -2; i <= 2; i++) {
+              c.save();
+              c.translate(
+                W / 2 + shift + i * w,
+                edge - bh * (g.venue ? 0.815 : 0.868),
+              );
+              if (i % 2) c.scale(-1, 1);
+              if (Math.abs(shift + i * w) < (w + W) * 0.5) {
+                c.drawImage(bg, -w / 2, 0, w, bh);
+                venueArt.stand(c, w, bh, g.venue, t, g, i % 2 !== 0);
+              }
+              c.restore();
+            }
           }
-          c.restore();
-        }
-      }
-      lens.air(c,W,edge,t);
-      if(Look.light.lamps&&Look.cfg.extras){
-        const y=edge-bh*(g.venue?.36:.314);
-        for(let x of [W*.17,W*.83]){
-          if(y<0)continue;
-          c.save();c.shadowBlur=14;c.shadowColor="#c6e2ff";c.fillStyle="#e0f5ff";
-          for(let col=-4;col<=4;col++){
-           c.fillRect(x+col*W*.006,y,W*.004,H*.005);
-           c.fillRect(x+col*W*.006,y+H*.007,W*.004,H*.005)
+          lens.air(c, W, edge, t);
+          if (Look.light.lamps && Look.cfg.extras) {
+            const y = edge - bh * (g.venue ? 0.36 : 0.314);
+            for (let x of [W * 0.17, W * 0.83]) {
+              if (y < 0) continue;
+              c.save();
+              c.shadowBlur = 14;
+              c.shadowColor = "#c6e2ff";
+              c.fillStyle = "#e0f5ff";
+              for (let col = -4; col <= 4; col++) {
+                c.fillRect(x + col * W * 0.006, y, W * 0.004, H * 0.005);
+                c.fillRect(
+                  x + col * W * 0.006,
+                  y + H * 0.007,
+                  W * 0.004,
+                  H * 0.005,
+                );
+              }
+              c.restore();
+            }
           }
-          c.restore()
-        }
-      }
-      turf();
-      if (half === 52) {
-        goal(-52, -34, -1);
-        goal(52, -34, 1);
-      }
-      if (side === 0 && (z > 2.2 || orbit) && !close && !sc) {
-        dugout(orbit);
-        dugout(orbit, 12.05);
-      }
-      for (let s of [-1, 1]) {
-        let a = half * s;
-        segment([a, 0, -1], [a, 1.55, -1], "#fbfbec", 2);
-        poly(
-          [
-            [a, 1.55, -1],
-            [a + 0.4+.065*Math.sin(t*3.6), 1.45+.064*Math.sin(t*5), -1-.11*Math.cos(t*3)],
-            [a, 1.29, -1],
-          ],
-          "#ff6a1a",
-        );
-      }
+          turf();
+          if (half === 52) {
+            goal(-52, -34, -1);
+            goal(52, -34, 1);
+          }
+          if (side === 0 && (z > 2.2 || orbit) && !close && !sc) {
+            dugout(orbit);
+            dugout(orbit, 12.05);
+          }
+          for (let s of [-1, 1]) {
+            let a = half * s;
+            segment([a, 0, -1], [a, 1.55, -1], "#fbfbec", 2);
+            poly(
+              [
+                [a, 1.55, -1],
+                [
+                  a + 0.4 + 0.065 * Math.sin(t * 3.6),
+                  1.45 + 0.064 * Math.sin(t * 5),
+                  -1 - 0.11 * Math.cos(t * 3),
+                ],
+                [a, 1.29, -1],
+              ],
+              "#ff6a1a",
+            );
+          }
 
-      if(Look.cfg.extras&&side===0&&!sc&&!close){
-        for(let a of [-6.7,-5.75,4.9,6.1,7.4]){
-          if(depth(a,3.28)<1.2)continue;
-          const [px,py,k]=project(a,0,3.28);
-          c.save();c.translate(px,py);c.scale(k,k);
-          c.fillStyle="#15191488";c.beginPath();c.ellipse(.05,.01,.19,.037,0,0,7);c.fill();
-          if(a<0){water(c,0,-.13,1,.02)}
-          else if(a===4.9){
-            c.fillStyle="#161a27";c.fillRect(-.22,-.3,.55,.3);
-            c.fillStyle="#bc392d";c.fillRect(-.18,-.26,.46,.22);
-            c.fillStyle="white";c.fillRect(-.023,-.225,.046,.15);c.fillRect(-.075,-.17,.15,.046)
-          }else{
-            c.fillStyle="#f67322";c.beginPath();c.moveTo(-.1,0);c.lineTo(-.018,-.25);c.lineTo(.018,-.25);c.lineTo(.1,0);c.fill();
-            c.fillStyle="#fff1d8";c.fillRect(-.052,-.14,.104,.034)
-          }c.restore()
-        }
-      }
+          if (Look.cfg.extras && side === 0 && !sc && !close) {
+            for (let a of [-6.7, -5.75, 4.9, 6.1, 7.4]) {
+              if (depth(a, 3.28) < 1.2) continue;
+              const [px, py, k] = project(a, 0, 3.28);
+              c.save();
+              c.translate(px, py);
+              c.scale(k, k);
+              c.fillStyle = "#15191488";
+              c.beginPath();
+              c.ellipse(0.05, 0.01, 0.19, 0.037, 0, 0, 7);
+              c.fill();
+              if (a < 0) {
+                water(c, 0, -0.13, 1, 0.02);
+              } else if (a === 4.9) {
+                c.fillStyle = "#161a27";
+                c.fillRect(-0.22, -0.3, 0.55, 0.3);
+                c.fillStyle = "#bc392d";
+                c.fillRect(-0.18, -0.26, 0.46, 0.22);
+                c.fillStyle = "white";
+                c.fillRect(-0.023, -0.225, 0.046, 0.15);
+                c.fillRect(-0.075, -0.17, 0.15, 0.046);
+              } else {
+                c.fillStyle = "#f67322";
+                c.beginPath();
+                c.moveTo(-0.1, 0);
+                c.lineTo(-0.018, -0.25);
+                c.lineTo(0.018, -0.25);
+                c.lineTo(0.1, 0);
+                c.fill();
+                c.fillStyle = "#fff1d8";
+                c.fillRect(-0.052, -0.14, 0.104, 0.034);
+              }
+              c.restore();
+            }
+          }
+        },
+      );
       if (!sc && !seatedHere && !close && Math.abs(x - tx) < 20) {
         circle(tx, tz, 0.84, "#08cbba40");
         circle(tx, tz, 0.85, "#80ffdb", 2.6);
@@ -534,21 +695,49 @@ function pitch() {
           z: zz,
           id,
           kit,
-          clip: id===-1||i>=20?"idle":i===0&&nextGoal&&nextGoal[0]-t<2.48&&nextGoal[0]-t>1.61?"kick":"run",
+          clip:
+            id === -1 || i >= 20
+              ? "idle"
+              : i === 0 &&
+                  nextGoal &&
+                  nextGoal[0] - t < 2.48 &&
+                  nextGoal[0] - t > 1.61
+                ? "kick"
+                : "run",
           shirt: i >= 20 ? 1 : Math.floor(i / 2) + 2,
-          time: i===0&&nextGoal&&nextGoal[0]-t<2.48&&nextGoal[0]-t>1.61?2.48-(nextGoal[0]-t):t+(i%4)*.15,
+          time:
+            i === 0 &&
+            nextGoal &&
+            nextGoal[0] - t < 2.48 &&
+            nextGoal[0] - t > 1.61
+              ? 2.48 - (nextGoal[0] - t)
+              : t + (i % 4) * 0.15,
           angle:
             ((Math.cos(0.39 * t + i * 0.15) > 0 ? 1 : -1) * Math.PI) / 2 +
             (side * Math.PI) / 2,
-          lift: id===-1?.103+.15*Math.abs(Math.sin(t*5))+Math.sin(kick*2.8)*1.6:0,
+          lift:
+            id === -1
+              ? 0.103 +
+                0.15 * Math.abs(Math.sin(t * 5)) +
+                Math.sin(kick * 2.8) * 1.6
+              : 0,
         });
       }
       let bx = 20 * Math.sin(t * 0.39),
         bz = 11 + 14 * Math.sin(t * 0.32);
-      const nextGoal=incidents.find(a=>a[0]>t&&a[1]>g.goals);
-      const shoot=Look.cfg.motion?clamp(Math.max(g.t-(g.lastGoal??-3)<1?1-(g.t-g.lastGoal):0,nextGoal?1-(nextGoal[0]-t)*.5:0),0,1):0;
-      const kick=shoot*shoot*(3-2*shoot);
-      match(bx+(53-bx)*kick,bz+(1.2-bz)*kick,-1,0,0);
+      const nextGoal = incidents.find((a) => a[0] > t && a[1] > g.goals);
+      const shoot = Look.cfg.motion
+        ? clamp(
+            Math.max(
+              g.t - (g.lastGoal ?? -3) < 1 ? 1 - (g.t - g.lastGoal) : 0,
+              nextGoal ? 1 - (nextGoal[0] - t) * 0.5 : 0,
+            ),
+            0,
+            1,
+          )
+        : 0;
+      const kick = shoot * shoot * (3 - 2 * shoot);
+      match(bx + (53 - bx) * kick, bz + (1.2 - bz) * kick, -1, 0, 0);
       for (let i = 0; i < 20; i++) {
         let u =
           i < 2
@@ -565,33 +754,45 @@ function pitch() {
       }
       match(-50.5, 2 * Math.sin(t * 0.38), 11, 4, 20);
       match(50.5, 2 * Math.cos(t * 0.38), 13, 5, 21);
-      if(Look.cfg.extras){
-        for(let j=0;j<(Look.q>0?9:5);j++){
-         let warming=j===2||j===6;
-         actors.push({x:(j-4)*half*.194+(warming?Math.sin(t*.8)*3:0),z:half===52?-68:-106,
-           id:[0,6,14,4,5,2,11,12,3][j],kit:[3,0,1,2,0,0,2,3,0][j],time:t+j,
-           angle:warming?Math.cos(t*.8)>0?1.57:-1.57:0,clip:warming?"run":j%2?"idle":"scan"})
+      if (Look.cfg.extras) {
+        for (let j = 0; j < (Look.q > 0 ? 9 : 5); j++) {
+          let warming = j === 2 || j === 6;
+          actors.push({
+            x: (j - 4) * half * 0.194 + (warming ? Math.sin(t * 0.8) * 3 : 0),
+            z: half === 52 ? -68 : -106,
+            id: [0, 6, 14, 4, 5, 2, 11, 12, 3][j],
+            kit: [3, 0, 1, 2, 0, 0, 2, 3, 0][j],
+            time: t + j,
+            angle: warming ? (Math.cos(t * 0.8) > 0 ? 1.57 : -1.57) : 0,
+            clip: warming ? "run" : j % 2 ? "idle" : "scan",
+          });
         }
       }
       if (sc) {
         actors.sort((a, b) => a.z - b.z).forEach(actor);
-        lens.background(c,W,H,1.65);incidentShot(c, W, H, sc);
+        lens.background(c, W, H, 1.65);
+        incidentShot(c, W, H, sc);
         return;
       }
       castList.forEach(([name, u, v, id, kit, clip], i) => {
-        if (clip==="field"||
+        if (
+          clip === "field" ||
           sideAt(u)[0] !== side ||
-          (close && (clip === "sit" || i === g.chat || Math.abs(sideAt(u)[1]-x)<4)) ||
+          (close &&
+            (clip === "sit" ||
+              i === g.chat ||
+              Math.abs(sideAt(u)[1] - x) < 4)) ||
           (clip === "sit" && z < 2.2 && !orbit)
         )
           return;
-        let a=i===11?1.7+Math.sin(t*.8)*1.35:sideAt(u)[1];
-        if(i===11&&Math.abs(a-x)<.91)a=x+.92;
+        let a = i === 11 ? 1.7 + Math.sin(t * 0.8) * 1.35 : sideAt(u)[1];
+        if (i === 11 && Math.abs(a - x) < 0.91) a = x + 0.92;
         actors.push({
           x: a,
           z: v,
           id,
-          kit,shirt:castList[i][6],
+          kit,
+          shirt: castList[i][6],
           clip:
             i === 11 && g.booking > 0
               ? "card"
@@ -634,7 +835,8 @@ function pitch() {
       shade.addColorStop(1, "#00172949");
       c.fillStyle = shade;
       c.fillRect(0, 0, W, H);
-    } else {
+    }
+    function floorUnderSeats() {
       let floor = c.createLinearGradient(0, 0, 0, H);
       floor.addColorStop(0, "#193356");
       floor.addColorStop(0.65, "#193356");
@@ -646,54 +848,96 @@ function pitch() {
     if (close) {
       // Reverse angle facing the bench, with a closer lens for conversations.
       let chatting = g.chat !== null;
-      const closeF=focal(chatting?67:52,W,H);
-      let k=Math.min(closeF/(chatting?7.2:6.65),H*(chatting?.453:.402),W*(chatting?.51:.385)),
+      const closeF = focal(chatting ? 67 : 52, W, H);
+      let k = Math.min(
+          closeF / (chatting ? 7.2 : 6.65),
+          H * (chatting ? 0.453 : 0.402),
+          W * (chatting ? 0.51 : 0.385),
+        ),
         base = H * (chatting ? 0.88 : 0.84);
       if (narrow) base = H * (chatting ? 0.625 : 0.762);
-      if(seatedHere&&chatting)base-=H*.018;
-      if(chatting&&!seatedHere){k=Math.min(k,H*.37);base=H*(narrow?.62:.884)}
-      if(chatting&&Look.cfg.cinema){k*=1+.021*(1-Math.exp(-g.sceneTime*.9));base+=k*.009*Math.sin(g.sceneTime*1.6)}
+      if (seatedHere && chatting) base -= H * 0.018;
+      if (chatting && !seatedHere) {
+        k = Math.min(k, H * 0.37);
+        base = H * (narrow ? 0.62 : 0.884);
+      }
+      if (chatting && Look.cfg.cinema) {
+        k *= 1 + 0.021 * (1 - Math.exp(-g.sceneTime * 0.9));
+        base += k * 0.009 * Math.sin(g.sceneTime * 1.6);
+      }
       if (seatedHere) {
-        let width = 6.96 * k,
-          height = width / 3;
-        let center = W / 2 - (chatting ? 0.425 * k : g.x * k);
-        let top = base - k * 0.47 - height * 0.685;
-        c.fillStyle = "#112035";
-        c.fillRect(0, 0, W, base);
-        if (top > 0 && skies[g.venue].naturalWidth) {
-          c.drawImage(skies[g.venue], 0, 0, 1536, 330, 0, 0, W, top + 1);
-        }
-        if (bench.complete && bench.naturalWidth) {
-          for (let i = -2; i <= 2; i++)
-            c.drawImage(
-              bench,
-              center - width * 0.5 + i * width,
-              top,
-              width,
-              height,
-            );
-        }
-        if(Look.cfg.extras){
-          let l=c.createLinearGradient(0,top,0,base);
-          l.addColorStop(0,"#08204580");l.addColorStop(.25,"#e4f2ff1a");l.addColorStop(.63,"#0613241b");l.addColorStop(1,"#02091950");
-          c.fillStyle=l;c.fillRect(0,top,W,base-top);
-          if(!narrow)for(let sign of [-1,1])venueArt.banner(c,sign>0?2:4,W/2+sign*W*.31-W*.077,base-k*1.955,W*.154,W*.013);
-          for(let i=0;i<6;i++){let a=(base-.29*k)+i*.002*k;c.fillStyle="#060d1930";c.fillRect(0,a,W,.112*k)}
-        }
-        c.fillStyle = "#09142955";
-        c.fillRect(0, 0, W, Math.max(0, top));
+        plate(["bench", g.venue, g.x, k, base, chatting], () => {
+          floorUnderSeats();
+          let width = 6.96 * k,
+            height = width / 3;
+          let center = W / 2 - (chatting ? 0.425 * k : g.x * k);
+          let top = base - k * 0.47 - height * 0.685;
+          c.fillStyle = "#112035";
+          c.fillRect(0, 0, W, base);
+          if (top > 0 && skies[g.venue].naturalWidth) {
+            c.drawImage(skies[g.venue], 0, 0, 1536, 330, 0, 0, W, top + 1);
+          }
+          if (bench.complete && bench.naturalWidth) {
+            for (let i = -2; i <= 2; i++)
+              c.drawImage(
+                bench,
+                center - width * 0.5 + i * width,
+                top,
+                width,
+                height,
+              );
+          }
+          if (Look.cfg.extras) {
+            let l = c.createLinearGradient(0, top, 0, base);
+            l.addColorStop(0, "#08204580");
+            l.addColorStop(0.25, "#e4f2ff1a");
+            l.addColorStop(0.63, "#0613241b");
+            l.addColorStop(1, "#02091950");
+            c.fillStyle = l;
+            c.fillRect(0, top, W, base - top);
+            if (!narrow)
+              for (let sign of [-1, 1])
+                venueArt.banner(
+                  c,
+                  sign > 0 ? 2 : 4,
+                  W / 2 + sign * W * 0.31 - W * 0.077,
+                  base - k * 1.955,
+                  W * 0.154,
+                  W * 0.013,
+                );
+            for (let i = 0; i < 6; i++) {
+              let a = base - 0.29 * k + i * 0.002 * k;
+              c.fillStyle = "#060d1930";
+              c.fillRect(0, a, W, 0.112 * k);
+            }
+          }
+          c.fillStyle = "#09142955";
+          c.fillRect(0, 0, W, Math.max(0, top));
+        });
       }
       if (chatting) {
-        if(seatedHere&&Look.cfg.extras&&W>H){
-          let group=[12,15,13,20].filter(x=>x!==g.chat);
-          for(let j=0;j<group.length;j++){
-            let a=castList[group[j]],right=j%2;
-            let px=W/2+(right?1:-1)*(1.275+(j>>1)*.85)*k;
-            if(px<-.38*k||px>W+.38*k)continue;
-            Cast.draw(c,px,base,k,a[3],seatPose(group[j]),benchClock(group[j],t),right?.26:-.26,a[4],.03)
+        if (seatedHere && Look.cfg.extras && W > H) {
+          let group = [12, 15, 13, 20].filter((x) => x !== g.chat);
+          for (let j = 0; j < group.length; j++) {
+            let a = castList[group[j]],
+              right = j % 2;
+            let px = W / 2 + (right ? 1 : -1) * (1.275 + (j >> 1) * 0.85) * k;
+            if (px < -0.38 * k || px > W + 0.38 * k) continue;
+            Cast.draw(
+              c,
+              px,
+              base,
+              k,
+              a[3],
+              seatPose(group[j]),
+              benchClock(group[j], t),
+              right ? 0.26 : -0.26,
+              a[4],
+              0.03,
+            );
           }
         }
-        lens.background(c,W,H,1.34);
+        lens.background(c, W, H, 1.34);
         let p = castList[g.chat],
           space = seatedHere ? k * 0.425 : Math.min(W * 0.219, k * 0.63);
         Cast.draw(
@@ -730,9 +974,18 @@ function pitch() {
           g.sceneTime,
           -1.02,
           p[4],
-          0.03,p[6],
+          0.03,
+          p[6],
         );
-        if(!seatedHere)lens.breath(c,W/2+(g.answered?-1:1)*(space-.09*k),base-1.6*k,k,g.answered?1:-1,g.sceneTime);
+        if (!seatedHere)
+          lens.breath(
+            c,
+            W / 2 + (g.answered ? -1 : 1) * (space - 0.09 * k),
+            base - 1.6 * k,
+            k,
+            g.answered ? 1 : -1,
+            g.sceneTime,
+          );
       } else {
         for (let i of benchCrew) {
           let p = castList[i];
@@ -745,7 +998,15 @@ function pitch() {
             p[3],
             seatPose(i),
             benchClock(i, t),
-            i===23?.31:i===24?-.26:i % 4 === 2 ? -0.24 : i % 3 === 0 ? 0.22 : 0,
+            i === 23
+              ? 0.31
+              : i === 24
+                ? -0.26
+                : i % 4 === 2
+                  ? -0.24
+                  : i % 3 === 0
+                    ? 0.22
+                    : 0,
             p[4],
             0.03,
           );
@@ -772,10 +1033,20 @@ function pitch() {
       markTarget(g, p[0], p[1], a);
     }
   }
-  return (g,dt,speed,angle)=>{
-    scene(g,dt,speed,angle);
-    Look.tint(c,W,H,g.t);
-    lens.outdoors(c,W,H,g.t+(g.scene?.t||0)+(g.chat===null?0:g.sceneTime),g.sitting&&!g.view&&(g.chat===null||benchCrew.includes(g.chat))||g.scene?.id==="exit"&&g.scene.t>=tunnelStart);
+  return (g, dt, speed, angle) => {
+    if (Look.adapt(dt * 1000)) resize();
+    scene(g, dt, speed, angle);
+    Look.tint(c, W, H, g.t);
+    lens.outdoors(
+      c,
+      W,
+      H,
+      g.t + (g.scene?.t || 0) + (g.chat === null ? 0 : g.sceneTime),
+      (g.sitting &&
+        !g.view &&
+        (g.chat === null || benchCrew.includes(g.chat))) ||
+        (g.scene?.id === "exit" && g.scene.t >= tunnelStart),
+    );
   };
 }
 function markTarget(g, left, top, direction) {

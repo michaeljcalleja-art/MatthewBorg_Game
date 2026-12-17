@@ -9,15 +9,15 @@ function vignette(c, W, H, amount) {
   c.fillStyle = grad;
   c.fillRect(0, 0, W, H);
 }
-function throughTunnel(c, W, H, t, tunnel,art) {
+function throughTunnel(c, W, H, t, tunnel, art) {
   const u = clamp(t / 4.45, 0, 1);
-  const h = Math.max(H, (W * 9) / 16)*(Look.cfg.cinema?1+u*.095:1),
+  const h = Math.max(H, (W * 9) / 16) * (Look.cfg.cinema ? 1 + u * 0.095 : 1),
     w = (h * 16) / 9;
   c.fillStyle = "#0d0f15";
   c.fillRect(0, 0, W, H);
   if (tunnel.naturalWidth)
     c.drawImage(tunnel, (W - w) * 0.5, (H - h) * 0.5, w, h);
-  art.tunnel(c,w,h,(W-w)*.5,(H-h)*.5,u);
+  art.tunnel(c, w, h, (W - w) * 0.5, (H - h) * 0.5, u);
   let scale = (H * 0.37) / (1 + 3.2 * u),
     x = W * 0.5 + Math.sin(t * 3) * scale * 0.03,
     y = H * 0.47 + scale * 1.11;
@@ -32,7 +32,11 @@ function throughTunnel(c, W, H, t, tunnel,art) {
   c.restore();
   c.save();
   c.globalAlpha = 1 - 0.95 * clamp((u - 0.5) * 2, 0, 1);
-  if(Look.cfg.extras){c.shadowBlur=5;c.shadowColor="#ffdca482";c.shadowOffsetX=-2}
+  if (Look.cfg.extras) {
+    c.shadowBlur = 5;
+    c.shadowColor = "#ffdca482";
+    c.shadowOffsetX = -2;
+  }
   Cast.draw(c, x, y, scale, 1, "exit", t * 1.14, Math.PI, 0, 0.06);
   c.restore();
   vignette(c, W, H, 0.85);
@@ -74,7 +78,7 @@ function incidentShot(c, W, H, scene) {
   const { id, t } = scene,
     k = Math.min(
       W * (id === "trip" || id === "kick" || id === "throw" ? 0.237 : 0.297),
-      H * 0.293*(Look.cfg.cinema?1+.042*clamp(t/3,0,1):1),
+      H * 0.293 * (Look.cfg.cinema ? 1 + 0.042 * clamp(t / 3, 0, 1) : 1),
     ),
     base = H * (W < H ? 0.645 : 0.783);
   const ramp = (start, end) => clamp((t - start) / (end - start), 0, 1);
@@ -113,18 +117,44 @@ function incidentShot(c, W, H, scene) {
   const right = 1.05,
     left = -0.98;
   if (id === "exit") {
-    if(t>=1.78){
-      let matt=t>=3.7&&t<4.96;
-      if(Look.cfg.cinema){
-       let near=Math.min(H*.44,W*.47)*(1+.025*Math.sin((t-1.78)*1.1)),base=H*(W<H?.7:1.01);
-       let a=matt?1:-1;
-       Cast.draw(c,W*.5-a*near*.29,base,near,matt?1:17,"argue",t-1.78,.76*a,0,.032);
-       Cast.draw(c,W*.5+a*near*.72,base+near*.57,near*1.28,matt?17:1,"idle",t,-2.43*a,0,.032)
-      }else{
-       person(1,0,-.58,.04,1.19,matt?"argue":"glare",t-1.78);
-       person(17,0,.59,-.03,-1.2,matt?"idle":"argue",t-1.76)
+    if (t >= 1.78) {
+      let matt = t >= 3.7 && t < 4.96;
+      if (Look.cfg.cinema) {
+        let near =
+            Math.min(H * 0.44, W * 0.47) *
+            (1 + 0.025 * Math.sin((t - 1.78) * 1.1)),
+          base = H * (W < H ? 0.7 : 1.01);
+        let a = matt ? 1 : -1;
+        Cast.draw(
+          c,
+          W * 0.5 - a * near * 0.29,
+          base,
+          near,
+          matt ? 1 : 17,
+          "argue",
+          t - 1.78,
+          0.76 * a,
+          0,
+          0.032,
+        );
+        Cast.draw(
+          c,
+          W * 0.5 + a * near * 0.72,
+          base + near * 0.57,
+          near * 1.28,
+          matt ? 17 : 1,
+          "idle",
+          t,
+          -2.43 * a,
+          0,
+          0.032,
+        );
+      } else {
+        person(1, 0, -0.58, 0.04, 1.19, matt ? "argue" : "glare", t - 1.78);
+        person(17, 0, 0.59, -0.03, -1.2, matt ? "idle" : "argue", t - 1.76);
       }
-      vignette(c,W,H,.62);return
+      vignette(c, W, H, 0.62);
+      return;
     }
     person(1, 0, -0.64, 0, right, t < 1.5 ? "argue" : "glare", t + 0.65);
     const hand = person(8, 3, 0.6, 0.06, left, "card", t);
@@ -134,7 +164,7 @@ function incidentShot(c, W, H, scene) {
     const arrival = ease(1.63, 3.05),
       split = ease(4.16, 5.44);
     const passing = -4.67 + 3.09 * t;
-    const runner = knocked ? -0.375 + .87 * ease(1.39, 2.23) : passing;
+    const runner = knocked ? -0.375 + 0.87 * ease(1.39, 2.23) : passing;
     if (t > 1.57) {
       person(
         10,
@@ -191,7 +221,11 @@ function incidentShot(c, W, H, scene) {
       0.54 + ease(1.4, 2.2) * 0.3,
       Math.PI / 2,
       knocked ? "tumble" : "run",
-      knocked ? t>4.6?Math.max(.47,1.42-(t-4.6)*.78):t-1.39 : t,
+      knocked
+        ? t > 4.6
+          ? Math.max(0.47, 1.42 - (t - 4.6) * 0.78)
+          : t - 1.39
+        : t,
     );
     if (t > 3.1) {
       let rush = ease(3.1, 4.55);
@@ -248,14 +282,23 @@ function incidentShot(c, W, H, scene) {
       c.beginPath();
       c.ellipse(px, base, 0.105 * k, 0.024 * k, 0, 0, Math.PI * 2);
       c.fill();
-      water(c, px, base-k*y,k,Math.min(a*11,Math.PI*4.5));
-      if(Look.cfg.motion&&a>0){
-       c.fillStyle="#c5f2ffb3";
-       for(let i=1;i<=21;i++){
-        const b=(a+i*.061)%.59,dy=y+b*(i%6*.43-4.905*b);
-        if(dy<0||b>a)continue;
-        c.beginPath();c.arc(px+k*(b*((i%7)-4)*.55-.05),base-k*dy,.006*k,0,7);c.fill()
-       }
+      water(c, px, base - k * y, k, Math.min(a * 11, Math.PI * 4.5));
+      if (Look.cfg.motion && a > 0) {
+        c.fillStyle = "#c5f2ffb3";
+        for (let i = 1; i <= 21; i++) {
+          const b = (a + i * 0.061) % 0.59,
+            dy = y + b * ((i % 6) * 0.43 - 4.905 * b);
+          if (dy < 0 || b > a) continue;
+          c.beginPath();
+          c.arc(
+            px + k * (b * ((i % 7) - 4) * 0.55 - 0.05),
+            base - k * dy,
+            0.006 * k,
+            0,
+            7,
+          );
+          c.fill();
+        }
       }
     }
   } else if (id === "lecture") {

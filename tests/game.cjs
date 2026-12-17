@@ -30,7 +30,7 @@ function pitch() {
   return () => {};
 }
 eval(
-  ["game", "touchline","voices", "incidents", "camera"]
+  ["game", "touchline", "voices", "incidents", "camera"]
     .map((p) => fs.readFileSync("src/" + p + ".js", "utf8"))
     .join("\n") +
     `

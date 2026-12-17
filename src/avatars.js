@@ -8,7 +8,50 @@ const Cast = (() => {
     ready,
     cache = new Map(),
     pixels = 0;
+  // Collapse spatial clusters once in bind space for the small running
+  // figures. Split at UV islands to avoid stretching shirt ink over skin.
+  function lod(source) {
+    const { vertices: v, indices: t } = source;
+    const bins = new Map(),
+      vertices = [],
+      indices = [],
+      which = [];
+    for (let i = 0; i < v.length; i += 11) {
+      const head = v[i + 4] >= 1;
+      const f = head ? 24 : 20;
+      const key = [
+        Math.round(v[i] * f),
+        Math.round(v[i + 1] * f),
+        Math.round(v[i + 2] * f),
+        Math.floor(v[i + 3] * 4),
+        Math.floor(v[i + 4] * 4),
+      ].join("/");
+      if (!bins.has(key)) {
+        bins.set(key, vertices.length / 11);
+        vertices.push(...v.subarray(i, i + 11));
+      }
+      which.push(bins.get(key));
+    }
+    for (let i = 0; i < t.length; i += 3) {
+      let a = which[t[i]],
+        b = which[t[i + 1]],
+        d = which[t[i + 2]];
+      if (a !== b && a !== d && b !== d) indices.push(a, b, d);
+    }
+    return {
+      ...source,
+      vertices: new Float32Array(vertices),
+      indices: new Uint16Array(indices),
+    };
+  }
   async function load() {
+    let completed = 0;
+    const progress = (value) => {
+      completed++;
+      document.getElementById("start").textContent =
+        "Loading squad " + Math.floor((100 * completed) / 9) + "%";
+      return value;
+    };
     const get = async (path) => {
       let r = await fetch("cast/" + path);
       if (!r.ok) throw Error(path);
@@ -26,30 +69,42 @@ const Cast = (() => {
         return ctx.getImageData(0, 0, size, size).data;
       });
     };
-    let file,bodies,heads,extra,nicky,liam,matt;
-    [info,motion,file,bodies,heads,extra,nicky,liam,matt] = await Promise.all([
-      get("plays.json").then((r) => r.json()),
-      get("plays.bin")
-        .then((r) => r.arrayBuffer())
-        .then((b) => Float32Array.from(new Int16Array(b), (v) => v / 10000)),
-      get("squad.bin").then((r) => r.arrayBuffer()),
-      atlas("uniforms", 1024, 7, 3),
-      atlas("faces",512,16,4),
-      get("officials.bin").then(r=>r.arrayBuffer()),
-      atlas("nicky",1024,1,1),atlas("liam",1024,1,1),
-      Look.q>1?atlas("secretary",2048,1,1):null,
-    ]);
-    heads.push(nicky[0],liam[0]);if(matt)heads[1]=matt[0];
+    let file, bodies, heads, extra, nicky, liam, matt;
+    [info, motion, file, bodies, heads, extra, nicky, liam, matt] =
+      await Promise.all(
+        [
+          get("plays.json").then((r) => r.json()),
+          get("plays.bin")
+            .then((r) => r.arrayBuffer())
+            .then((b) =>
+              Float32Array.from(new Int16Array(b), (v) => v / 10000),
+            ),
+          get("squad.bin").then((r) => r.arrayBuffer()),
+          atlas("uniforms", 1024, 7, 3),
+          atlas("faces", 512, 16, 4),
+          get("officials.bin").then((r) => r.arrayBuffer()),
+          atlas("nicky", 1024, 1, 1),
+          atlas("liam", 1024, 1, 1),
+          Look.q > 1 ? atlas("secretary", 2048, 1, 1) : null,
+        ].map((job) => Promise.resolve(job).then(progress)),
+      );
+    heads.push(nicky[0], liam[0]);
+    if (matt) heads[1] = matt[0];
     let offset = 0;
     // Each squad member has separate facial geometry and a shared kit material.
-    people = [0, 1, 2, 3, 4, 5, 5, 5, 0, 0, 0, 0, 0, 0, 0, 6,6,6].map(
+    people = [0, 1, 2, 3, 4, 5, 5, 5, 0, 0, 0, 0, 0, 0, 0, 6, 6, 6].map(
       (body, id) => {
-        if(id===16){file=extra;offset=0}
+        if (id === 16) {
+          file = extra;
+          offset = 0;
+        }
         const [n, m] = new Uint32Array(file, offset, 2);
         const vertices = new Float32Array(file, offset + 8, n * 11);
         const indices = new Uint16Array(file, offset + 8 + n * 44, m);
         offset = (offset + 8 + n * 44 + m * 2 + 3) & ~3;
-        return { vertices, indices, tex: bodies[body], head: heads[id] };
+        const hero = { vertices, indices, tex: bodies[body], head: heads[id] };
+        hero.far = lod(hero);
+        return hero;
       },
     );
   }
@@ -88,21 +143,58 @@ const Cast = (() => {
     return data;
   }
   function pose(id, clip, frame, angle, scale, kit, tilt, shirt) {
-    const { vertices: v, indices: tri, tex, head } = people[id];
+    const {
+      vertices: v,
+      indices: tri,
+      tex,
+      head,
+    } = scale <= 62 ? people[id].far : people[id];
     const print = jersey(id, kit, shirt);
-    const fine=Look.cfg.actors&&scale>=106,hsize=Math.sqrt(head.length*.25);
-    const seated=["sit","scan","relaxed","nervous","scratch"].includes(clip)||clip.startsWith("sit-");
-    const width=id===17?1.22:id===16?1.015:id===1?1.055:1+.022*((id*17%7)-3);
-    const height=id===17?1.079:id===1?1:id===16?.98:1+.013*((id*3%9)-4);
-    const mouth=/argue|rant|talk|glare/.test(clip)?Math.abs(Math.sin(frame*.39))*.012:0;
-    const blink=((frame+id*11+1)%73)<4;
+    const wet = Look.light.wet,
+      lutR = Look.luts[0],
+      lutG = Look.luts[1],
+      lutB = Look.luts[2];
+    const fine = Look.cfg.actors && scale >= 135,
+      hsize = Math.sqrt(head.length * 0.25);
+    const seated =
+      ["sit", "scan", "relaxed", "nervous", "scratch"].includes(clip) ||
+      clip.startsWith("sit-");
+    const width =
+      id === 17
+        ? 1.22
+        : id === 16
+          ? 1.015
+          : id === 1
+            ? 1.055
+            : 1 + 0.022 * (((id * 17) % 7) - 3);
+    const height =
+      id === 17
+        ? 1.079
+        : id === 1
+          ? 1
+          : id === 16
+            ? 0.98
+            : 1 + 0.013 * (((id * 3) % 9) - 4);
+    const mouth = /argue|rant|talk|glare/.test(clip)
+      ? Math.abs(Math.sin(frame * 0.39)) * 0.012
+      : 0;
+    const blink = (frame + id * 11 + 1) % 73 < 4;
     const seatedGesture = clip.startsWith("sit-");
     if (seatedGesture) clip = clip.slice(4);
     const stride = info.count * 12,
       offset = info.clips[clip][0] + frame * stride;
     const co = Math.cos(angle),
       si = Math.sin(angle);
-    const w = Math.ceil(scale * (clip==="tumble"?3.1:2.12)),
+    const w = Math.ceil(
+        scale *
+          (clip === "tumble"
+            ? 3.1
+            : clip === "run" || clip === "walk"
+              ? 1.83
+              : ["sit", "scan", "nervous", "idle", "relaxed"].includes(clip)
+                ? 1.64
+                : 2.12),
+      ),
       h = Math.ceil(scale * 2.34),
       ox = w / 2,
       oy = scale * 2.04;
@@ -125,14 +217,22 @@ const Cast = (() => {
       m.set(motion.subarray(seated, seated + 12), 0);
       m.set(motion.subarray(seated + 72 * 12, seated + stride), 72 * 12);
     }
-    let start=seatedGesture?0:offset;
+    let start = seatedGesture ? 0 : offset;
     // Add a short ease into the forceful upper-body gestures, with legs
     // anchored to the same seated or standing reference as the destination.
-    if(Look.cfg.motion&&frame<6&&["argue","rant","push","clap","talk"].includes(clip)){
-      let f=frame/6,w=f*f*(3-2*f),base=info.clips[seatedGesture?"sit":"idle"][0];
-      const sample=m.slice(start,start+stride);
-      for(let j=0;j<72*12;j++)sample[j]=motion[base+j]*(1-w)+sample[j]*w;
-      m=sample;start=0
+    if (
+      Look.cfg.motion &&
+      frame < 6 &&
+      ["argue", "rant", "push", "clap", "talk"].includes(clip)
+    ) {
+      let f = frame / 6,
+        w = f * f * (3 - 2 * f),
+        base = info.clips[seatedGesture ? "sit" : "idle"][0];
+      const sample = m.slice(start, start + stride);
+      for (let j = 0; j < 72 * 12; j++)
+        sample[j] = motion[base + j] * (1 - w) + sample[j] * w;
+      m = sample;
+      start = 0;
     }
     for (let j = 0, p = 0; j < v.length; j += 11, p += 3) {
       let a = v[j],
@@ -141,13 +241,14 @@ const Cast = (() => {
         X = 0,
         Y = 0,
         Z = 0;
-      if(fine&&Look.cfg.motion&&v[j+4]>1&&b<-.069){
-        const eyes=Math.abs(Math.abs(a)-.034);
-        if(eyes<.023&&Math.abs(d-1.687)<.013){
-         if(blink)d+=(1.687-d)*.78;
-         else if(b<-.101)a+=.0018*Math.sin((frame>>3)*3+id)
+      if (fine && Look.cfg.motion && v[j + 4] > 1 && b < -0.069) {
+        const eyes = Math.abs(Math.abs(a) - 0.034);
+        if (eyes < 0.023 && Math.abs(d - 1.687) < 0.013) {
+          if (blink) d += (1.687 - d) * 0.78;
+          else if (b < -0.101) a += 0.0018 * Math.sin((frame >> 3) * 3 + id);
         }
-        if(d<1.649&&d>1.564&&Math.abs(a)<.042)d-=mouth*Math.max(0,1-Math.abs(d-1.61)*20);
+        if (d < 1.649 && d > 1.564 && Math.abs(a) < 0.042)
+          d -= mouth * Math.max(0, 1 - Math.abs(d - 1.61) * 20);
       }
       for (let l = j + 5; l < j + 11 && v[l + 1]; l += 2) {
         let k = start + v[l] * 12,
@@ -156,10 +257,22 @@ const Cast = (() => {
         Y += (m[k + 4] * a + m[k + 5] * b + m[k + 6] * d + m[k + 7]) * s;
         Z += (m[k + 8] * a + m[k + 9] * b + m[k + 10] * d + m[k + 11]) * s;
       }
-      X*=width;Y*=1+(width-1)*.77;
-      if(seated)Z+=Math.max(Z-.47,0)*(height-1);else Z*=height;
-      if(fine&&Look.cfg.motion&&v[j+4]<1&&d>.86&&d<1.08&&Math.abs(a)<.25){
-        Y+=.006*Math.sin(frame*.27+12*a+id)*Math.sin((d-.86)*14.28);
+      X *= width;
+      Y *= 1 + (width - 1) * 0.77;
+      if (seated) Z += Math.max(Z - 0.47, 0) * (height - 1);
+      else Z *= height;
+      if (
+        fine &&
+        Look.cfg.motion &&
+        v[j + 4] < 1 &&
+        d > 0.86 &&
+        d < 1.08 &&
+        Math.abs(a) < 0.25
+      ) {
+        Y +=
+          0.006 *
+          Math.sin(frame * 0.27 + 12 * a + id) *
+          Math.sin((d - 0.86) * 14.28);
       }
       let z = -Y * co - X * si;
       xyz[p] = ox + (X * co - Y * si) * scale;
@@ -168,10 +281,12 @@ const Cast = (() => {
     }
     // Keep the whole body above its receiving plane, including the last
     // frames of the forward fall. Retain the vertical motion of the run.
-    if(clip==="tumble"&&frame>=25){
-      let lowest=-Infinity;
-      for(let i=1;i<xyz.length;i+=3)lowest=Math.max(lowest,xyz[i]-xyz[i+1]*tilt);
-      for(let i=1;i<xyz.length;i+=3)xyz[i]+=oy-lowest+.007*scale
+    if (clip === "tumble" && frame >= 25) {
+      let lowest = -Infinity;
+      for (let i = 1; i < xyz.length; i += 3)
+        lowest = Math.max(lowest, xyz[i] - xyz[i + 1] * tilt);
+      for (let i = 1; i < xyz.length; i += 3)
+        xyz[i] += oy - lowest + 0.007 * scale;
     }
     // Average the face normals on the posed mesh before lighting. Use the
     // depth-buffer projection for both the surface and its per-vertex light.
@@ -202,8 +317,12 @@ const Cast = (() => {
         y = normals[i + 1],
         z = normals[i + 2],
         inv = 1 / (Math.sqrt(x * x + y * y + z * z) || 1);
-      const front=z<0?-1:1;
-      lightAt[i/3]=Look.shade(x*inv*front,y*inv*front,z*inv*front);
+      const front = z < 0 ? -1 : 1;
+      lightAt[i / 3] = Look.shade(
+        x * inv * front,
+        y * inv * front,
+        z * inv * front,
+      );
     }
     let depth = new Float32Array(w * h);
     depth.fill(-100000);
@@ -258,14 +377,13 @@ const Cast = (() => {
             V = r + dr * f + er * q,
             index =
               V >= 1
-                ? ((((V-1)*hsize|0)*hsize+((U*hsize)|0))) * 4
+                ? ((((V - 1) * hsize) | 0) * hsize + ((U * hsize) | 0)) * 4
                 : (((V * 1024) | 0) * 1024 + ((U * 1024) | 0)) * 4;
           let cloth = V >= 1 ? head : tex,
             R = cloth[index],
             G = cloth[index + 1],
             L = cloth[index + 2];
-          let light =
-            baseLight + dl*f+el*q;
+          let light = baseLight + dl * f + el * q;
           if (kit && V < 1) {
             const center = U > 0.302 && U < 0.698;
             if ((center && V < 0.855) || (V > 0.31 && V < 0.56)) {
@@ -342,32 +460,72 @@ const Cast = (() => {
               L *= 1.55;
             }
           }
-          if(id>=16&&V<1&&R>G*1.81&&G<108){
-           const v=R/158;
-           if(id===16){R=23*v;G=28*v;L=32*v}
-           else{R=14*v;G=97*v;L=181*v}
-           if(U>.535&&U<.559&&V>.577&&V<.615&&Math.abs(U-.547)<Math.min(.012,(.616-V)*.72)){
-             R=246;G=228;L=196;
-             if(V>.582&&V<.606&&Math.abs(U-.547)<.008){R=239;G=91;L=16}
-           }
+          if (id >= 16 && V < 1 && R > G * 1.81 && G < 108) {
+            const v = R / 158;
+            if (id === 16) {
+              R = 23 * v;
+              G = 28 * v;
+              L = 32 * v;
+            } else {
+              R = 14 * v;
+              G = 97 * v;
+              L = 181 * v;
+            }
+            if (
+              U > 0.535 &&
+              U < 0.559 &&
+              V > 0.577 &&
+              V < 0.615 &&
+              Math.abs(U - 0.547) < Math.min(0.012, (0.616 - V) * 0.72)
+            ) {
+              R = 246;
+              G = 228;
+              L = 196;
+              if (V > 0.582 && V < 0.606 && Math.abs(U - 0.547) < 0.008) {
+                R = 239;
+                G = 91;
+                L = 16;
+              }
+            }
           }
-          if(id===17&&V<1&&(V<.44||U>.292&&U<.707&&V>.89)){R*=.49;G*=.52;L*=.61}
-          if(id===16&&V>=1&&v[A*11+2]>1.745&&R>63){
-            const hair=Math.max(.24,1-(v[A*11+2]-1.745)*25);
-            R*=hair;G*=hair;L*=hair
+          if (
+            id === 17 &&
+            V < 1 &&
+            (V < 0.44 || (U > 0.292 && U < 0.707 && V > 0.89))
+          ) {
+            R *= 0.49;
+            G *= 0.52;
+            L *= 0.61;
           }
-          if(fine){
-            const grain=((Math.imul(index>>2,2654435761)>>>24)-128)*.00034;
-            if(V>=1){
-              light=.83*light+.155+grain*.46;
-              if(R>G+16&&R>L+13){R*=1.035;L*=.96}
-              if(Look.light.wet)light*=.9;
-              if(V>1.85&&U<.36&&U>.18){light*=1.075;if(G>110&&U>.25&&U<.262)light+=.14}
-            }else{
-              const rib=(Math.floor(U*390)+Math.floor(V*(kit?513:697)))&1;
-              light+=grain*.85+(rib?.016:-.016);
-              if (Look.light.wet)light=light*.83+.23*Math.max(0,light-1);
-              if(kit&&v[A*11+2]<.21){R*=.78+.04*(id%5); L*=.88+.07*(id%4)}
+          if (id === 16 && V >= 1 && v[A * 11 + 2] > 1.745 && R > 63) {
+            const hair = Math.max(0.24, 1 - (v[A * 11 + 2] - 1.745) * 25);
+            R *= hair;
+            G *= hair;
+            L *= hair;
+          }
+          if (fine) {
+            const grain =
+              ((Math.imul(index >> 2, 2654435761) >>> 24) - 128) * 0.00034;
+            if (V >= 1) {
+              light = 0.83 * light + 0.155 + grain * 0.46;
+              if (R > G + 16 && R > L + 13) {
+                R *= 1.035;
+                L *= 0.96;
+              }
+              if (wet) light *= 0.9;
+              if (V > 1.85 && U < 0.36 && U > 0.18) {
+                light *= 1.075;
+                if (G > 110 && U > 0.25 && U < 0.262) light += 0.14;
+              }
+            } else {
+              const rib =
+                (Math.floor(U * 390) + Math.floor(V * (kit ? 513 : 697))) & 1;
+              light += grain * 0.85 + (rib ? 0.016 : -0.016);
+              if (wet) light = light * 0.83 + 0.23 * Math.max(0, light - 1);
+              if (kit && v[A * 11 + 2] < 0.21) {
+                R *= 0.78 + 0.04 * (id % 5);
+                L *= 0.88 + 0.07 * (id % 4);
+              }
             }
           }
           if (id === 1 && V < 1 && R < 75 && G < 75) {
@@ -376,10 +534,10 @@ const Cast = (() => {
             L *= 1.36;
           }
           let n = pos * 4;
-          const row=Math.min(255,Math.max(0,light*140|0))<<8;
-          out[n]=Look.luts[0][row+Math.min(R|0,255)];
-          out[n+1]=Look.luts[1][row+Math.min(G|0,255)];
-          out[n+2]=Look.luts[2][row+Math.min(L|0,255)];
+          const row = Math.min(255, Math.max(0, (light * 140) | 0)) << 8;
+          out[n] = lutR[row + Math.min(R | 0, 255)];
+          out[n + 1] = lutG[row + Math.min(G | 0, 255)];
+          out[n + 2] = lutB[row + Math.min(L | 0, 255)];
           out[n + 3] = 255;
         }
     }
@@ -475,16 +633,49 @@ const Cast = (() => {
     const length = info.clips[motionName][1];
     if (["trip", "kick", "bottle", "tumble", "card", "whistle"].includes(clip))
       time = Math.min(time, (length - 1) / 30);
-    let far = k < 65,
+    let far = k < [84, 70, 55, 45][Look.q],
       step = far
-        ? 3
+        ? [6, 5, 4, 3][Look.q]
         : ["sit", "relaxed", "scan", "nervous", "idle"].includes(clip)
           ? 5
-          : 2;
+          : Look.q === 0
+            ? 3
+            : 2;
     let f = Math.floor(((Math.max(0, time) * 30) % length) / step) * step;
     let a = Math.round((angle * (far ? 4 : 12)) / Math.PI) % (far ? 8 : 24),
-      scale = far ? 62 : k < 111 ? 110 : k < 198 ? 198 : k < 320 ? 302 : [288,355,451,546][Look.q];
-    let key = [Look.serial,Math.round(Look.view*4),id, clip, f, a, scale, kit, tilt, shirt].join("/");
+      scale = far
+        ? k < 38
+          ? 38
+          : 62
+        : Math.min(
+            [207, 286, 451, 546][Look.q],
+            k < 111
+              ? 110
+              : k < 198
+                ? 198
+                : k < 320
+                  ? 302
+                  : [288, 355, 451, 546][Look.q],
+          );
+    // Cap supporting characters by on-screen coverage, preserving full detail
+    // for Matthew, Nicky and the head coach in the closer two-shots.
+    const lead = id === 1 || id === 16 || id === 17;
+    if (!far && k < 398 && !lead)
+      scale = Math.min(scale, [139, 169, 227, 312][Look.q]);
+    if (!far && k < 398 && lead)
+      scale = Math.min(scale, [175, 200, 285, 365][Look.q]);
+    let key = [
+      Look.serial,
+      Math.round(Look.view * 4),
+      id,
+      clip,
+      f,
+      a,
+      scale,
+      kit,
+      tilt,
+      shirt,
+    ].join("/");
     let o = cache.get(key);
     if (!o) {
       o = pose(
@@ -498,16 +689,26 @@ const Cast = (() => {
         shirt,
       );
       pixels += o.surface.width * o.surface.height;
-      while (pixels > 12500000 && cache.size) {
+      while (
+        pixels > [4200000, 7800000, 12500000, 16700000][Look.q] &&
+        cache.size
+      ) {
         let key = cache.keys().next().value,
           old = cache.get(key);
         pixels -= old.surface.width * old.surface.height;
         cache.delete(key);
       }
       cache.set(key, o);
+    } else {
+      cache.delete(key);
+      cache.set(key, o);
     }
-    const seated=["sit","relaxed","scan","nervous","scratch","shrug"].includes(clip)||clip.startsWith("sit-");
-    if(ctx.canvas===document.querySelector("#game>canvas")&&clip!=="tumble"&&clip!=="exit")Look.shadow(ctx,x,y,k,o,seated);
+    const seated =
+      ["sit", "relaxed", "scan", "nervous", "scratch", "shrug"].includes(
+        clip,
+      ) || clip.startsWith("sit-");
+    if (ctx.canvas.id === "pitch" && clip !== "tumble" && clip !== "exit")
+      Look.shadow(ctx, x, y, k, o, seated);
     let s = k / o.scale;
     ctx.drawImage(
       o.surface,

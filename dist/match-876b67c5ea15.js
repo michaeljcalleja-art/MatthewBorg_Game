@@ -4,117 +4,387 @@ const outdoorProbe={"sunElevation":0.08283496254582468,"light":[[0.5446,0.7122,0
 ;
 // Scene-linear lighting for the software rasteriser. Sky irradiance is baked from
 // Kloppenheim 06. Lux sets the key/fill ratio before camera exposure adaptation.
-const Look=(()=>{
- const presets={
-  afternoon:{title:"Bright afternoon",lux:85000,ev:1.02,tint:[1.01,1,.96],sky:"#7fb1e6",air:"#e2ebee",length:.74,shadow:.37},
-  golden:{title:"Golden hour",lux:36000,ev:.99,tint:[1.11,.985,.915],sky:"#f7c584",air:"#ffdfa3",length:1.26,shadow:.34},
-  cloud:{title:"Overcast",lux:9800,ev:1.1,tint:[.94,.99,1.04],sky:"#8495a8",air:"#becdd7",length:.42,shadow:.14,cold:true},
-  night:{title:"Floodlit night",lux:1800,ev:.96,tint:[.88,.98,1.14],sky:"#06122a",air:"#557092",length:.76,shadow:.25,lamps:true,cold:true},
-  rain:{title:"Rain",lux:5200,ev:1.04,tint:[.82,.94,1.1],sky:"#47586e",air:"#8bafc1",length:.54,shadow:.15,lamps:true,cold:true,wet:true}
- };
- const levels=["low","medium","high","ultra"],test=typeof capture!=="undefined"?capture:null;
- const cfg={preset:test?.preset||"golden",tier:test?.tier||"auto",tone:test?.tone||"aces",stripes:"stripes",attendance:.73,
-  shadows:true,grade:true,focus:true,detail:true,actors:true,extras:true,weather:true,motion:true,cinema:true,autoScale:true,gantry:false};
- const luts=Array.from({length:3},()=>new Uint8ClampedArray(65536));
- const linear=Float32Array.from({length:256},(_,c)=>c<11?c/3294.6:((c/255+.055)/1.055)**2.4);
- const srgb=t=>255*(t<=.0031308?12.92*t:1.055*t**(1/2.4)-.055);
- function film(x){
-  if(cfg.tone==="agx"){
-   // AgX base-contrast sigmoid applied per channel, contrast fit over log exposure.
-   let a=Math.min(1,Math.max(0,(Math.log2(Math.max(x,1e-6))+12.47393)/16.5));
-   return Math.max(0,15.5*a**6-40.14*a**5+31.96*a**4-6.868*a**3+.4298*a*a+.1191*a-.00232)**2.2;
+const Look = (() => {
+  const presets = {
+    afternoon: {
+      title: "Bright afternoon",
+      lux: 85000,
+      ev: 1.02,
+      tint: [1.01, 1, 0.96],
+      sky: "#7fb1e6",
+      air: "#e2ebee",
+      length: 0.74,
+      shadow: 0.37,
+    },
+    golden: {
+      title: "Golden hour",
+      lux: 36000,
+      ev: 0.99,
+      tint: [1.11, 0.985, 0.915],
+      sky: "#f7c584",
+      air: "#ffdfa3",
+      length: 1.26,
+      shadow: 0.34,
+    },
+    cloud: {
+      title: "Overcast",
+      lux: 9800,
+      ev: 1.1,
+      tint: [0.94, 0.99, 1.04],
+      sky: "#8495a8",
+      air: "#becdd7",
+      length: 0.42,
+      shadow: 0.14,
+      cold: true,
+    },
+    night: {
+      title: "Floodlit night",
+      lux: 1800,
+      ev: 0.96,
+      tint: [0.88, 0.98, 1.14],
+      sky: "#06122a",
+      air: "#557092",
+      length: 0.76,
+      shadow: 0.25,
+      lamps: true,
+      cold: true,
+    },
+    rain: {
+      title: "Rain",
+      lux: 5200,
+      ev: 1.04,
+      tint: [0.82, 0.94, 1.1],
+      sky: "#47586e",
+      air: "#8bafc1",
+      length: 0.54,
+      shadow: 0.15,
+      lamps: true,
+      cold: true,
+      wet: true,
+    },
+  };
+  const levels = ["low", "medium", "high", "ultra"],
+    test = typeof capture !== "undefined" ? capture : null;
+  const cfg = {
+    preset: test?.preset || "golden",
+    tier: test?.tier || "auto",
+    tone: test?.tone || "aces",
+    stripes: "stripes",
+    attendance: 0.73,
+    shadows: true,
+    grade: true,
+    focus: true,
+    detail: true,
+    actors: true,
+    extras: true,
+    weather: true,
+    motion: true,
+    cinema: true,
+    autoScale: true,
+    gantry: false,
+  };
+  const luts = Array.from({ length: 3 }, () => new Uint8ClampedArray(65536));
+  const linear = Float32Array.from({ length: 256 }, (_, c) =>
+    c < 11 ? c / 3294.6 : ((c / 255 + 0.055) / 1.055) ** 2.4,
+  );
+  const srgb = (t) =>
+    255 * (t <= 0.0031308 ? 12.92 * t : 1.055 * t ** (1 / 2.4) - 0.055);
+  function film(x) {
+    if (cfg.tone === "agx") {
+      // AgX base-contrast sigmoid applied per channel, contrast fit over log exposure.
+      let a = Math.min(
+        1,
+        Math.max(0, (Math.log2(Math.max(x, 1e-6)) + 12.47393) / 16.5),
+      );
+      return (
+        Math.max(
+          0,
+          15.5 * a ** 6 -
+            40.14 * a ** 5 +
+            31.96 * a ** 4 -
+            6.868 * a ** 3 +
+            0.4298 * a * a +
+            0.1191 * a -
+            0.00232,
+        ) ** 2.2
+      );
+    }
+    return (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14);
   }
-  return x*(2.51*x+.03)/(x*(2.43*x+.59)+.14)
- }
- function bench(){
-  let sample=0,t=performance.now();
-  for(let i=0;i<450000;i++)sample+=Math.sqrt(i+.35)*.001;
-  const ms=performance.now()-t; if(!sample)return 0;
-  return ms>14||navigator.hardwareConcurrency<=2?0:ms>7||Math.min(innerWidth,innerHeight)<650?1:ms<3&&navigator.hardwareConcurrency>=8?3:2
- }
- const auto=bench();
- let q,light,serial=0,scale=1,view=0;
- function setup(){
-  q=cfg.tier==="auto"?auto:Math.max(0,levels.indexOf(cfg.tier));
-  light=presets[cfg.preset]||presets.golden;
-  for(let ch=0;ch<3;ch++)for(let l=0;l<256;l++){
-   const energy=light.ev*light.tint[ch]*(l/140)**1.62;
-   for(let b=0;b<256;b++){
-    const x=linear[b]*energy;
-    luts[ch][l*256+b]=cfg.grade?srgb(film(x*.86)*.71+.29*Math.min(1,x)):(b*l/140);
-   }
+  function bench() {
+    let sample = 0,
+      t = performance.now();
+    for (let i = 0; i < 450000; i++) sample += Math.sqrt(i + 0.35) * 0.001;
+    const ms = performance.now() - t;
+    if (!sample) return 0;
+    return ms > 14 || navigator.hardwareConcurrency <= 2
+      ? 0
+      : ms > 7 || Math.min(innerWidth, innerHeight) < 650
+        ? 1
+        : ms < 3 && navigator.hardwareConcurrency >= 8
+          ? 3
+          : 2;
   }
-  scale=1;serial++;
- }
- setup();
- function begin(angle){view=angle}
- function shade(x,y,z){
-  // Camera-to-world rotation about the vertical.
-  const a=(Math.round(view*16/Math.PI)%32)*Math.PI/16,co=Math.cos(a),si=Math.sin(a);
-  const X=x*co+z*si,Z=z*co-x*si;
-  const i=(Math.round(8*Math.atan2(Z,X)/Math.PI)+16)%16;
-  const j=Math.min(7,Math.floor(Math.acos(Math.min(1,Math.max(-1,-y)))*8/Math.PI));
-  const sample=outdoorProbe.light[j*16+i],direct=light.lux/(light.lux+13000);
-  const ndl=Math.max(-.32,-.63*X-.64*y+.44*Z);
-  return .755+.18*(sample[1]-.17)+(.23+.26*direct)*ndl+.06*sample[4];
- }
- function tint(c,w,h,t){
-  if(!cfg.grade)return;
-  const dark=cfg.preset==="night", wet=cfg.preset==="rain";
-  c.save();
-  let shade=c.createLinearGradient(0,0,0,h);
-  shade.addColorStop(0,dark?"#02132a81":wet?"#23375387":cfg.preset==="cloud"?"#a5b8ca68":"#35192c12");
-  shade.addColorStop(.48,dark?"#13264428":"#061b2900");
-  shade.addColorStop(1,"#00132c29");
-  c.fillStyle=shade;c.fillRect(0,0,w,h);
-  c.restore()
- }
- // Project each cached actor silhouette onto its receiving plane. A shared
- // contact lobe keeps the sole in contact even when the sun is behind it.
- function shadow(ctx,x,y,k,o,seated){
-  if(!cfg.shadows||k<4)return;
-  ctx.save();ctx.translate(x,y);ctx.scale(k,k);
-  const contact=ctx.createRadialGradient(0,0,0,0,0,.49);
-  contact.addColorStop(0,"#0a0b11a8");contact.addColorStop(1,"#090d1000");
-  ctx.save();ctx.scale(1.15,.27);ctx.fillStyle=contact;ctx.fillRect(-.45,-.45,.9,.9);ctx.restore();
-  if(seated){ctx.restore();return}
-  if(!o.mask){
-    let mask=document.createElement("canvas"),r=Math.min(1,[36,52,74,104][q]/o.scale);
-    mask.width=Math.max(2,o.surface.width*r);mask.height=Math.max(2,o.surface.height*r);
-    const a=mask.getContext("2d");a.drawImage(o.surface,0,0,mask.width,mask.height);a.globalCompositeOperation="source-in";a.fillStyle="#071522";a.fillRect(0,0,mask.width,mask.height);o.mask=mask;
+  const auto = bench();
+  let samples = 0,
+    mean = 0;
+  function adapt(ms) {
+    if (test || !cfg.autoScale || ms < 2 || ms > 190) return false;
+    mean += ms;
+    samples++;
+    if (samples < 35) return false;
+    const value = mean / samples;
+    mean = samples = 0;
+    const prev = scale;
+    scale =
+      value > (q === 0 ? 38 : 25)
+        ? Math.max(0.73, scale - 0.09)
+        : value < 18
+          ? Math.min(1, scale + 0.045)
+          : scale;
+    return prev !== scale;
   }
-  for(let n=0;n<(light.lamps?2:1);n++){
-    let az=.59-view+n*2.34;
-    ctx.save();ctx.globalAlpha=light.shadow*(n?.54:1);
-    ctx.transform(1,0,-Math.cos(az)*light.length,-Math.sin(az)*light.length*.21,0,0);
-    if(q>0){ctx.globalAlpha*=.5; ctx.drawImage(o.mask,-o.ox/o.scale+.024,-o.oy/o.scale-.017,o.surface.width/o.scale,o.surface.height/o.scale)}ctx.drawImage(o.mask,-o.ox/o.scale,-o.oy/o.scale,o.surface.width/o.scale,o.surface.height/o.scale);
+  let q,
+    light,
+    serial = 0,
+    scale = 1,
+    view = 0;
+  function setup() {
+    q = cfg.tier === "auto" ? auto : Math.max(0, levels.indexOf(cfg.tier));
+    light = presets[cfg.preset] || presets.golden;
+    for (let ch = 0; ch < 3; ch++)
+      for (let l = 0; l < 256; l++) {
+        const energy = light.ev * light.tint[ch] * (l / 140) ** 1.62;
+        for (let b = 0; b < 256; b++) {
+          const x = linear[b] * energy;
+          luts[ch][l * 256 + b] = cfg.grade
+            ? srgb(film(x * 0.86) * 0.71 + 0.29 * Math.min(1, x))
+            : (b * l) / 140;
+        }
+      }
+    scale = 1;
+    mean = samples = 0;
+    serial++;
+  }
+  setup();
+  let co = 1,
+    si = 0,
+    contribution = 0;
+  function begin(angle) {
+    view = angle;
+    const a = ((Math.round((view * 16) / Math.PI) % 32) * Math.PI) / 16;
+    co = Math.cos(a);
+    si = Math.sin(a);
+    contribution = 0.23 + (0.26 * light.lux) / (light.lux + 13000);
+  }
+  function shade(x, y, z) {
+    // Camera-to-world rotation about the vertical.
+    const X = x * co + z * si,
+      Z = z * co - x * si;
+    const i = (Math.round((8 * Math.atan2(Z, X)) / Math.PI) + 16) % 16;
+    const j = Math.min(
+      7,
+      Math.floor((Math.acos(Math.min(1, Math.max(-1, -y))) * 8) / Math.PI),
+    );
+    const sample = outdoorProbe.light[j * 16 + i];
+    const ndl = Math.max(-0.32, -0.63 * X - 0.64 * y + 0.44 * Z);
+    return (
+      0.755 + 0.18 * (sample[1] - 0.17) + contribution * ndl + 0.06 * sample[4]
+    );
+  }
+  function tint(c, w, h, t) {
+    if (!cfg.grade) return;
+    const dark = cfg.preset === "night",
+      wet = cfg.preset === "rain";
+    c.save();
+    let shade = c.createLinearGradient(0, 0, 0, h);
+    shade.addColorStop(
+      0,
+      dark
+        ? "#02132a81"
+        : wet
+          ? "#23375387"
+          : cfg.preset === "cloud"
+            ? "#a5b8ca68"
+            : "#35192c12",
+    );
+    shade.addColorStop(0.48, dark ? "#13264428" : "#061b2900");
+    shade.addColorStop(1, "#00132c29");
+    c.fillStyle = shade;
+    c.fillRect(0, 0, w, h);
+    c.restore();
+  }
+  // Project each cached actor silhouette onto its receiving plane. A shared
+  // contact lobe keeps the sole in contact even when the sun is behind it.
+  function shadow(ctx, x, y, k, o, seated) {
+    if (!cfg.shadows || k < 4) return;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(k, k);
+    const contact = ctx.createRadialGradient(0, 0, 0, 0, 0, 0.49);
+    contact.addColorStop(0, "#0a0b11a8");
+    contact.addColorStop(1, "#090d1000");
+    ctx.save();
+    ctx.scale(1.15, 0.27);
+    ctx.fillStyle = contact;
+    ctx.fillRect(-0.45, -0.45, 0.9, 0.9);
+    ctx.restore();
+    if (seated || k < [46, 32, 18, 10][q]) {
+      ctx.restore();
+      return;
+    }
+    if (!o.mask) {
+      let mask = document.createElement("canvas"),
+        r = Math.min(1, [36, 52, 74, 104][q] / o.scale);
+      mask.width = Math.max(2, o.surface.width * r);
+      mask.height = Math.max(2, o.surface.height * r);
+      const a = mask.getContext("2d");
+      a.drawImage(o.surface, 0, 0, mask.width, mask.height);
+      a.globalCompositeOperation = "source-in";
+      a.fillStyle = "#071522";
+      a.fillRect(0, 0, mask.width, mask.height);
+      o.mask = mask;
+    }
+    for (let n = 0; n < (light.lamps ? 2 : 1); n++) {
+      let az = 0.59 - view + n * 2.34;
+      ctx.save();
+      ctx.globalAlpha = light.shadow * (n ? 0.54 : 1);
+      ctx.transform(
+        1,
+        0,
+        -Math.cos(az) * light.length,
+        -Math.sin(az) * light.length * 0.21,
+        0,
+        0,
+      );
+      if (q > 0) {
+        ctx.globalAlpha *= 0.5;
+        ctx.drawImage(
+          o.mask,
+          -o.ox / o.scale + 0.024,
+          -o.oy / o.scale - 0.017,
+          o.surface.width / o.scale,
+          o.surface.height / o.scale,
+        );
+      }
+      ctx.drawImage(
+        o.mask,
+        -o.ox / o.scale,
+        -o.oy / o.scale,
+        o.surface.width / o.scale,
+        o.surface.height / o.scale,
+      );
+      ctx.restore();
+    }
     ctx.restore();
   }
-  ctx.restore();
- }
- function panel(){
-  const playing=active,paused=!playing&&!$("game").hidden;
-  const back=()=>{setup();dispatchEvent(new Event("resize"));if(playing||paused)resume();else home()};
-  modal("Match pictures","Changes apply to this session.","Apply",back);
-  const form=document.createElement('div');form.className="looks";
-  const list=(key,title,items)=>{
-   let label=document.createElement('label');label.textContent=title;let s=document.createElement("select");
-   for(let [id,text] of Object.entries(items)){let opt=new Option(text,id);opt.selected=id===cfg[key];s.add(opt)}
-   s.onchange=()=>cfg[key]=s.value;label.append(s);form.append(label)
-  };
-  list("preset","Conditions",Object.fromEntries(Object.entries(presets).map(([id,p])=>[id,p.title])));
-  list("tier","Quality",{auto:"Auto · "+levels[auto],low:"Low",medium:"Medium",high:"High",ultra:"Ultra"});
-  list("tone","Filmic curve",{aces:"ACES fit",agx:"AgX fit"});
-  list("stripes","Mowing",{stripes:"Stripes",checks:"Checks",circles:"Circles",off:"Off"});
-  let l=document.createElement("label");l.textContent="Attendance";let slider=document.createElement("input");slider.type="range";slider.min=0;slider.max=1;slider.step=.05;slider.value=cfg.attendance;slider.oninput=()=>cfg.attendance=+slider.value;l.append(slider);form.append(l);
-  for(let [id,title] of Object.entries({shadows:"Cast shadows",grade:"Colour grade",detail:"Grass detail",focus:"Lens blur",extras:"Stadium details",actors:"Fine materials",motion:"Extra gestures",cinema:"TV cuts",weather:"Atmosphere",autoScale:"Dynamic resolution",gantry:"Gantry camera"})){
-   let box=document.createElement("input");box.type="checkbox";box.checked=cfg[id];box.onchange=()=>cfg[id]=box.checked;
-   let label=document.createElement("label");label.append(title,box);form.append(label)
+  function panel() {
+    const playing = active,
+      paused = !playing && !$("game").hidden;
+    const back = () => {
+      setup();
+      dispatchEvent(new Event("resize"));
+      if (playing || paused) resume();
+      else home();
+    };
+    modal("Match pictures", "Changes apply to this session.", "Apply", back);
+    const form = document.createElement("div");
+    form.className = "looks";
+    const list = (key, title, items) => {
+      let label = document.createElement("label");
+      label.textContent = title;
+      let s = document.createElement("select");
+      for (let [id, text] of Object.entries(items)) {
+        let opt = new Option(text, id);
+        opt.selected = id === cfg[key];
+        s.add(opt);
+      }
+      s.onchange = () => (cfg[key] = s.value);
+      label.append(s);
+      form.append(label);
+    };
+    list(
+      "preset",
+      "Conditions",
+      Object.fromEntries(
+        Object.entries(presets).map(([id, p]) => [id, p.title]),
+      ),
+    );
+    list("tier", "Quality", {
+      auto: "Auto · " + levels[auto],
+      low: "Low",
+      medium: "Medium",
+      high: "High",
+      ultra: "Ultra",
+    });
+    list("tone", "Filmic curve", { aces: "ACES fit", agx: "AgX fit" });
+    list("stripes", "Mowing", {
+      stripes: "Stripes",
+      checks: "Checks",
+      circles: "Circles",
+      off: "Off",
+    });
+    let l = document.createElement("label");
+    l.textContent = "Attendance";
+    let slider = document.createElement("input");
+    slider.type = "range";
+    slider.min = 0;
+    slider.max = 1;
+    slider.step = 0.05;
+    slider.value = cfg.attendance;
+    slider.oninput = () => (cfg.attendance = +slider.value);
+    l.append(slider);
+    form.append(l);
+    for (let [id, title] of Object.entries({
+      shadows: "Cast shadows",
+      grade: "Colour grade",
+      detail: "Grass detail",
+      focus: "Lens blur",
+      extras: "Stadium details",
+      actors: "Fine materials",
+      motion: "Extra gestures",
+      cinema: "TV cuts",
+      weather: "Atmosphere",
+      autoScale: "Dynamic resolution",
+      gantry: "Gantry camera",
+    })) {
+      let box = document.createElement("input");
+      box.type = "checkbox";
+      box.checked = cfg[id];
+      box.onchange = () => (cfg[id] = box.checked);
+      let label = document.createElement("label");
+      label.append(title, box);
+      form.append(label);
+    }
+    $("go").before(form);
   }
-  $("go").before(form);
- }
- document.getElementById("pictures").onclick=panel;
- return {cfg,setup,shade,begin,shadow,panel,luts,tint,get q(){return q},get light(){return light},get view(){return view},get serial(){return serial},get ratio(){return scale*[.74,.88,1,1.2][q]}}
+  document.getElementById("pictures").onclick = panel;
+  return {
+    cfg,
+    adapt,
+    setup,
+    shade,
+    begin,
+    shadow,
+    panel,
+    luts,
+    tint,
+    get q() {
+      return q;
+    },
+    get light() {
+      return light;
+    },
+    get view() {
+      return view;
+    },
+    get serial() {
+      return serial;
+    },
+    get ratio() {
+      return scale * [0.74, 0.88, 1, 1.2][q];
+    },
+  };
 })();
 
 ;
@@ -128,7 +398,50 @@ const Cast = (() => {
     ready,
     cache = new Map(),
     pixels = 0;
+  // Collapse spatial clusters once in bind space for the small running
+  // figures. Split at UV islands to avoid stretching shirt ink over skin.
+  function lod(source) {
+    const { vertices: v, indices: t } = source;
+    const bins = new Map(),
+      vertices = [],
+      indices = [],
+      which = [];
+    for (let i = 0; i < v.length; i += 11) {
+      const head = v[i + 4] >= 1;
+      const f = head ? 24 : 20;
+      const key = [
+        Math.round(v[i] * f),
+        Math.round(v[i + 1] * f),
+        Math.round(v[i + 2] * f),
+        Math.floor(v[i + 3] * 4),
+        Math.floor(v[i + 4] * 4),
+      ].join("/");
+      if (!bins.has(key)) {
+        bins.set(key, vertices.length / 11);
+        vertices.push(...v.subarray(i, i + 11));
+      }
+      which.push(bins.get(key));
+    }
+    for (let i = 0; i < t.length; i += 3) {
+      let a = which[t[i]],
+        b = which[t[i + 1]],
+        d = which[t[i + 2]];
+      if (a !== b && a !== d && b !== d) indices.push(a, b, d);
+    }
+    return {
+      ...source,
+      vertices: new Float32Array(vertices),
+      indices: new Uint16Array(indices),
+    };
+  }
   async function load() {
+    let completed = 0;
+    const progress = (value) => {
+      completed++;
+      document.getElementById("start").textContent =
+        "Loading squad " + Math.floor((100 * completed) / 9) + "%";
+      return value;
+    };
     const get = async (path) => {
       let r = await fetch("cast/" + path);
       if (!r.ok) throw Error(path);
@@ -146,30 +459,42 @@ const Cast = (() => {
         return ctx.getImageData(0, 0, size, size).data;
       });
     };
-    let file,bodies,heads,extra,nicky,liam,matt;
-    [info,motion,file,bodies,heads,extra,nicky,liam,matt] = await Promise.all([
-      get("plays.json").then((r) => r.json()),
-      get("plays.bin")
-        .then((r) => r.arrayBuffer())
-        .then((b) => Float32Array.from(new Int16Array(b), (v) => v / 10000)),
-      get("squad.bin").then((r) => r.arrayBuffer()),
-      atlas("uniforms", 1024, 7, 3),
-      atlas("faces",512,16,4),
-      get("officials.bin").then(r=>r.arrayBuffer()),
-      atlas("nicky",1024,1,1),atlas("liam",1024,1,1),
-      Look.q>1?atlas("secretary",2048,1,1):null,
-    ]);
-    heads.push(nicky[0],liam[0]);if(matt)heads[1]=matt[0];
+    let file, bodies, heads, extra, nicky, liam, matt;
+    [info, motion, file, bodies, heads, extra, nicky, liam, matt] =
+      await Promise.all(
+        [
+          get("plays.json").then((r) => r.json()),
+          get("plays.bin")
+            .then((r) => r.arrayBuffer())
+            .then((b) =>
+              Float32Array.from(new Int16Array(b), (v) => v / 10000),
+            ),
+          get("squad.bin").then((r) => r.arrayBuffer()),
+          atlas("uniforms", 1024, 7, 3),
+          atlas("faces", 512, 16, 4),
+          get("officials.bin").then((r) => r.arrayBuffer()),
+          atlas("nicky", 1024, 1, 1),
+          atlas("liam", 1024, 1, 1),
+          Look.q > 1 ? atlas("secretary", 2048, 1, 1) : null,
+        ].map((job) => Promise.resolve(job).then(progress)),
+      );
+    heads.push(nicky[0], liam[0]);
+    if (matt) heads[1] = matt[0];
     let offset = 0;
     // Each squad member has separate facial geometry and a shared kit material.
-    people = [0, 1, 2, 3, 4, 5, 5, 5, 0, 0, 0, 0, 0, 0, 0, 6,6,6].map(
+    people = [0, 1, 2, 3, 4, 5, 5, 5, 0, 0, 0, 0, 0, 0, 0, 6, 6, 6].map(
       (body, id) => {
-        if(id===16){file=extra;offset=0}
+        if (id === 16) {
+          file = extra;
+          offset = 0;
+        }
         const [n, m] = new Uint32Array(file, offset, 2);
         const vertices = new Float32Array(file, offset + 8, n * 11);
         const indices = new Uint16Array(file, offset + 8 + n * 44, m);
         offset = (offset + 8 + n * 44 + m * 2 + 3) & ~3;
-        return { vertices, indices, tex: bodies[body], head: heads[id] };
+        const hero = { vertices, indices, tex: bodies[body], head: heads[id] };
+        hero.far = lod(hero);
+        return hero;
       },
     );
   }
@@ -208,21 +533,58 @@ const Cast = (() => {
     return data;
   }
   function pose(id, clip, frame, angle, scale, kit, tilt, shirt) {
-    const { vertices: v, indices: tri, tex, head } = people[id];
+    const {
+      vertices: v,
+      indices: tri,
+      tex,
+      head,
+    } = scale <= 62 ? people[id].far : people[id];
     const print = jersey(id, kit, shirt);
-    const fine=Look.cfg.actors&&scale>=106,hsize=Math.sqrt(head.length*.25);
-    const seated=["sit","scan","relaxed","nervous","scratch"].includes(clip)||clip.startsWith("sit-");
-    const width=id===17?1.22:id===16?1.015:id===1?1.055:1+.022*((id*17%7)-3);
-    const height=id===17?1.079:id===1?1:id===16?.98:1+.013*((id*3%9)-4);
-    const mouth=/argue|rant|talk|glare/.test(clip)?Math.abs(Math.sin(frame*.39))*.012:0;
-    const blink=((frame+id*11+1)%73)<4;
+    const wet = Look.light.wet,
+      lutR = Look.luts[0],
+      lutG = Look.luts[1],
+      lutB = Look.luts[2];
+    const fine = Look.cfg.actors && scale >= 135,
+      hsize = Math.sqrt(head.length * 0.25);
+    const seated =
+      ["sit", "scan", "relaxed", "nervous", "scratch"].includes(clip) ||
+      clip.startsWith("sit-");
+    const width =
+      id === 17
+        ? 1.22
+        : id === 16
+          ? 1.015
+          : id === 1
+            ? 1.055
+            : 1 + 0.022 * (((id * 17) % 7) - 3);
+    const height =
+      id === 17
+        ? 1.079
+        : id === 1
+          ? 1
+          : id === 16
+            ? 0.98
+            : 1 + 0.013 * (((id * 3) % 9) - 4);
+    const mouth = /argue|rant|talk|glare/.test(clip)
+      ? Math.abs(Math.sin(frame * 0.39)) * 0.012
+      : 0;
+    const blink = (frame + id * 11 + 1) % 73 < 4;
     const seatedGesture = clip.startsWith("sit-");
     if (seatedGesture) clip = clip.slice(4);
     const stride = info.count * 12,
       offset = info.clips[clip][0] + frame * stride;
     const co = Math.cos(angle),
       si = Math.sin(angle);
-    const w = Math.ceil(scale * (clip==="tumble"?3.1:2.12)),
+    const w = Math.ceil(
+        scale *
+          (clip === "tumble"
+            ? 3.1
+            : clip === "run" || clip === "walk"
+              ? 1.83
+              : ["sit", "scan", "nervous", "idle", "relaxed"].includes(clip)
+                ? 1.64
+                : 2.12),
+      ),
       h = Math.ceil(scale * 2.34),
       ox = w / 2,
       oy = scale * 2.04;
@@ -245,14 +607,22 @@ const Cast = (() => {
       m.set(motion.subarray(seated, seated + 12), 0);
       m.set(motion.subarray(seated + 72 * 12, seated + stride), 72 * 12);
     }
-    let start=seatedGesture?0:offset;
+    let start = seatedGesture ? 0 : offset;
     // Add a short ease into the forceful upper-body gestures, with legs
     // anchored to the same seated or standing reference as the destination.
-    if(Look.cfg.motion&&frame<6&&["argue","rant","push","clap","talk"].includes(clip)){
-      let f=frame/6,w=f*f*(3-2*f),base=info.clips[seatedGesture?"sit":"idle"][0];
-      const sample=m.slice(start,start+stride);
-      for(let j=0;j<72*12;j++)sample[j]=motion[base+j]*(1-w)+sample[j]*w;
-      m=sample;start=0
+    if (
+      Look.cfg.motion &&
+      frame < 6 &&
+      ["argue", "rant", "push", "clap", "talk"].includes(clip)
+    ) {
+      let f = frame / 6,
+        w = f * f * (3 - 2 * f),
+        base = info.clips[seatedGesture ? "sit" : "idle"][0];
+      const sample = m.slice(start, start + stride);
+      for (let j = 0; j < 72 * 12; j++)
+        sample[j] = motion[base + j] * (1 - w) + sample[j] * w;
+      m = sample;
+      start = 0;
     }
     for (let j = 0, p = 0; j < v.length; j += 11, p += 3) {
       let a = v[j],
@@ -261,13 +631,14 @@ const Cast = (() => {
         X = 0,
         Y = 0,
         Z = 0;
-      if(fine&&Look.cfg.motion&&v[j+4]>1&&b<-.069){
-        const eyes=Math.abs(Math.abs(a)-.034);
-        if(eyes<.023&&Math.abs(d-1.687)<.013){
-         if(blink)d+=(1.687-d)*.78;
-         else if(b<-.101)a+=.0018*Math.sin((frame>>3)*3+id)
+      if (fine && Look.cfg.motion && v[j + 4] > 1 && b < -0.069) {
+        const eyes = Math.abs(Math.abs(a) - 0.034);
+        if (eyes < 0.023 && Math.abs(d - 1.687) < 0.013) {
+          if (blink) d += (1.687 - d) * 0.78;
+          else if (b < -0.101) a += 0.0018 * Math.sin((frame >> 3) * 3 + id);
         }
-        if(d<1.649&&d>1.564&&Math.abs(a)<.042)d-=mouth*Math.max(0,1-Math.abs(d-1.61)*20);
+        if (d < 1.649 && d > 1.564 && Math.abs(a) < 0.042)
+          d -= mouth * Math.max(0, 1 - Math.abs(d - 1.61) * 20);
       }
       for (let l = j + 5; l < j + 11 && v[l + 1]; l += 2) {
         let k = start + v[l] * 12,
@@ -276,10 +647,22 @@ const Cast = (() => {
         Y += (m[k + 4] * a + m[k + 5] * b + m[k + 6] * d + m[k + 7]) * s;
         Z += (m[k + 8] * a + m[k + 9] * b + m[k + 10] * d + m[k + 11]) * s;
       }
-      X*=width;Y*=1+(width-1)*.77;
-      if(seated)Z+=Math.max(Z-.47,0)*(height-1);else Z*=height;
-      if(fine&&Look.cfg.motion&&v[j+4]<1&&d>.86&&d<1.08&&Math.abs(a)<.25){
-        Y+=.006*Math.sin(frame*.27+12*a+id)*Math.sin((d-.86)*14.28);
+      X *= width;
+      Y *= 1 + (width - 1) * 0.77;
+      if (seated) Z += Math.max(Z - 0.47, 0) * (height - 1);
+      else Z *= height;
+      if (
+        fine &&
+        Look.cfg.motion &&
+        v[j + 4] < 1 &&
+        d > 0.86 &&
+        d < 1.08 &&
+        Math.abs(a) < 0.25
+      ) {
+        Y +=
+          0.006 *
+          Math.sin(frame * 0.27 + 12 * a + id) *
+          Math.sin((d - 0.86) * 14.28);
       }
       let z = -Y * co - X * si;
       xyz[p] = ox + (X * co - Y * si) * scale;
@@ -288,10 +671,12 @@ const Cast = (() => {
     }
     // Keep the whole body above its receiving plane, including the last
     // frames of the forward fall. Retain the vertical motion of the run.
-    if(clip==="tumble"&&frame>=25){
-      let lowest=-Infinity;
-      for(let i=1;i<xyz.length;i+=3)lowest=Math.max(lowest,xyz[i]-xyz[i+1]*tilt);
-      for(let i=1;i<xyz.length;i+=3)xyz[i]+=oy-lowest+.007*scale
+    if (clip === "tumble" && frame >= 25) {
+      let lowest = -Infinity;
+      for (let i = 1; i < xyz.length; i += 3)
+        lowest = Math.max(lowest, xyz[i] - xyz[i + 1] * tilt);
+      for (let i = 1; i < xyz.length; i += 3)
+        xyz[i] += oy - lowest + 0.007 * scale;
     }
     // Average the face normals on the posed mesh before lighting. Use the
     // depth-buffer projection for both the surface and its per-vertex light.
@@ -322,8 +707,12 @@ const Cast = (() => {
         y = normals[i + 1],
         z = normals[i + 2],
         inv = 1 / (Math.sqrt(x * x + y * y + z * z) || 1);
-      const front=z<0?-1:1;
-      lightAt[i/3]=Look.shade(x*inv*front,y*inv*front,z*inv*front);
+      const front = z < 0 ? -1 : 1;
+      lightAt[i / 3] = Look.shade(
+        x * inv * front,
+        y * inv * front,
+        z * inv * front,
+      );
     }
     let depth = new Float32Array(w * h);
     depth.fill(-100000);
@@ -378,14 +767,13 @@ const Cast = (() => {
             V = r + dr * f + er * q,
             index =
               V >= 1
-                ? ((((V-1)*hsize|0)*hsize+((U*hsize)|0))) * 4
+                ? ((((V - 1) * hsize) | 0) * hsize + ((U * hsize) | 0)) * 4
                 : (((V * 1024) | 0) * 1024 + ((U * 1024) | 0)) * 4;
           let cloth = V >= 1 ? head : tex,
             R = cloth[index],
             G = cloth[index + 1],
             L = cloth[index + 2];
-          let light =
-            baseLight + dl*f+el*q;
+          let light = baseLight + dl * f + el * q;
           if (kit && V < 1) {
             const center = U > 0.302 && U < 0.698;
             if ((center && V < 0.855) || (V > 0.31 && V < 0.56)) {
@@ -462,32 +850,72 @@ const Cast = (() => {
               L *= 1.55;
             }
           }
-          if(id>=16&&V<1&&R>G*1.81&&G<108){
-           const v=R/158;
-           if(id===16){R=23*v;G=28*v;L=32*v}
-           else{R=14*v;G=97*v;L=181*v}
-           if(U>.535&&U<.559&&V>.577&&V<.615&&Math.abs(U-.547)<Math.min(.012,(.616-V)*.72)){
-             R=246;G=228;L=196;
-             if(V>.582&&V<.606&&Math.abs(U-.547)<.008){R=239;G=91;L=16}
-           }
+          if (id >= 16 && V < 1 && R > G * 1.81 && G < 108) {
+            const v = R / 158;
+            if (id === 16) {
+              R = 23 * v;
+              G = 28 * v;
+              L = 32 * v;
+            } else {
+              R = 14 * v;
+              G = 97 * v;
+              L = 181 * v;
+            }
+            if (
+              U > 0.535 &&
+              U < 0.559 &&
+              V > 0.577 &&
+              V < 0.615 &&
+              Math.abs(U - 0.547) < Math.min(0.012, (0.616 - V) * 0.72)
+            ) {
+              R = 246;
+              G = 228;
+              L = 196;
+              if (V > 0.582 && V < 0.606 && Math.abs(U - 0.547) < 0.008) {
+                R = 239;
+                G = 91;
+                L = 16;
+              }
+            }
           }
-          if(id===17&&V<1&&(V<.44||U>.292&&U<.707&&V>.89)){R*=.49;G*=.52;L*=.61}
-          if(id===16&&V>=1&&v[A*11+2]>1.745&&R>63){
-            const hair=Math.max(.24,1-(v[A*11+2]-1.745)*25);
-            R*=hair;G*=hair;L*=hair
+          if (
+            id === 17 &&
+            V < 1 &&
+            (V < 0.44 || (U > 0.292 && U < 0.707 && V > 0.89))
+          ) {
+            R *= 0.49;
+            G *= 0.52;
+            L *= 0.61;
           }
-          if(fine){
-            const grain=((Math.imul(index>>2,2654435761)>>>24)-128)*.00034;
-            if(V>=1){
-              light=.83*light+.155+grain*.46;
-              if(R>G+16&&R>L+13){R*=1.035;L*=.96}
-              if(Look.light.wet)light*=.9;
-              if(V>1.85&&U<.36&&U>.18){light*=1.075;if(G>110&&U>.25&&U<.262)light+=.14}
-            }else{
-              const rib=(Math.floor(U*390)+Math.floor(V*(kit?513:697)))&1;
-              light+=grain*.85+(rib?.016:-.016);
-              if (Look.light.wet)light=light*.83+.23*Math.max(0,light-1);
-              if(kit&&v[A*11+2]<.21){R*=.78+.04*(id%5); L*=.88+.07*(id%4)}
+          if (id === 16 && V >= 1 && v[A * 11 + 2] > 1.745 && R > 63) {
+            const hair = Math.max(0.24, 1 - (v[A * 11 + 2] - 1.745) * 25);
+            R *= hair;
+            G *= hair;
+            L *= hair;
+          }
+          if (fine) {
+            const grain =
+              ((Math.imul(index >> 2, 2654435761) >>> 24) - 128) * 0.00034;
+            if (V >= 1) {
+              light = 0.83 * light + 0.155 + grain * 0.46;
+              if (R > G + 16 && R > L + 13) {
+                R *= 1.035;
+                L *= 0.96;
+              }
+              if (wet) light *= 0.9;
+              if (V > 1.85 && U < 0.36 && U > 0.18) {
+                light *= 1.075;
+                if (G > 110 && U > 0.25 && U < 0.262) light += 0.14;
+              }
+            } else {
+              const rib =
+                (Math.floor(U * 390) + Math.floor(V * (kit ? 513 : 697))) & 1;
+              light += grain * 0.85 + (rib ? 0.016 : -0.016);
+              if (wet) light = light * 0.83 + 0.23 * Math.max(0, light - 1);
+              if (kit && v[A * 11 + 2] < 0.21) {
+                R *= 0.78 + 0.04 * (id % 5);
+                L *= 0.88 + 0.07 * (id % 4);
+              }
             }
           }
           if (id === 1 && V < 1 && R < 75 && G < 75) {
@@ -496,10 +924,10 @@ const Cast = (() => {
             L *= 1.36;
           }
           let n = pos * 4;
-          const row=Math.min(255,Math.max(0,light*140|0))<<8;
-          out[n]=Look.luts[0][row+Math.min(R|0,255)];
-          out[n+1]=Look.luts[1][row+Math.min(G|0,255)];
-          out[n+2]=Look.luts[2][row+Math.min(L|0,255)];
+          const row = Math.min(255, Math.max(0, (light * 140) | 0)) << 8;
+          out[n] = lutR[row + Math.min(R | 0, 255)];
+          out[n + 1] = lutG[row + Math.min(G | 0, 255)];
+          out[n + 2] = lutB[row + Math.min(L | 0, 255)];
           out[n + 3] = 255;
         }
     }
@@ -595,16 +1023,49 @@ const Cast = (() => {
     const length = info.clips[motionName][1];
     if (["trip", "kick", "bottle", "tumble", "card", "whistle"].includes(clip))
       time = Math.min(time, (length - 1) / 30);
-    let far = k < 65,
+    let far = k < [84, 70, 55, 45][Look.q],
       step = far
-        ? 3
+        ? [6, 5, 4, 3][Look.q]
         : ["sit", "relaxed", "scan", "nervous", "idle"].includes(clip)
           ? 5
-          : 2;
+          : Look.q === 0
+            ? 3
+            : 2;
     let f = Math.floor(((Math.max(0, time) * 30) % length) / step) * step;
     let a = Math.round((angle * (far ? 4 : 12)) / Math.PI) % (far ? 8 : 24),
-      scale = far ? 62 : k < 111 ? 110 : k < 198 ? 198 : k < 320 ? 302 : [288,355,451,546][Look.q];
-    let key = [Look.serial,Math.round(Look.view*4),id, clip, f, a, scale, kit, tilt, shirt].join("/");
+      scale = far
+        ? k < 38
+          ? 38
+          : 62
+        : Math.min(
+            [207, 286, 451, 546][Look.q],
+            k < 111
+              ? 110
+              : k < 198
+                ? 198
+                : k < 320
+                  ? 302
+                  : [288, 355, 451, 546][Look.q],
+          );
+    // Cap supporting characters by on-screen coverage, preserving full detail
+    // for Matthew, Nicky and the head coach in the closer two-shots.
+    const lead = id === 1 || id === 16 || id === 17;
+    if (!far && k < 398 && !lead)
+      scale = Math.min(scale, [139, 169, 227, 312][Look.q]);
+    if (!far && k < 398 && lead)
+      scale = Math.min(scale, [175, 200, 285, 365][Look.q]);
+    let key = [
+      Look.serial,
+      Math.round(Look.view * 4),
+      id,
+      clip,
+      f,
+      a,
+      scale,
+      kit,
+      tilt,
+      shirt,
+    ].join("/");
     let o = cache.get(key);
     if (!o) {
       o = pose(
@@ -618,16 +1079,26 @@ const Cast = (() => {
         shirt,
       );
       pixels += o.surface.width * o.surface.height;
-      while (pixels > 12500000 && cache.size) {
+      while (
+        pixels > [4200000, 7800000, 12500000, 16700000][Look.q] &&
+        cache.size
+      ) {
         let key = cache.keys().next().value,
           old = cache.get(key);
         pixels -= old.surface.width * old.surface.height;
         cache.delete(key);
       }
       cache.set(key, o);
+    } else {
+      cache.delete(key);
+      cache.set(key, o);
     }
-    const seated=["sit","relaxed","scan","nervous","scratch","shrug"].includes(clip)||clip.startsWith("sit-");
-    if(ctx.canvas===document.querySelector("#game>canvas")&&clip!=="tumble"&&clip!=="exit")Look.shadow(ctx,x,y,k,o,seated);
+    const seated =
+      ["sit", "relaxed", "scan", "nervous", "scratch", "shrug"].includes(
+        clip,
+      ) || clip.startsWith("sit-");
+    if (ctx.canvas.id === "pitch" && clip !== "tumble" && clip !== "exit")
+      Look.shadow(ctx, x, y, k, o, seated);
     let s = k / o.scale;
     ctx.drawImage(
       o.surface,
@@ -651,286 +1122,570 @@ const Cast = (() => {
 ;
 // 128 x 128 m wear and mowing atlas. Texture coordinates stay fixed in pitch
 // space while the apparent brightness of the bent blades varies with azimuth.
-function Sward(_,blade,rough,side){
- const state={draw,version:Look.serial,side},size=1024;
- function cell(img,n){
-  let el=document.createElement('canvas');el.width=el.height=n;
-  const a=el.getContext('2d');a.drawImage(img,0,0,n,n);
-  return a.getImageData(0,0,n,n).data
- }
- const leaf=cell(blade,size),soil=cell(rough,512),detail=new Int8Array(1<<20);
- const light=Look.light,wet=light.wet,mode=Look.cfg.stripes;
- const paint=state.paint=document.createElement("canvas");
- paint.width=paint.height=128;
- const c=paint.getContext("2d"),paintData=c.createImageData(128,128);
- for(let i=0;i<detail.length;i++){
-   let t=i*4,m=((i>>11)*512+((i&1023)>>1))*4;
-   const ao=(soil[m+1]-203)*.21,spec=(255-soil[m])*(wet?.85:.22);
-   detail[i]=Math.min(95,Math.max(-86,(leaf[t]-96)*1.36+(leaf[t+1]-128)*.72-(leaf[t+2]-128)*.51+ao+spec-4));
-   if(i<16384){
-     let l=i*4;paintData.data[l]=251;paintData.data[l+1]=255;paintData.data[l+2]=228;
-     paintData.data[l+3]=Math.max(80,205+detail[i]*2)
-   }
- }
- c.putImageData(paintData,0,0);
- const mips=[detail];
- for(let s=size;s>64;s>>=1){
-   let prev=mips.at(-1),d=new Int8Array(s*s/4);
-   for(let j=0,i=0;j<s;j+=2)for(let x=0;x<s;x+=2){
-    const p=j*s+x;d[i++]=(prev[p]+prev[p+1]+prev[p+s]+prev[p+s+1])>>2
-   }
-   mips.push(d)
- }
- const wear=new Uint8Array(512*512),mow=new Int8Array(wear.length);
- for(let y=0,j=0;y<512;y++)for(let x=0;x<512;x++,j++){
-   let u=(x-256)/4,v=(y-256)/4,dx=Math.abs(u),dy=Math.abs(v);
-   let dirt=Math.max(0,1-((dx-51)**2+v*v*.36)/21,.76-(u*u+v*v)*.04,1-(dy-34.3)**2*.26-Math.max(0,dx-14)*.27, .29-(dy-33)**2*.4);
-   wear[j]=Math.max(0,Math.min(255,16+161*dirt+18*Math.sin(u*.9+Math.sin(v*2))*Math.cos(v*.74)+detail[(j*7)&1048575]*.43));
-   let a=Math.sin(u*Math.PI/5.2),b=Math.cos(v*Math.PI/6);
-   mow[j]=mode==="off"||dx>52||dy>33?0:Math.sign(mode==="checks"?a*b:mode==="circles"?Math.cos(Math.hypot(u,v)*.74):a)
- }
- function draw(buf,cx,cz,cy,dist,F,W,H,h,co,si,side){
-  state.side=side;
-  const w=buf.width,rows=buf.height,p=buf.data;
-  const lean=6+5*Math.cos(Look.view+.73),fine=Look.cfg.detail,fade=light.lamps?.72:1;
-  const sg=side>1?-1:1;
-  for(let y=0,j=0;y<rows;y++){
-    let k=(y+.5)/rows,d=cy*F/(k*(H-h)),pixel=d*W/F/w;
-    let x=cx+(dist-d)*si-w*.5*pixel*co,z=cz-dist+(dist-d)*co+w*.5*pixel*si;
-    let u=sg*(side%2?z+53:x),v=sg*(side%2?-x:z+34);
-    const du=pixel*sg*(side%2?-si:co),dv=pixel*sg*(side%2?-co:-si);
-    const lod=Math.max(0,Math.min(4,Math.floor(Math.log2(pixel*106)))), tex=mips[lod],s=size>>lod,mask=s-1,f=130>>lod;
-    const strength=fine?Math.min(1,Math.max(0,(22-d)*.073)):0;
-    const r=117-56*k,g=162-39*k,b=73-31*k;
-    for(let i=0;i<w;i++,j+=4,u+=du,v+=dv){
-      let a=((((v+64)*4)&511)<<9)+(((u+64)*4)&511);
-      let e=tex[((v*f)&mask)*s+((u*f)&mask)];
-      const patch=detail[(((v*17)&1023)<<10)+((u*17)&1023)];
-      const dust=wear[a]*.119;
-      let val=mow[a]*lean+e*(.30+strength*.41)+patch*.22;
-      if(wet)val+=Math.max(0,patch-4)*.56+8*(1-k);
-      p[j]=(r+val+dust*1.1)*fade;
-      p[j+1]=(g+val-dust*.58)*fade;
-      p[j+2]=(b+val*.58+dust*.24)+(wet?20:0);
-      // Short tufts lean into their neighbours in the near field.
-      if(strength>0&&e>32&&patch>10&&y>7){
-        const length=(strength*(2+(patch&3)))|0;
-        for(let t=1;t<=length;t++){
-          let l=j-4*(t*w-(t>>2));
-          p[l]=(r+val)*fade;p[l+1]=(g+val+4)*fade;p[l+2]=b+val*.54+(wet?20:0);
-        }
-      }
-      p[j+3]=255
+function Sward(blade, rough, side) {
+  const state = { draw, version: Look.serial, side },
+    size = 1024;
+  function cell(img, n) {
+    let el = document.createElement("canvas");
+    el.width = el.height = n;
+    const a = el.getContext("2d");
+    a.drawImage(img, 0, 0, n, n);
+    return a.getImageData(0, 0, n, n).data;
+  }
+  const leaf = cell(blade, size),
+    soil = cell(rough, 512),
+    detail = new Int8Array(1 << 20);
+  const light = Look.light,
+    wet = light.wet,
+    mode = Look.cfg.stripes;
+  const paint = (state.paint = document.createElement("canvas"));
+  paint.width = paint.height = 128;
+  const c = paint.getContext("2d"),
+    paintData = c.createImageData(128, 128);
+  for (let i = 0; i < detail.length; i++) {
+    let t = i * 4,
+      m = ((i >> 11) * 512 + ((i & 1023) >> 1)) * 4;
+    const ao = (soil[m + 1] - 203) * 0.21,
+      spec = (255 - soil[m]) * (wet ? 0.85 : 0.22);
+    detail[i] = Math.min(
+      95,
+      Math.max(
+        -86,
+        (leaf[t] - 96) * 1.36 +
+          (leaf[t + 1] - 128) * 0.72 -
+          (leaf[t + 2] - 128) * 0.51 +
+          ao +
+          spec -
+          4,
+      ),
+    );
+    if (i < 16384) {
+      let l = i * 4;
+      paintData.data[l] = 251;
+      paintData.data[l + 1] = 255;
+      paintData.data[l + 2] = 228;
+      paintData.data[l + 3] = Math.max(80, 205 + detail[i] * 2);
     }
   }
- }
- return state;
+  c.putImageData(paintData, 0, 0);
+  const mips = [detail];
+  for (let s = size; s > 64; s >>= 1) {
+    let prev = mips.at(-1),
+      d = new Int8Array((s * s) / 4);
+    for (let j = 0, i = 0; j < s; j += 2)
+      for (let x = 0; x < s; x += 2) {
+        const p = j * s + x;
+        d[i++] = (prev[p] + prev[p + 1] + prev[p + s] + prev[p + s + 1]) >> 2;
+      }
+    mips.push(d);
+  }
+  const wear = new Uint8Array(512 * 512),
+    mow = new Int8Array(wear.length);
+  for (let y = 0, j = 0; y < 512; y++)
+    for (let x = 0; x < 512; x++, j++) {
+      let u = (x - 256) / 4,
+        v = (y - 256) / 4,
+        dx = Math.abs(u),
+        dy = Math.abs(v);
+      let dirt = Math.max(
+        0,
+        1 - ((dx - 51) ** 2 + v * v * 0.36) / 21,
+        0.76 - (u * u + v * v) * 0.04,
+        1 - (dy - 34.3) ** 2 * 0.26 - Math.max(0, dx - 14) * 0.27,
+        0.29 - (dy - 33) ** 2 * 0.4,
+      );
+      wear[j] = Math.max(
+        0,
+        Math.min(
+          255,
+          16 +
+            161 * dirt +
+            18 * Math.sin(u * 0.9 + Math.sin(v * 2)) * Math.cos(v * 0.74) +
+            detail[(j * 7) & 1048575] * 0.43,
+        ),
+      );
+      let a = Math.sin((u * Math.PI) / 5.2),
+        b = Math.cos((v * Math.PI) / 6);
+      mow[j] =
+        mode === "off" || dx > 52 || dy > 33
+          ? 0
+          : Math.sign(
+              mode === "checks"
+                ? a * b
+                : mode === "circles"
+                  ? Math.cos(Math.hypot(u, v) * 0.74)
+                  : a,
+            );
+    }
+  function draw(buf, cx, cz, cy, dist, F, W, H, h, co, si, side) {
+    state.side = side;
+    const w = buf.width,
+      rows = buf.height,
+      p = buf.data;
+    const lean = 6 + 5 * Math.cos(Look.view + 0.73),
+      fine = Look.cfg.detail,
+      fade = light.lamps ? 0.72 : 1;
+    const sg = side > 1 ? -1 : 1;
+    for (let y = 0, j = 0; y < rows; y++) {
+      let k = (y + 0.5) / rows,
+        d = (cy * F) / (k * (H - h)),
+        pixel = (d * W) / F / w;
+      let x = cx + (dist - d) * si - w * 0.5 * pixel * co,
+        z = cz - dist + (dist - d) * co + w * 0.5 * pixel * si;
+      let u = sg * (side % 2 ? z + 53 : x),
+        v = sg * (side % 2 ? -x : z + 34);
+      const du = pixel * sg * (side % 2 ? -si : co),
+        dv = pixel * sg * (side % 2 ? -co : -si);
+      const lod = Math.max(0, Math.min(4, Math.floor(Math.log2(pixel * 106)))),
+        tex = mips[lod],
+        s = size >> lod,
+        mask = s - 1,
+        f = 130 >> lod;
+      const strength = fine ? Math.min(1, Math.max(0, (22 - d) * 0.073)) : 0;
+      const r = 117 - 56 * k,
+        g = 162 - 39 * k,
+        b = 73 - 31 * k;
+      for (let i = 0; i < w; i++, j += 4, u += du, v += dv) {
+        let a = ((((v + 64) * 4) & 511) << 9) + (((u + 64) * 4) & 511);
+        let e = tex[((v * f) & mask) * s + ((u * f) & mask)];
+        const patch = detail[(((v * 17) & 1023) << 10) + ((u * 17) & 1023)];
+        const dust = wear[a] * 0.119;
+        let val = mow[a] * lean + e * (0.3 + strength * 0.41) + patch * 0.22;
+        if (wet) val += Math.max(0, patch - 4) * 0.56 + 8 * (1 - k);
+        p[j] = (r + val + dust * 1.1) * fade;
+        p[j + 1] = (g + val - dust * 0.58) * fade;
+        p[j + 2] = b + val * 0.58 + dust * 0.24 + (wet ? 20 : 0);
+        // Short tufts lean into their neighbours in the near field.
+        if (strength > 0 && e > 35 && patch > 11 && y > 7) {
+          const length = (strength * (1.85 + (patch & 3))) | 0;
+          for (let t = 1; t <= length; t++) {
+            let l = j - 4 * (t * w - (t >> 2));
+            p[l] = (r + val) * fade;
+            p[l + 1] = (g + val + 4) * fade;
+            p[l + 2] = b + val * 0.54 + (wet ? 20 : 0);
+          }
+        }
+        p[j + 3] = 255;
+      }
+    }
+  }
+  return state;
 }
 
 ;
 // Distant seats are baked in two layers. The people on the front rail move
 // independently, with the rest of the block rising on a goal or dismissal.
-function Arena(load){
- const signs=load("signs.webp"),fans=load("crowd.webp"),cache=new Map();
- const bands=[0,129,257,389,512,637,750,880,1024];
- function banner(c,id,x,y,w,h){
-  if(signs.naturalWidth)c.drawImage(signs,0,bands[id]+4,1536,bands[id+1]-bands[id]-9,x,y,w,h)
- }
- function fan(c,id,x,y,w){
-  if(fans.naturalWidth)c.drawImage(fans,id%4*240,Math.floor(id/4)*240,240,240,x-w/2,y-w,w,w)
- }
- function plate(venue,up){
-  const key=[Look.serial,venue,up].join("-");
-  if(cache.has(key))return cache.get(key);
-  let canvas=document.createElement("canvas");canvas.width=2480;canvas.height=828;
-  let c=canvas.getContext("2d");c.scale(4,4);
-  let seed=4081,rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
-  const rows=venue?9:7,booked=Look.cfg.attendance*[.72,.86,1,1][Look.q];
-  for(let row=0;row<rows;row++){
-    let y=venue?130+row*3.89:141+row*3.6;
-    for(let x=0;x<116;x++){
-      const u=310+(x-58)*(4.23+row*.026);
-      const gap=venue?[120,181,252,326,358,404,444,512]:[94,150,204,255,292,345,374,429,480,526];
-      if(gap.some(a=>Math.abs(u-a+(rows-row)*(a-310)*.006)<3.7)||(venue&&((u>361&&u<402&&y>139)||(u>309&&u<328&&y<140)))||(!venue&&u>283&&u<346&&y<149))continue;
-      let quarter=Math.sin(x*.43+row*.22)*.25;
-      if(rand()>booked*(1+quarter))continue;
-      const home=u<403;
-      const id=home?(up?8:0)+Math.floor(rand()*4):4+Math.floor(rand()*(up?4:2));
-      const w=5.8+rand()*1.55;
-      c.fillStyle="#15192d66";c.fillRect(u-2.8,y-4,5.4,4);
-      fan(c,id,u+rand()*.5,y,up?w+1:w);
-      c.fillStyle=Look.light.cold?"#101c4270":(x+row)%5?"#22193926":"#efa23324";
-      c.fillRect(u-2,y-4,4,3.9)
+function Arena(load) {
+  const signs = load("signs.webp"),
+    fans = load("crowd.webp"),
+    cache = new Map();
+  const bands = [0, 129, 257, 389, 512, 637, 750, 880, 1024];
+  function banner(c, id, x, y, w, h) {
+    if (signs.naturalWidth)
+      c.drawImage(
+        signs,
+        0,
+        bands[id] + 4,
+        1536,
+        bands[id + 1] - bands[id] - 9,
+        x,
+        y,
+        w,
+        h,
+      );
+  }
+  function fan(c, id, x, y, w) {
+    if (fans.naturalWidth)
+      c.drawImage(
+        fans,
+        (id % 4) * 240,
+        Math.floor(id / 4) * 240,
+        240,
+        240,
+        x - w / 2,
+        y - w,
+        w,
+        w,
+      );
+  }
+  function plate(venue, up) {
+    const key = [Look.serial, venue, up].join("-");
+    if (cache.has(key)) return cache.get(key);
+    let canvas = document.createElement("canvas");
+    canvas.width = 2480;
+    canvas.height = 828;
+    let c = canvas.getContext("2d");
+    c.scale(4, 4);
+    let seed = 4081,
+      rand = () =>
+        (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
+    const rows = venue ? 9 : 7,
+      booked = Look.cfg.attendance * [0.72, 0.86, 1, 1][Look.q];
+    for (let row = 0; row < rows; row++) {
+      let y = venue ? 130 + row * 3.89 : 141 + row * 3.6;
+      for (let x = 0; x < 116; x++) {
+        const u = 310 + (x - 58) * (4.23 + row * 0.026);
+        const gap = venue
+          ? [120, 181, 252, 326, 358, 404, 444, 512]
+          : [94, 150, 204, 255, 292, 345, 374, 429, 480, 526];
+        if (
+          gap.some(
+            (a) => Math.abs(u - a + (rows - row) * (a - 310) * 0.006) < 3.7,
+          ) ||
+          (venue &&
+            ((u > 361 && u < 402 && y > 139) ||
+              (u > 309 && u < 328 && y < 140))) ||
+          (!venue && u > 283 && u < 346 && y < 149)
+        )
+          continue;
+        let quarter = Math.sin(x * 0.43 + row * 0.22) * 0.25;
+        if (rand() > booked * (1 + quarter)) continue;
+        const home = u < 403;
+        const id = home
+          ? (up ? 8 : 0) + Math.floor(rand() * 4)
+          : 4 + Math.floor(rand() * (up ? 4 : 2));
+        const w = 5.8 + rand() * 1.55;
+        c.fillStyle = "#15192d66";
+        c.fillRect(u - 2.8, y - 4, 5.4, 4);
+        fan(c, id, u + rand() * 0.5, y, up ? w + 1 : w);
+        c.fillStyle = Look.light.cold
+          ? "#101c4270"
+          : (x + row) % 5
+            ? "#22193926"
+            : "#efa23324";
+        c.fillRect(u - 2, y - 4, 4, 3.9);
+      }
     }
-  }
-  c.fillStyle="#1e293ac9";let base=venue?162:164;
-  c.fillRect(55,base-1,venue?303:510,1.5);if(venue)c.fillRect(411,base-1,159,1.5);
-  for(let i=0;i<4;i++){
-    let x=[84,229,329,476][i];
-    banner(c,i%2?7:2,x,base-2,43,5.4)
-  }
-  if(cache.size>4)cache.clear();cache.set(key,canvas);return canvas
- }
- function stand(c,w,h,venue,t,g,flipped){
-  if(!Look.cfg.extras||!fans.naturalWidth||!signs.naturalWidth)return;
-  c.save();c.translate(-w/2,0);c.scale(w/620,h/207);
-  const up=g.booking>0||g.scene?.id==="exit"||g.scene?.id==="trip"||g.t-g.lastGoal<2;
-  if(flipped){c.translate(620,0);c.scale(-1,1)}
-  const base=venue?169:180;
-  c.drawImage(plate(venue,up),0,0,620,207);
-  for(let i=0;i<27;i++){
-   let x=71+i*18.2;
-   if(venue&&x>356&&x<414||i/27>Look.cfg.attendance)continue;
-   fan(c,up?8+i%4:i%5,x,(venue?160:162)+Math.sin(i+t*4)*.61,6.35)
-  }
-  for(let j of [0,1,2,3]){
-    const x=[116,224,355,514][j],y=venue?152:156;
-    if(!Look.cfg.attendance)continue;
-    c.fillStyle="#f8f6ede3";c.fillRect(x,y-14,.42,15);
-    const band=j>1?7:2;
-    for(let i=0;i<12;i++)c.drawImage(signs,128*i,bands[band]+4,128,116,x+i*1.4,y-14+Math.sin(t*5-i*.48)*.76,1.5,6)
-  }
-  let x0=venue?283:281,y0=venue?93:111;
-  c.fillStyle="#1a2336";c.fillRect(x0-2,y0-1,62,12);
-  c.fillStyle="#050d17";c.fillRect(x0,y0,58,10);
-  c.fillStyle="#ecf2e8";c.font="bold 5px sans-serif";c.fillText("SWI",x0+2,y0+7);c.fillText("VIS",x0+31,y0+7);
-  c.fillStyle="#f8ad52";c.fillText(g.goals+" - 0",x0+15,y0+7);c.fillText(Math.floor(g.t)+"′",x0+46,y0+7);
-  if(!venue){c.fillStyle="#10192985";c.fillRect(51,165,517,3)}
-  for(let i=0;i<11;i++){
-   if(venue&&i===7)continue;
-   let u=6+i*55.4;
-   c.fillStyle="#171c24c9";c.fillRect(u-.5,base-5.65,56,6.7);
-   let step=i%3===1?Math.floor(t/7):0;
-   banner(c,[0,1,3,4,6][(i+(i%3===1?step*3:0))%5],u,base-5.35,54.8,5.4);
-   c.fillStyle="#ffffff31";c.fillRect(u,base-5.35,54.8,.4);
-   c.fillStyle="#020c1577";c.fillRect(u,base,56,.7)
-  }
-  if(Look.light.lamps){
-    c.fillStyle="#09132755";c.fillRect(0,0,620,base-6);
-    for(let x of venue?[32,588]:[37,582]){
-      let y=venue?20:29;
-      const glow=c.createRadialGradient(x,y,1,x,y,55);
-      glow.addColorStop(0,"#fffef8");glow.addColorStop(.2,"#e5f3ff77");glow.addColorStop(1,"#dcefff00");
-      c.fillStyle=glow;c.fillRect(x-55,y-55,110,110);
-      c.fillStyle="white";for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++)c.fillRect(x+i*4-1.4,y+j*3.1-1.2,2.8,2.4)
+    c.fillStyle = "#1e293ac9";
+    let base = venue ? 162 : 164;
+    c.fillRect(55, base - 1, venue ? 303 : 510, 1.5);
+    if (venue) c.fillRect(411, base - 1, 159, 1.5);
+    for (let i = 0; i < 4; i++) {
+      let x = [84, 229, 329, 476][i];
+      banner(c, i % 2 ? 7 : 2, x, base - 2, 43, 5.4);
     }
+    if (cache.size > 4) cache.clear();
+    cache.set(key, canvas);
+    return canvas;
   }
-  c.restore()
- }
- function tunnel(c,w,h,x,y,u){
-  if(!Look.cfg.extras)return;
-  c.save();c.translate(x,y);c.scale(w/620,h/349);
-  if(Look.cfg.attendance)for(let row=0;row<3;row++)for(let i=0;i<7;i++){
-    let k=16+i*19;if(k+row*10>132)continue;
-    if(i/8<=Look.cfg.attendance){fan(c,(i+2*row)%4+8,k,62+row*19,25);fan(c,(i+1+row)%4+4,620-k,62+row*19,25)}
+  function stand(c, w, h, venue, t, g, flipped) {
+    if (!Look.cfg.extras || !fans.naturalWidth || !signs.naturalWidth) return;
+    c.save();
+    c.translate(-w / 2, 0);
+    c.scale(w / 620, h / 207);
+    const up =
+      g.booking > 0 ||
+      g.scene?.id === "exit" ||
+      g.scene?.id === "trip" ||
+      g.t - g.lastGoal < 2;
+    if (flipped) {
+      c.translate(620, 0);
+      c.scale(-1, 1);
+    }
+    const base = venue ? 169 : 180;
+    c.drawImage(plate(venue, up), 0, 0, 620, 207);
+    for (let i = 0; i < 27; i++) {
+      let x = 71 + i * 18.2;
+      if ((venue && x > 356 && x < 414) || i / 27 > Look.cfg.attendance)
+        continue;
+      fan(
+        c,
+        up ? 8 + (i % 4) : i % 5,
+        x,
+        (venue ? 160 : 162) + Math.sin(i + t * 4) * 0.61,
+        6.35,
+      );
+    }
+    for (let j of [0, 1, 2, 3]) {
+      const x = [116, 224, 355, 514][j],
+        y = venue ? 152 : 156;
+      if (!Look.cfg.attendance) continue;
+      c.fillStyle = "#f8f6ede3";
+      c.fillRect(x, y - 14, 0.42, 15);
+      const band = j > 1 ? 7 : 2;
+      for (let i = 0; i < 12; i++)
+        c.drawImage(
+          signs,
+          128 * i,
+          bands[band] + 4,
+          128,
+          116,
+          x + i * 1.4,
+          y - 14 + Math.sin(t * 5 - i * 0.48) * 0.76,
+          1.5,
+          6,
+        );
+    }
+    let x0 = venue ? 283 : 281,
+      y0 = venue ? 93 : 111;
+    c.fillStyle = "#1a2336";
+    c.fillRect(x0 - 2, y0 - 1, 62, 12);
+    c.fillStyle = "#050d17";
+    c.fillRect(x0, y0, 58, 10);
+    c.fillStyle = "#ecf2e8";
+    c.font = "bold 5px sans-serif";
+    c.fillText("SWI", x0 + 2, y0 + 7);
+    c.fillText("VIS", x0 + 31, y0 + 7);
+    c.fillStyle = "#f8ad52";
+    c.fillText(g.goals + " - 0", x0 + 15, y0 + 7);
+    c.fillText(Math.floor(g.t) + "′", x0 + 46, y0 + 7);
+    if (!venue) {
+      c.fillStyle = "#10192985";
+      c.fillRect(51, 165, 517, 3);
+    }
+    for (let i = 0; i < 11; i++) {
+      if (venue && i === 7) continue;
+      let u = 6 + i * 55.4;
+      c.fillStyle = "#171c24c9";
+      c.fillRect(u - 0.5, base - 5.65, 56, 6.7);
+      let step = i % 3 === 1 ? Math.floor(t / 7) : 0;
+      banner(
+        c,
+        [0, 1, 3, 4, 6][(i + (i % 3 === 1 ? step * 3 : 0)) % 5],
+        u,
+        base - 5.35,
+        54.8,
+        5.4,
+      );
+      c.fillStyle = "#ffffff31";
+      c.fillRect(u, base - 5.35, 54.8, 0.4);
+      c.fillStyle = "#020c1577";
+      c.fillRect(u, base, 56, 0.7);
+    }
+    if (Look.light.lamps) {
+      c.fillStyle = "#09132755";
+      c.fillRect(0, 0, 620, base - 6);
+      for (let x of venue ? [32, 588] : [37, 582]) {
+        let y = venue ? 20 : 29;
+        const glow = c.createRadialGradient(x, y, 1, x, y, 55);
+        glow.addColorStop(0, "#fffef8");
+        glow.addColorStop(0.2, "#e5f3ff77");
+        glow.addColorStop(1, "#dcefff00");
+        c.fillStyle = glow;
+        c.fillRect(x - 55, y - 55, 110, 110);
+        c.fillStyle = "white";
+        for (let i = -2; i <= 2; i++)
+          for (let j = -2; j <= 2; j++)
+            c.fillRect(x + i * 4 - 1.4, y + j * 3.1 - 1.2, 2.8, 2.4);
+      }
+    }
+    c.restore();
   }
-  banner(c,5,248,55,124,11);
-  for(let i of [0,1]){
-   let left=i===0?146:428;
-   c.fillStyle="#242838";c.fillRect(left-2,121,52,52);
-   if(signs.naturalWidth)c.drawImage(signs,34,262,124,122,left,123,48,48);
-   c.fillStyle="#eee5cb";c.font="bold 7px sans-serif";c.fillText(i?"AWAY   02":"HOME   01",left+6,185)
+  function tunnel(c, w, h, x, y, u) {
+    if (!Look.cfg.extras) return;
+    c.save();
+    c.translate(x, y);
+    c.scale(w / 620, h / 349);
+    if (Look.cfg.attendance)
+      for (let row = 0; row < 3; row++)
+        for (let i = 0; i < 7; i++) {
+          let k = 16 + i * 19;
+          if (k + row * 10 > 132) continue;
+          if (i / 8 <= Look.cfg.attendance) {
+            fan(c, ((i + 2 * row) % 4) + 8, k, 62 + row * 19, 25);
+            fan(c, ((i + 1 + row) % 4) + 4, 620 - k, 62 + row * 19, 25);
+          }
+        }
+    banner(c, 5, 248, 55, 124, 11);
+    for (let i of [0, 1]) {
+      let left = i === 0 ? 146 : 428;
+      c.fillStyle = "#242838";
+      c.fillRect(left - 2, 121, 52, 52);
+      if (signs.naturalWidth)
+        c.drawImage(signs, 34, 262, 124, 122, left, 123, 48, 48);
+      c.fillStyle = "#eee5cb";
+      c.font = "bold 7px sans-serif";
+      c.fillText(i ? "AWAY   02" : "HOME   01", left + 6, 185);
+    }
+    let L = c.createRadialGradient(310, 155, 10, 310, 155, 186);
+    L.addColorStop(0, "#020611ed");
+    L.addColorStop(0.48, "#08102689");
+    L.addColorStop(0.65, "#19172b33");
+    L.addColorStop(1, "#ffda9a16");
+    c.fillStyle = L;
+    c.fillRect(0, 0, 620, 349);
+    for (let i = 0; i < 5; i++) {
+      c.shadowColor = "#ffd996";
+      c.shadowBlur = 13;
+      c.fillStyle = "#fff1c7";
+      c.fillRect(306 + i, 106 + 12 * i - i * i, 8 - 1.2 * i, 2);
+    }
+    c.shadowBlur = 0;
+    for (let a = 214; a < 327; a += 3) {
+      const dx = 148 + (a - 214) * 1.3;
+      c.fillStyle = "#30121c33";
+      c.fillRect(310 - dx, a, dx * 2, 0.72);
+    }
+    c.fillStyle = "rgba(255,226,181," + 0.08 * (1 - u) ** 3 + ")";
+    c.fillRect(0, 0, 620, 349);
+    c.restore();
   }
-  let L=c.createRadialGradient(310,155,10,310,155,186);
-  L.addColorStop(0,"#020611ed");L.addColorStop(.48,"#08102689");L.addColorStop(.65,"#19172b33");L.addColorStop(1,"#ffda9a16");
-  c.fillStyle=L;c.fillRect(0,0,620,349);
-  for(let i=0;i<5;i++){
-   c.shadowColor="#ffd996";c.shadowBlur=13;c.fillStyle="#fff1c7";
-   c.fillRect(306+i,106+12*i-i*i,8-1.2*i,2)
-  }
-  c.shadowBlur=0;
-  for(let a=214;a<327;a+=3){
-    const dx=148+(a-214)*1.3;c.fillStyle="#30121c33";c.fillRect(310-dx,a,dx*2,.72)
-  }
-  c.fillStyle="rgba(255,226,181,"+.08*(1-u)**3+")";c.fillRect(0,0,620,349);c.restore()
- }
- return {stand,tunnel,banner}
+  return { stand, tunnel, banner };
 }
 
 ;
 // 36 mm horizontal gate in landscape. Use the long sensor side on phones.
-function focal(mm,w,h){return mm*Math.max(w,h)/36}
-function Lens(){
- const scratch=document.createElement("canvas"),buffer=scratch.getContext("2d",{alpha:false});
- function background(c,w,h,amount){
-   if(!Look.cfg.focus||!Look.q)return;
-   const short=Math.min(w,h),scale=Math.min(1,545/short)/amount;
-   let x=Math.max(8,w*scale|0),y=Math.max(8,h*scale|0);
-   if(scratch.width!==x||scratch.height!==y){scratch.width=x;scratch.height=y}
-   buffer.imageSmoothingQuality="low";buffer.drawImage(c.canvas,0,0,x,y);
-   c.save();c.imageSmoothingQuality="low";c.drawImage(scratch,0,0,w,h);c.restore()
- }
- function air(c,w,edge,t){
-   let top=Look.cfg.preset==="night"?"#041126e6":Look.light.wet?"#253850bc":Look.cfg.preset==="cloud"?"#a4b0bfab":"#f8d38b12";
-   let mist=c.createLinearGradient(0,0,0,edge+6);
-   mist.addColorStop(0,top);mist.addColorStop(.92,Look.light.air+(Look.light.lamps?"35":"1d"));mist.addColorStop(1,"#dee5ee00");
-   c.fillStyle=mist;c.fillRect(0,0,w,edge+6);
-   if(!Look.cfg.weather||Look.light.lamps||!Look.q)return;
-   for(let i=0;i<5;i++){
-     let x=((w*1.4*i*.39+t*2)%(w*1.4))-.2*w;
-     c.save();c.translate(x,edge*(.065+.039*(i%3)));c.scale(1,.13);
-     let glow=c.createRadialGradient(0,0,0,0,0,w*.19);
-     glow.addColorStop(0,"#fff3dd4b");glow.addColorStop(1,"#fff8e700");
-     c.fillStyle=glow;c.fillRect(-w*.19,-w*.19,w*.38,w*.38);c.restore()
-   }
- }
- function outdoors(c,w,h,t,inside){
-   if(!Look.cfg.weather||inside)return;
-   c.save();
-   if(Look.light.wet){
-    let n=[68,135,228,354][Look.q];
-    c.strokeStyle="#deefff73";c.lineWidth=Math.max(.7,w/1900);c.beginPath();
-    for(let i=0;i<n;i++){
-      let life=(t*(1.31+(i%5)*.074)+i*.3791)%1;
-      let x=((i*.61803+1.3-life*.12)%1)*w,y=life*h;
-      c.moveTo(x,y);c.lineTo(x-w*.0022,y+h*.015)
+function focal(mm, w, h) {
+  return (mm * Math.max(w, h)) / 36;
+}
+function Lens() {
+  const scratch = document.createElement("canvas"),
+    buffer = scratch.getContext("2d", { alpha: false });
+  function background(c, w, h, amount) {
+    if (!Look.cfg.focus || !Look.q) return;
+    const short = Math.min(w, h),
+      scale = Math.min(1, 545 / short) / amount;
+    let x = Math.max(8, (w * scale) | 0),
+      y = Math.max(8, (h * scale) | 0);
+    if (scratch.width !== x || scratch.height !== y) {
+      scratch.width = x;
+      scratch.height = y;
     }
-    c.stroke();c.strokeStyle="#e6f7ff60";c.beginPath();
-    for(let i=1;i<=n/5;i++){
-      let u=(t*3.6+i*.037)%1,x=(i*71.233%1)*w,y=(.46+.54*((i*.3513)%1))*h;
-      c.moveTo(x+u*6,y);c.ellipse(x,y,6*u,2*u,0,0,6.29)
+    buffer.imageSmoothingQuality = "low";
+    buffer.drawImage(c.canvas, 0, 0, x, y);
+    c.save();
+    c.imageSmoothingQuality = "low";
+    c.drawImage(scratch, 0, 0, w, h);
+    c.restore();
+  }
+  function air(c, w, edge, t) {
+    let top =
+      Look.cfg.preset === "night"
+        ? "#041126e6"
+        : Look.light.wet
+          ? "#253850bc"
+          : Look.cfg.preset === "cloud"
+            ? "#a4b0bfab"
+            : "#f8d38b12";
+    let mist = c.createLinearGradient(0, 0, 0, edge + 6);
+    mist.addColorStop(0, top);
+    mist.addColorStop(0.92, Look.light.air + (Look.light.lamps ? "35" : "1d"));
+    mist.addColorStop(1, "#dee5ee00");
+    c.fillStyle = mist;
+    c.fillRect(0, 0, w, edge + 6);
+    if (!Look.cfg.weather || Look.light.lamps || !Look.q) return;
+    for (let i = 0; i < 5; i++) {
+      let x = ((w * 1.4 * i * 0.39 + t * 2) % (w * 1.4)) - 0.2 * w;
+      c.save();
+      c.translate(x, edge * (0.065 + 0.039 * (i % 3)));
+      c.scale(1, 0.13);
+      let glow = c.createRadialGradient(0, 0, 0, 0, 0, w * 0.19);
+      glow.addColorStop(0, "#fff3dd4b");
+      glow.addColorStop(1, "#fff8e700");
+      c.fillStyle = glow;
+      c.fillRect(-w * 0.19, -w * 0.19, w * 0.38, w * 0.38);
+      c.restore();
     }
-    c.stroke()
-   }
-   c.restore()
- }
- function breath(c,x,y,k,dir,t){
-   if(!Look.light.cold||!Look.cfg.weather||!Look.q)return;
-   let u=(t*.56)%1;
-   let glow=c.createRadialGradient(x+dir*k*.26*u,y-k*.08*u,0,x+dir*k*.26*u,y-k*.08*u,k*(.08+.17*u));
-   glow.addColorStop(0,"rgba(237,246,247,"+.21*Math.sin(Math.PI*u)+")");glow.addColorStop(1,"#e5ece900");
-   c.fillStyle=glow;c.fillRect(x-k*.54,y-k*.4,1.08*k,.75*k)
- }
- return {background,air,outdoors,breath}
+  }
+  function outdoors(c, w, h, t, inside) {
+    if (!Look.cfg.weather || inside) return;
+    c.save();
+    if (Look.light.wet) {
+      let n = [68, 135, 228, 354][Look.q];
+      c.strokeStyle = "#deefff73";
+      c.lineWidth = Math.max(0.7, w / 1900);
+      c.beginPath();
+      for (let i = 0; i < n; i++) {
+        let life = (t * (1.31 + (i % 5) * 0.074) + i * 0.3791) % 1;
+        let x = ((i * 0.61803 + 1.3 - life * 0.12) % 1) * w,
+          y = life * h;
+        c.moveTo(x, y);
+        c.lineTo(x - w * 0.0022, y + h * 0.015);
+      }
+      c.stroke();
+      c.strokeStyle = "#e6f7ff60";
+      c.beginPath();
+      for (let i = 1; i <= n / 5; i++) {
+        let u = (t * 3.6 + i * 0.037) % 1,
+          x = ((i * 71.233) % 1) * w,
+          y = (0.46 + 0.54 * ((i * 0.3513) % 1)) * h;
+        c.moveTo(x + u * 6, y);
+        c.ellipse(x, y, 6 * u, 2 * u, 0, 0, 6.29);
+      }
+      c.stroke();
+    }
+    c.restore();
+  }
+  function breath(c, x, y, k, dir, t) {
+    if (!Look.light.cold || !Look.cfg.weather || !Look.q) return;
+    let u = (t * 0.56) % 1;
+    let glow = c.createRadialGradient(
+      x + dir * k * 0.26 * u,
+      y - k * 0.08 * u,
+      0,
+      x + dir * k * 0.26 * u,
+      y - k * 0.08 * u,
+      k * (0.08 + 0.17 * u),
+    );
+    glow.addColorStop(
+      0,
+      "rgba(237,246,247," + 0.21 * Math.sin(Math.PI * u) + ")",
+    );
+    glow.addColorStop(1, "#e5ece900");
+    c.fillStyle = glow;
+    c.fillRect(x - k * 0.54, y - k * 0.4, 1.08 * k, 0.75 * k);
+  }
+  return { background, air, outdoors, breath };
 }
 
 ;
 // Touchline camera. Coordinates in metres, with the touchline at z = -1.
 function pitch() {
   const canvas = document.createElement("canvas"),
-    c = canvas.getContext("2d", { alpha: false });
+    screen = canvas.getContext("2d", { alpha: false }),
+    still = document.createElement("canvas"),
+    grounding = still.getContext("2d", { alpha: false });
+  let c = screen,
+    previousPlate = "",
+    loaded = 0;
+  // Rebuild static architecture only if the lens, scene or source changes.
+  // Scrolling, wind and reactions advance independently of skeletal animation.
+  function plate(key, paint) {
+    key = key.join("/") + "/" + loaded;
+    if (previousPlate !== key) {
+      c = grounding;
+      try {
+        paint();
+        previousPlate = key;
+      } finally {
+        c = screen;
+      }
+    }
+    c.save();
+    c.resetTransform();
+    c.drawImage(still, 0, 0);
+    c.restore();
+  }
+  canvas.id = "pitch";
   $("game").prepend(canvas);
   wireView(canvas);
   const load = (src) => {
     let i = new Image();
+    i.onload = () => loaded++;
     i.src = src;
     return i;
   };
-  const lens=Lens(),venueArt=Arena(load);
-  let highCamera=false;
-  const bench = load("bench.jpg"),
+  const lens = Lens(),
+    venueArt = Arena(load);
+  let highCamera = false;
+  const bench = load("bench.jpg");
+  let tunnel;
+  function afterCard() {
+    if (tunnel) return;
     tunnel = load("tunnel.webp");
-  for (const name of ["office", "reply", "warning"]) load(name + ".webp");
+    for (const name of ["office", "reply", "warning"]) load(name + ".webp");
+  }
   let yaw = 0,
     co = 1,
     si = 0,
     dist = 5,
     lastYaw;
-  const skies = [0, 1].map((i) => load("ground" + i + ".jpg")),
-    grass = load("leaf.webp"), soil=load("field.webp");
+  const skies = [],
+    grass = load("leaf.webp"),
+    soil = load("field.webp");
   let side = 0,
     half = 52;
-  let layer, buffer, pixels, lastX, lastZ, map, painted;
+  let layer, buffer, lastX, lastZ, map, painted;
   let W,
     H,
     F,
@@ -946,10 +1701,16 @@ function pitch() {
     W = innerWidth;
     H = innerHeight;
     ratio = Math.min(1.5, devicePixelRatio, Math.sqrt(2250000 / (W * H)));
-    ratio*=Look.ratio;canvas.width = Math.round(W * ratio);
+    ratio = Math.min(1.65, ratio * Look.ratio);
+    canvas.width = Math.round(W * ratio);
     canvas.height = Math.round(H * ratio);
+    previousPlate = "";
+    still.width = canvas.width;
+    still.height = canvas.height;
+    grounding.setTransform(ratio, 0, 0, ratio, 0, 0);
     c.setTransform(ratio, 0, 0, ratio, 0, 0);
-    c.imageSmoothingQuality=Look.q>1?"high":"medium"; F = H * (W < H ? 0.78 : 1.02);
+    c.imageSmoothingQuality = Look.q === 3 ? "medium" : "low";
+    F = H * (W < H ? 0.78 : 1.02);
     cy = W < H ? 3.25 : 2.94;
     horizon = H * (W < H ? 0.353 : 0.322);
   }
@@ -995,7 +1756,7 @@ function pitch() {
     c.fillStyle = color;
     c.fill();
   }
-  function line(x, z, u, v, w = 0.085, col = painted||"#ffffffdf") {
+  function line(x, z, u, v, w = 0.085, col = painted || "#ffffffdf") {
     let len = Math.hypot(u - x, v - z),
       a = ((v - z) * w) / (2 * len),
       b = ((x - u) * w) / (2 * len);
@@ -1049,25 +1810,46 @@ function pitch() {
     grad.addColorStop(1, "#314c20");
     c.fillStyle = grad;
     c.fillRect(0, edge - 1, W, H);
-    if (grass.naturalWidth && soil.naturalWidth){
-     if(!map || map.version!==Look.serial){
-      map=Sward(ground,grass,soil,side);
-      painted=c.createPattern(map.paint,"repeat")
-     }
-     if(!layer){
-       layer=document.createElement("canvas");
-       layer.width=Math.min([620,800,1240,1710][Look.q],W);
-       layer.height=Math.min([340,450,660,900][Look.q],Math.ceil(H-horizon));
-       ground=layer.getContext("2d");
-       buffer=ground.createImageData(layer.width,layer.height);
-       lastX=NaN
-     }
-     if(lastX!==cx||lastZ!==cz||lastYaw!==yaw||map.side!==side){
-       map.draw(buffer,cx,cz,cy,dist,F,W,H,horizon,co,si,side);
-       ground.putImageData(buffer,0,0);
-       lastX=cx;lastZ=cz;lastYaw=yaw
-     }
-     let y=layer.height*(edge-horizon)/(H-horizon);c.drawImage(layer,0,y,layer.width,layer.height-y,0,edge-1,W,H-edge+1);
+    if (grass.naturalWidth && soil.naturalWidth) {
+      if (!map || map.version !== Look.serial) {
+        map = Sward(grass, soil, side);
+        painted = c.createPattern(map.paint, "repeat");
+      }
+      if (!layer) {
+        layer = document.createElement("canvas");
+        layer.width = Math.min([620, 800, 1240, 1710][Look.q], W);
+        layer.height = Math.min(
+          [340, 450, 660, 900][Look.q],
+          Math.ceil(H - horizon),
+        );
+        ground = layer.getContext("2d");
+        buffer = ground.createImageData(layer.width, layer.height);
+        lastX = NaN;
+      }
+      if (
+        lastX !== cx ||
+        lastZ !== cz ||
+        lastYaw !== yaw ||
+        map.side !== side
+      ) {
+        map.draw(buffer, cx, cz, cy, dist, F, W, H, horizon, co, si, side);
+        ground.putImageData(buffer, 0, 0);
+        lastX = cx;
+        lastZ = cz;
+        lastYaw = yaw;
+      }
+      let y = (layer.height * (edge - horizon)) / (H - horizon);
+      c.drawImage(
+        layer,
+        0,
+        y,
+        layer.width,
+        layer.height - y,
+        0,
+        edge - 1,
+        W,
+        H - edge + 1,
+      );
     }
     let far = half === 52 ? -67 : -105;
     line(-half, -1, half, -1, 0.11);
@@ -1108,12 +1890,19 @@ function pitch() {
       for (let i = 0; i < 5; i += 0.65)
         for (let x of [-9.075, 9.925]) line(x, i, x, i + 0.38, 0.081);
     }
-   if(Look.cfg.detail){
-     for(let z of [5.36,5.49])line(-half,z,half,z,.065,"#394839");
-     for(let x=-half;x<half;x+=.22)if(depth(x,5.43)>.35)line(x,5.35,x,5.5,.055,"#c5c6b7b9");
-     for(let i=-half+3;i<half;i+=16){
-       circle(i,-.18,.087,"#142619aa");circle(i,-.18,.062,"#63783d");circle(i,-.18,.029,"#192119");
-     }
+    if (Look.cfg.detail) {
+      for (let z of [5.36, 5.49]) line(-half, z, half, z, 0.065, "#394839");
+      for (let x = -half; x < half; x += 0.22)
+        if (depth(x, 5.43) > 1.1) {
+          const point = project(x, 0, 5.43);
+          if (point[0] > -15 && point[0] < W + 15 && point[1] < H + 10)
+            line(x, 5.35, x, 5.5, 0.055, "#c5c6b7b9");
+        }
+      for (let i = -half + 3; i < half; i += 16) {
+        circle(i, -0.18, 0.087, "#142619aa");
+        circle(i, -0.18, 0.062, "#63783d");
+        circle(i, -0.18, 0.029, "#192119");
+      }
     }
   }
   function segment(a, b, color, width) {
@@ -1138,25 +1927,40 @@ function pitch() {
   }
   function goal(x, z, dir) {
     let center = project(x, 0, z);
-    if (center[0] < -W || center[0] > W * 2) return;
+    if (
+      center[0] < -center[2] * 5 ||
+      center[0] > W + center[2] * 5 ||
+      depth(x, z) < -4
+    )
+      return;
     function pt(u, y, d) {
       return dir ? [x + d * dir, y, z + u] : [x + u, y, z + d];
     }
-    let width = Math.max(1.2,center[2]*.09);
-    let flutter=.16*Math.sin(g.t*13)*Math.max(0,1-(g.t-(g.lastGoal??-2)))*(dir===1&&side===0||side===1&&!dir?1:0);
-    for (let i = -3.66; i < 3.7; i += 0.19)
-      {
-       let mid=pt(i,1.13,1.44+.09*Math.cos(i*.43)+flutter);
-       segment(pt(i,0,1.6),mid,"#ffffff70",.73);
-       segment(mid,pt(i,2.44,1),"#ffffff70",.73);
-       segment(pt(i,2.44,1),pt(i,2.44,0),"#ffffff63",.73);
+    let width = Math.max(1.2, center[2] * 0.09);
+    let flutter =
+      0.16 *
+      Math.sin(g.t * 13) *
+      Math.max(0, 1 - (g.t - (g.lastGoal ?? -2))) *
+      ((dir === 1 && side === 0) || (side === 1 && !dir) ? 1 : 0);
+    for (let i = -3.66; i < 3.7; i += Look.q < 2 ? 0.33 : 0.19) {
+      let mid = pt(i, 1.13, 1.44 + 0.09 * Math.cos(i * 0.43) + flutter);
+      segment(pt(i, 0, 1.6), mid, "#ffffff70", 0.73);
+      segment(mid, pt(i, 2.44, 1), "#ffffff70", 0.73);
+      segment(pt(i, 2.44, 1), pt(i, 2.44, 0), "#ffffff63", 0.73);
+    }
+    for (let i = 0; i <= 2.45; i += Look.q < 2 ? 0.31 : 0.16)
+      for (let j = 0; j < 8; j++) {
+        let a = -3.66 + 0.915 * j;
+        const net = (u) =>
+          pt(
+            u,
+            i,
+            1.6 -
+              i * 0.246 +
+              (0.23 + 0.09 * Math.cos(u * 0.43) + flutter) * Math.sin(i * 1.29),
+          );
+        segment(net(a), net(a + 0.915), "#ffffff63", 0.73);
       }
-    for (let i = 0; i <= 2.45; i += 0.16)
-     for(let j=0;j<8;j++){
-       let a=-3.66+.915*j;
-       const net=u=>pt(u,i,1.6-i*.246+(.23+.09*Math.cos(u*.43)+flutter)*Math.sin(i*1.29));
-       segment(net(a),net(a+.915),"#ffffff63",.73)
-     }
     for (let s of [-3.66, 3.66]) {
       segment(pt(s, 0, 0), pt(s, 2.44, 0), "#fcfff9", width);
       segment(pt(s, 2.44, 0), pt(s, 2.44, 1), "#fff", width * 0.5);
@@ -1271,7 +2075,12 @@ function pitch() {
     c.save();
     c.translate(px, py);
     c.scale(k, k);
-    if(id===-1){c.fillStyle="#0716165a";c.beginPath();c.ellipse(.01,0,.155,.042,0,0,7);c.fill()}
+    if (id === -1) {
+      c.fillStyle = "#0716165a";
+      c.beginPath();
+      c.ellipse(0.01, 0, 0.155, 0.042, 0, 0, 7);
+      c.fill();
+    }
     c.translate(0, -lift);
     if (id === -1) {
       let grad = c.createRadialGradient(-0.04, -0.05, 0, 0, 0, 0.11);
@@ -1281,13 +2090,22 @@ function pitch() {
       c.beginPath();
       c.arc(0, 0, 0.11, 0, 7);
       c.fill();
-      c.rotate(time*7);
-      c.strokeStyle="#263352aa";c.lineWidth=.004;
-      c.beginPath();c.arc(0,0,.053,0,7);c.stroke();
+      c.rotate(time * 7);
+      c.strokeStyle = "#263352aa";
+      c.lineWidth = 0.004;
+      c.beginPath();
+      c.arc(0, 0, 0.053, 0, 7);
+      c.stroke();
       c.fillStyle = "#162239";
       for (let i = 0; i < 5; i++) {
         c.rotate(1.257);
-        c.beginPath();for(let n=0;n<5;n++)c.lineTo(Math.sin(n*1.2566)*.024,.074+Math.cos(n*1.2566)*.025);c.fill();
+        c.beginPath();
+        for (let n = 0; n < 5; n++)
+          c.lineTo(
+            Math.sin(n * 1.2566) * 0.024,
+            0.074 + Math.cos(n * 1.2566) * 0.025,
+          );
+        c.fill();
       }
     } else {
       c.restore();
@@ -1313,16 +2131,20 @@ function pitch() {
   }
   function scene(g, dt, speed, angle) {
     let { t, watch, action } = g;
+    skies[g.venue] ??= load("ground" + g.venue + ".jpg");
     const sc = g.scene;
+    if (g.cards > 0 || sc) afterCard();
     if (sc?.id === "exit" && sc.t >= tunnelStart) {
-      throughTunnel(c, W, H, sc.t - tunnelStart, tunnel,venueArt);
+      throughTunnel(c, W, H, sc.t - tunnelStart, tunnel, venueArt);
       return;
     }
     if (sc) t += sc.t;
-    const seatedHere=g.sitting&&(g.chat===null||benchCrew.includes(g.chat));
+    const seatedHere =
+      g.sitting && (g.chat === null || benchCrew.includes(g.chat));
     const orbit = g.view && g.chat === null && !sc;
     yaw = orbit ? g.yaw : 0;
-    Look.begin(yaw+sideAt(g.x)[0]*Math.PI/2);co = Math.cos(yaw);
+    Look.begin(yaw + (sideAt(g.x)[0] * Math.PI) / 2);
+    co = Math.cos(yaw);
     si = Math.sin(yaw);
     let narrow = W < H,
       place = sideAt(g.x),
@@ -1334,95 +2156,158 @@ function pitch() {
     phase += dt * speed;
     cx = x;
     dist = orbit ? (narrow ? 5.95 : 5.56) : narrow ? 5.6 : 5.16;
-    const high=(Look.cfg.gantry||typeof capture!=="undefined"&&capture.scene==="gantry")&&!seatedHere&&!sc&&!orbit&&!close;
-    if(high!==highCamera){highCamera=high;lastX=NaN}
-    F=focal(narrow?28:24,W,H);
-    if(!narrow)F=Math.min(F,1.2*H);
+    const high =
+      (Look.cfg.gantry ||
+        (typeof capture !== "undefined" && capture.scene === "gantry")) &&
+      !seatedHere &&
+      !sc &&
+      !orbit &&
+      !close;
+    if (high !== highCamera) {
+      highCamera = high;
+      lastX = NaN;
+    }
+    F = focal(narrow ? 28 : 24, W, H);
+    if (!narrow) F = Math.min(F, 1.2 * H);
     cz = z + dist;
     horizon = H * (narrow ? 0.362 : 0.306);
     cy = narrow ? 2.95 : 2.67;
-    if(high){
-      dist=narrow?23:40;cz=z+dist;F=narrow?focal(33,W,H):Math.min(H*2.02,focal(41,W,H));
-      cy=narrow?15.2:16.1;horizon=H*(narrow?.17:.045)
+    if (high) {
+      dist = narrow ? 23 : 40;
+      cz = z + dist;
+      F = narrow ? focal(33, W, H) : Math.min(H * 2.02, focal(41, W, H));
+      cy = narrow ? 15.2 : 16.1;
+      horizon = H * (narrow ? 0.17 : 0.045);
     }
     const tx = x + delta(g.tx, g.x),
       tz = g.tz;
     if (!seatedHere || orbit) {
-      let bg = skies[g.venue],
-        edge = horizon + (cy * F) / (cz + 66),
-        w = Math.max(W * 1.16, H * 1.78),
-        bh = w / 3;
-      c.fillStyle = Look.light.sky;
-      c.fillRect(0, 0, W, H);
-      if (bg.complete && bg.naturalWidth) {
-        let shift = (-cx * w) / 140 + (yaw * w) / Math.PI;
-        shift -= Math.round(shift / (2 * w)) * w;
-        for (let i = -2; i <= 2; i++) {
-          c.save();
-          c.translate(
-            W / 2 + shift + i * w,
-            edge - bh * (g.venue ? 0.815 : 0.868),
-          );
-          if (i % 2) c.scale(-1, 1);
-          if(Math.abs(shift+i*w)<(w+W)*.5){
-           c.drawImage(bg, -w / 2, 0, w, bh);
-           venueArt.stand(c,w,bh,g.venue,t,g,i%2!==0)
+      plate(
+        [
+          "field",
+          g.venue,
+          side,
+          cx,
+          cz,
+          yaw,
+          F,
+          cy,
+          high,
+          close,
+          g.goals,
+          Math.floor(g.t),
+          g.booking > 0,
+          sc?.id,
+          Math.floor(t * [5, 7, 9, 12][Look.q]),
+        ],
+        () => {
+          let bg = skies[g.venue],
+            edge = horizon + (cy * F) / (cz + 66),
+            w = Math.max(W * 1.16, H * 1.78),
+            bh = w / 3;
+          c.fillStyle = Look.light.sky;
+          c.fillRect(0, 0, W, H);
+          if (bg.complete && bg.naturalWidth) {
+            let shift = (-cx * w) / 140 + (yaw * w) / Math.PI;
+            shift -= Math.round(shift / (2 * w)) * w;
+            for (let i = -2; i <= 2; i++) {
+              c.save();
+              c.translate(
+                W / 2 + shift + i * w,
+                edge - bh * (g.venue ? 0.815 : 0.868),
+              );
+              if (i % 2) c.scale(-1, 1);
+              if (Math.abs(shift + i * w) < (w + W) * 0.5) {
+                c.drawImage(bg, -w / 2, 0, w, bh);
+                venueArt.stand(c, w, bh, g.venue, t, g, i % 2 !== 0);
+              }
+              c.restore();
+            }
           }
-          c.restore();
-        }
-      }
-      lens.air(c,W,edge,t);
-      if(Look.light.lamps&&Look.cfg.extras){
-        const y=edge-bh*(g.venue?.36:.314);
-        for(let x of [W*.17,W*.83]){
-          if(y<0)continue;
-          c.save();c.shadowBlur=14;c.shadowColor="#c6e2ff";c.fillStyle="#e0f5ff";
-          for(let col=-4;col<=4;col++){
-           c.fillRect(x+col*W*.006,y,W*.004,H*.005);
-           c.fillRect(x+col*W*.006,y+H*.007,W*.004,H*.005)
+          lens.air(c, W, edge, t);
+          if (Look.light.lamps && Look.cfg.extras) {
+            const y = edge - bh * (g.venue ? 0.36 : 0.314);
+            for (let x of [W * 0.17, W * 0.83]) {
+              if (y < 0) continue;
+              c.save();
+              c.shadowBlur = 14;
+              c.shadowColor = "#c6e2ff";
+              c.fillStyle = "#e0f5ff";
+              for (let col = -4; col <= 4; col++) {
+                c.fillRect(x + col * W * 0.006, y, W * 0.004, H * 0.005);
+                c.fillRect(
+                  x + col * W * 0.006,
+                  y + H * 0.007,
+                  W * 0.004,
+                  H * 0.005,
+                );
+              }
+              c.restore();
+            }
           }
-          c.restore()
-        }
-      }
-      turf();
-      if (half === 52) {
-        goal(-52, -34, -1);
-        goal(52, -34, 1);
-      }
-      if (side === 0 && (z > 2.2 || orbit) && !close && !sc) {
-        dugout(orbit);
-        dugout(orbit, 12.05);
-      }
-      for (let s of [-1, 1]) {
-        let a = half * s;
-        segment([a, 0, -1], [a, 1.55, -1], "#fbfbec", 2);
-        poly(
-          [
-            [a, 1.55, -1],
-            [a + 0.4+.065*Math.sin(t*3.6), 1.45+.064*Math.sin(t*5), -1-.11*Math.cos(t*3)],
-            [a, 1.29, -1],
-          ],
-          "#ff6a1a",
-        );
-      }
+          turf();
+          if (half === 52) {
+            goal(-52, -34, -1);
+            goal(52, -34, 1);
+          }
+          if (side === 0 && (z > 2.2 || orbit) && !close && !sc) {
+            dugout(orbit);
+            dugout(orbit, 12.05);
+          }
+          for (let s of [-1, 1]) {
+            let a = half * s;
+            segment([a, 0, -1], [a, 1.55, -1], "#fbfbec", 2);
+            poly(
+              [
+                [a, 1.55, -1],
+                [
+                  a + 0.4 + 0.065 * Math.sin(t * 3.6),
+                  1.45 + 0.064 * Math.sin(t * 5),
+                  -1 - 0.11 * Math.cos(t * 3),
+                ],
+                [a, 1.29, -1],
+              ],
+              "#ff6a1a",
+            );
+          }
 
-      if(Look.cfg.extras&&side===0&&!sc&&!close){
-        for(let a of [-6.7,-5.75,4.9,6.1,7.4]){
-          if(depth(a,3.28)<1.2)continue;
-          const [px,py,k]=project(a,0,3.28);
-          c.save();c.translate(px,py);c.scale(k,k);
-          c.fillStyle="#15191488";c.beginPath();c.ellipse(.05,.01,.19,.037,0,0,7);c.fill();
-          if(a<0){water(c,0,-.13,1,.02)}
-          else if(a===4.9){
-            c.fillStyle="#161a27";c.fillRect(-.22,-.3,.55,.3);
-            c.fillStyle="#bc392d";c.fillRect(-.18,-.26,.46,.22);
-            c.fillStyle="white";c.fillRect(-.023,-.225,.046,.15);c.fillRect(-.075,-.17,.15,.046)
-          }else{
-            c.fillStyle="#f67322";c.beginPath();c.moveTo(-.1,0);c.lineTo(-.018,-.25);c.lineTo(.018,-.25);c.lineTo(.1,0);c.fill();
-            c.fillStyle="#fff1d8";c.fillRect(-.052,-.14,.104,.034)
-          }c.restore()
-        }
-      }
+          if (Look.cfg.extras && side === 0 && !sc && !close) {
+            for (let a of [-6.7, -5.75, 4.9, 6.1, 7.4]) {
+              if (depth(a, 3.28) < 1.2) continue;
+              const [px, py, k] = project(a, 0, 3.28);
+              c.save();
+              c.translate(px, py);
+              c.scale(k, k);
+              c.fillStyle = "#15191488";
+              c.beginPath();
+              c.ellipse(0.05, 0.01, 0.19, 0.037, 0, 0, 7);
+              c.fill();
+              if (a < 0) {
+                water(c, 0, -0.13, 1, 0.02);
+              } else if (a === 4.9) {
+                c.fillStyle = "#161a27";
+                c.fillRect(-0.22, -0.3, 0.55, 0.3);
+                c.fillStyle = "#bc392d";
+                c.fillRect(-0.18, -0.26, 0.46, 0.22);
+                c.fillStyle = "white";
+                c.fillRect(-0.023, -0.225, 0.046, 0.15);
+                c.fillRect(-0.075, -0.17, 0.15, 0.046);
+              } else {
+                c.fillStyle = "#f67322";
+                c.beginPath();
+                c.moveTo(-0.1, 0);
+                c.lineTo(-0.018, -0.25);
+                c.lineTo(0.018, -0.25);
+                c.lineTo(0.1, 0);
+                c.fill();
+                c.fillStyle = "#fff1d8";
+                c.fillRect(-0.052, -0.14, 0.104, 0.034);
+              }
+              c.restore();
+            }
+          }
+        },
+      );
       if (!sc && !seatedHere && !close && Math.abs(x - tx) < 20) {
         circle(tx, tz, 0.84, "#08cbba40");
         circle(tx, tz, 0.85, "#80ffdb", 2.6);
@@ -1441,21 +2326,49 @@ function pitch() {
           z: zz,
           id,
           kit,
-          clip: id===-1||i>=20?"idle":i===0&&nextGoal&&nextGoal[0]-t<2.48&&nextGoal[0]-t>1.61?"kick":"run",
+          clip:
+            id === -1 || i >= 20
+              ? "idle"
+              : i === 0 &&
+                  nextGoal &&
+                  nextGoal[0] - t < 2.48 &&
+                  nextGoal[0] - t > 1.61
+                ? "kick"
+                : "run",
           shirt: i >= 20 ? 1 : Math.floor(i / 2) + 2,
-          time: i===0&&nextGoal&&nextGoal[0]-t<2.48&&nextGoal[0]-t>1.61?2.48-(nextGoal[0]-t):t+(i%4)*.15,
+          time:
+            i === 0 &&
+            nextGoal &&
+            nextGoal[0] - t < 2.48 &&
+            nextGoal[0] - t > 1.61
+              ? 2.48 - (nextGoal[0] - t)
+              : t + (i % 4) * 0.15,
           angle:
             ((Math.cos(0.39 * t + i * 0.15) > 0 ? 1 : -1) * Math.PI) / 2 +
             (side * Math.PI) / 2,
-          lift: id===-1?.103+.15*Math.abs(Math.sin(t*5))+Math.sin(kick*2.8)*1.6:0,
+          lift:
+            id === -1
+              ? 0.103 +
+                0.15 * Math.abs(Math.sin(t * 5)) +
+                Math.sin(kick * 2.8) * 1.6
+              : 0,
         });
       }
       let bx = 20 * Math.sin(t * 0.39),
         bz = 11 + 14 * Math.sin(t * 0.32);
-      const nextGoal=incidents.find(a=>a[0]>t&&a[1]>g.goals);
-      const shoot=Look.cfg.motion?clamp(Math.max(g.t-(g.lastGoal??-3)<1?1-(g.t-g.lastGoal):0,nextGoal?1-(nextGoal[0]-t)*.5:0),0,1):0;
-      const kick=shoot*shoot*(3-2*shoot);
-      match(bx+(53-bx)*kick,bz+(1.2-bz)*kick,-1,0,0);
+      const nextGoal = incidents.find((a) => a[0] > t && a[1] > g.goals);
+      const shoot = Look.cfg.motion
+        ? clamp(
+            Math.max(
+              g.t - (g.lastGoal ?? -3) < 1 ? 1 - (g.t - g.lastGoal) : 0,
+              nextGoal ? 1 - (nextGoal[0] - t) * 0.5 : 0,
+            ),
+            0,
+            1,
+          )
+        : 0;
+      const kick = shoot * shoot * (3 - 2 * shoot);
+      match(bx + (53 - bx) * kick, bz + (1.2 - bz) * kick, -1, 0, 0);
       for (let i = 0; i < 20; i++) {
         let u =
           i < 2
@@ -1472,33 +2385,45 @@ function pitch() {
       }
       match(-50.5, 2 * Math.sin(t * 0.38), 11, 4, 20);
       match(50.5, 2 * Math.cos(t * 0.38), 13, 5, 21);
-      if(Look.cfg.extras){
-        for(let j=0;j<(Look.q>0?9:5);j++){
-         let warming=j===2||j===6;
-         actors.push({x:(j-4)*half*.194+(warming?Math.sin(t*.8)*3:0),z:half===52?-68:-106,
-           id:[0,6,14,4,5,2,11,12,3][j],kit:[3,0,1,2,0,0,2,3,0][j],time:t+j,
-           angle:warming?Math.cos(t*.8)>0?1.57:-1.57:0,clip:warming?"run":j%2?"idle":"scan"})
+      if (Look.cfg.extras) {
+        for (let j = 0; j < (Look.q > 0 ? 9 : 5); j++) {
+          let warming = j === 2 || j === 6;
+          actors.push({
+            x: (j - 4) * half * 0.194 + (warming ? Math.sin(t * 0.8) * 3 : 0),
+            z: half === 52 ? -68 : -106,
+            id: [0, 6, 14, 4, 5, 2, 11, 12, 3][j],
+            kit: [3, 0, 1, 2, 0, 0, 2, 3, 0][j],
+            time: t + j,
+            angle: warming ? (Math.cos(t * 0.8) > 0 ? 1.57 : -1.57) : 0,
+            clip: warming ? "run" : j % 2 ? "idle" : "scan",
+          });
         }
       }
       if (sc) {
         actors.sort((a, b) => a.z - b.z).forEach(actor);
-        lens.background(c,W,H,1.65);incidentShot(c, W, H, sc);
+        lens.background(c, W, H, 1.65);
+        incidentShot(c, W, H, sc);
         return;
       }
       castList.forEach(([name, u, v, id, kit, clip], i) => {
-        if (clip==="field"||
+        if (
+          clip === "field" ||
           sideAt(u)[0] !== side ||
-          (close && (clip === "sit" || i === g.chat || Math.abs(sideAt(u)[1]-x)<4)) ||
+          (close &&
+            (clip === "sit" ||
+              i === g.chat ||
+              Math.abs(sideAt(u)[1] - x) < 4)) ||
           (clip === "sit" && z < 2.2 && !orbit)
         )
           return;
-        let a=i===11?1.7+Math.sin(t*.8)*1.35:sideAt(u)[1];
-        if(i===11&&Math.abs(a-x)<.91)a=x+.92;
+        let a = i === 11 ? 1.7 + Math.sin(t * 0.8) * 1.35 : sideAt(u)[1];
+        if (i === 11 && Math.abs(a - x) < 0.91) a = x + 0.92;
         actors.push({
           x: a,
           z: v,
           id,
-          kit,shirt:castList[i][6],
+          kit,
+          shirt: castList[i][6],
           clip:
             i === 11 && g.booking > 0
               ? "card"
@@ -1541,7 +2466,8 @@ function pitch() {
       shade.addColorStop(1, "#00172949");
       c.fillStyle = shade;
       c.fillRect(0, 0, W, H);
-    } else {
+    }
+    function floorUnderSeats() {
       let floor = c.createLinearGradient(0, 0, 0, H);
       floor.addColorStop(0, "#193356");
       floor.addColorStop(0.65, "#193356");
@@ -1553,54 +2479,96 @@ function pitch() {
     if (close) {
       // Reverse angle facing the bench, with a closer lens for conversations.
       let chatting = g.chat !== null;
-      const closeF=focal(chatting?67:52,W,H);
-      let k=Math.min(closeF/(chatting?7.2:6.65),H*(chatting?.453:.402),W*(chatting?.51:.385)),
+      const closeF = focal(chatting ? 67 : 52, W, H);
+      let k = Math.min(
+          closeF / (chatting ? 7.2 : 6.65),
+          H * (chatting ? 0.453 : 0.402),
+          W * (chatting ? 0.51 : 0.385),
+        ),
         base = H * (chatting ? 0.88 : 0.84);
       if (narrow) base = H * (chatting ? 0.625 : 0.762);
-      if(seatedHere&&chatting)base-=H*.018;
-      if(chatting&&!seatedHere){k=Math.min(k,H*.37);base=H*(narrow?.62:.884)}
-      if(chatting&&Look.cfg.cinema){k*=1+.021*(1-Math.exp(-g.sceneTime*.9));base+=k*.009*Math.sin(g.sceneTime*1.6)}
+      if (seatedHere && chatting) base -= H * 0.018;
+      if (chatting && !seatedHere) {
+        k = Math.min(k, H * 0.37);
+        base = H * (narrow ? 0.62 : 0.884);
+      }
+      if (chatting && Look.cfg.cinema) {
+        k *= 1 + 0.021 * (1 - Math.exp(-g.sceneTime * 0.9));
+        base += k * 0.009 * Math.sin(g.sceneTime * 1.6);
+      }
       if (seatedHere) {
-        let width = 6.96 * k,
-          height = width / 3;
-        let center = W / 2 - (chatting ? 0.425 * k : g.x * k);
-        let top = base - k * 0.47 - height * 0.685;
-        c.fillStyle = "#112035";
-        c.fillRect(0, 0, W, base);
-        if (top > 0 && skies[g.venue].naturalWidth) {
-          c.drawImage(skies[g.venue], 0, 0, 1536, 330, 0, 0, W, top + 1);
-        }
-        if (bench.complete && bench.naturalWidth) {
-          for (let i = -2; i <= 2; i++)
-            c.drawImage(
-              bench,
-              center - width * 0.5 + i * width,
-              top,
-              width,
-              height,
-            );
-        }
-        if(Look.cfg.extras){
-          let l=c.createLinearGradient(0,top,0,base);
-          l.addColorStop(0,"#08204580");l.addColorStop(.25,"#e4f2ff1a");l.addColorStop(.63,"#0613241b");l.addColorStop(1,"#02091950");
-          c.fillStyle=l;c.fillRect(0,top,W,base-top);
-          if(!narrow)for(let sign of [-1,1])venueArt.banner(c,sign>0?2:4,W/2+sign*W*.31-W*.077,base-k*1.955,W*.154,W*.013);
-          for(let i=0;i<6;i++){let a=(base-.29*k)+i*.002*k;c.fillStyle="#060d1930";c.fillRect(0,a,W,.112*k)}
-        }
-        c.fillStyle = "#09142955";
-        c.fillRect(0, 0, W, Math.max(0, top));
+        plate(["bench", g.venue, g.x, k, base, chatting], () => {
+          floorUnderSeats();
+          let width = 6.96 * k,
+            height = width / 3;
+          let center = W / 2 - (chatting ? 0.425 * k : g.x * k);
+          let top = base - k * 0.47 - height * 0.685;
+          c.fillStyle = "#112035";
+          c.fillRect(0, 0, W, base);
+          if (top > 0 && skies[g.venue].naturalWidth) {
+            c.drawImage(skies[g.venue], 0, 0, 1536, 330, 0, 0, W, top + 1);
+          }
+          if (bench.complete && bench.naturalWidth) {
+            for (let i = -2; i <= 2; i++)
+              c.drawImage(
+                bench,
+                center - width * 0.5 + i * width,
+                top,
+                width,
+                height,
+              );
+          }
+          if (Look.cfg.extras) {
+            let l = c.createLinearGradient(0, top, 0, base);
+            l.addColorStop(0, "#08204580");
+            l.addColorStop(0.25, "#e4f2ff1a");
+            l.addColorStop(0.63, "#0613241b");
+            l.addColorStop(1, "#02091950");
+            c.fillStyle = l;
+            c.fillRect(0, top, W, base - top);
+            if (!narrow)
+              for (let sign of [-1, 1])
+                venueArt.banner(
+                  c,
+                  sign > 0 ? 2 : 4,
+                  W / 2 + sign * W * 0.31 - W * 0.077,
+                  base - k * 1.955,
+                  W * 0.154,
+                  W * 0.013,
+                );
+            for (let i = 0; i < 6; i++) {
+              let a = base - 0.29 * k + i * 0.002 * k;
+              c.fillStyle = "#060d1930";
+              c.fillRect(0, a, W, 0.112 * k);
+            }
+          }
+          c.fillStyle = "#09142955";
+          c.fillRect(0, 0, W, Math.max(0, top));
+        });
       }
       if (chatting) {
-        if(seatedHere&&Look.cfg.extras&&W>H){
-          let group=[12,15,13,20].filter(x=>x!==g.chat);
-          for(let j=0;j<group.length;j++){
-            let a=castList[group[j]],right=j%2;
-            let px=W/2+(right?1:-1)*(1.275+(j>>1)*.85)*k;
-            if(px<-.38*k||px>W+.38*k)continue;
-            Cast.draw(c,px,base,k,a[3],seatPose(group[j]),benchClock(group[j],t),right?.26:-.26,a[4],.03)
+        if (seatedHere && Look.cfg.extras && W > H) {
+          let group = [12, 15, 13, 20].filter((x) => x !== g.chat);
+          for (let j = 0; j < group.length; j++) {
+            let a = castList[group[j]],
+              right = j % 2;
+            let px = W / 2 + (right ? 1 : -1) * (1.275 + (j >> 1) * 0.85) * k;
+            if (px < -0.38 * k || px > W + 0.38 * k) continue;
+            Cast.draw(
+              c,
+              px,
+              base,
+              k,
+              a[3],
+              seatPose(group[j]),
+              benchClock(group[j], t),
+              right ? 0.26 : -0.26,
+              a[4],
+              0.03,
+            );
           }
         }
-        lens.background(c,W,H,1.34);
+        lens.background(c, W, H, 1.34);
         let p = castList[g.chat],
           space = seatedHere ? k * 0.425 : Math.min(W * 0.219, k * 0.63);
         Cast.draw(
@@ -1637,9 +2605,18 @@ function pitch() {
           g.sceneTime,
           -1.02,
           p[4],
-          0.03,p[6],
+          0.03,
+          p[6],
         );
-        if(!seatedHere)lens.breath(c,W/2+(g.answered?-1:1)*(space-.09*k),base-1.6*k,k,g.answered?1:-1,g.sceneTime);
+        if (!seatedHere)
+          lens.breath(
+            c,
+            W / 2 + (g.answered ? -1 : 1) * (space - 0.09 * k),
+            base - 1.6 * k,
+            k,
+            g.answered ? 1 : -1,
+            g.sceneTime,
+          );
       } else {
         for (let i of benchCrew) {
           let p = castList[i];
@@ -1652,7 +2629,15 @@ function pitch() {
             p[3],
             seatPose(i),
             benchClock(i, t),
-            i===23?.31:i===24?-.26:i % 4 === 2 ? -0.24 : i % 3 === 0 ? 0.22 : 0,
+            i === 23
+              ? 0.31
+              : i === 24
+                ? -0.26
+                : i % 4 === 2
+                  ? -0.24
+                  : i % 3 === 0
+                    ? 0.22
+                    : 0,
             p[4],
             0.03,
           );
@@ -1679,10 +2664,20 @@ function pitch() {
       markTarget(g, p[0], p[1], a);
     }
   }
-  return (g,dt,speed,angle)=>{
-    scene(g,dt,speed,angle);
-    Look.tint(c,W,H,g.t);
-    lens.outdoors(c,W,H,g.t+(g.scene?.t||0)+(g.chat===null?0:g.sceneTime),g.sitting&&!g.view&&(g.chat===null||benchCrew.includes(g.chat))||g.scene?.id==="exit"&&g.scene.t>=tunnelStart);
+  return (g, dt, speed, angle) => {
+    if (Look.adapt(dt * 1000)) resize();
+    scene(g, dt, speed, angle);
+    Look.tint(c, W, H, g.t);
+    lens.outdoors(
+      c,
+      W,
+      H,
+      g.t + (g.scene?.t || 0) + (g.chat === null ? 0 : g.sceneTime),
+      (g.sitting &&
+        !g.view &&
+        (g.chat === null || benchCrew.includes(g.chat))) ||
+        (g.scene?.id === "exit" && g.scene.t >= tunnelStart),
+    );
   };
 }
 function markTarget(g, left, top, direction) {
@@ -1967,7 +2962,12 @@ function pauseGame() {
     resume,
     true,
   );
- if(typeof Look!=="undefined"){let b=document.createElement("button");b.textContent="Graphics settings";b.onclick=Look.panel;$("back").before(b)}
+  if (typeof Look !== "undefined") {
+    let b = document.createElement("button");
+    b.textContent = "Graphics settings";
+    b.onclick = Look.panel;
+    $("back").before(b);
+  }
 }
 $("pause").onclick = pauseGame;
 function reset() {
@@ -2129,7 +3129,7 @@ function step(dt) {
   let a = incidents[g.next];
   if (a && g.t >= a[0]) {
     g.next++;
-    if(g.goals!==a[1])g.lastGoal=g.t;
+    if (g.goals !== a[1]) g.lastGoal = g.t;
     g.goals = a[1];
     g.story = a[2];
     g.rage += g.t < 60 ? 16 : 23;
@@ -2138,8 +3138,10 @@ function step(dt) {
         g.next === 10
           ? 5
           : g.next >= 5
-            ? (g.cards||g.ref>40?24:[4,6,23,24,25,29][Math.floor(Math.random()*6)])
-            : [3,11,23,24,12,15][Math.floor(Math.random()*6)],
+            ? g.cards || g.ref > 40
+              ? 24
+              : [4, 6, 23, 24, 25, 29][Math.floor(Math.random() * 6)]
+            : [3, 11, 23, 24, 12, 15][Math.floor(Math.random() * 6)],
       );
       return;
     }
@@ -2200,7 +3202,7 @@ function step(dt) {
   let label = g.sitting ? "Stand · E" : "Sit · E";
   if ($("sit").textContent !== label) $("sit").textContent = label;
   $("talk").disabled = $("squad").disabled = g.booking > 0;
-  $("squad").hidden=false;
+  $("squad").hidden = false;
   $("mischief").disabled = g.cool > 0 || g.booking > 0;
   let destination =
     g.route === null
@@ -2270,7 +3272,11 @@ function step(dt) {
         ? "Ref watching · Stay calm"
         : "Ref looking away · Safe to clap") +
     "</small><br>" +
-    (g.booking>0?"Liam · Matt! My players are watching you. Sit down.":g.cool>1.5&&g.ref>25?"Liam · Pack it in. I’m trying to make a change.":g.story);
+    (g.booking > 0
+      ? "Liam · Matt! My players are watching you. Sit down."
+      : g.cool > 1.5 && g.ref > 25
+        ? "Liam · Pack it in. I’m trying to make a change."
+        : g.story);
   if (notice !== g.notice) {
     $("event").innerHTML = notice;
     g.notice = notice;
@@ -2326,10 +3332,10 @@ const castList = [
   ["Swieqi captain", 3.8, 0.25, 0, 1, "idle"],
   ["Opposition coach", 12.35, 1.65, 3, 0, "idle"],
   ["Opposition striker", 8, 0.2, 4, 2, "idle"],
-  ["Assistant referee", -12, 0.15,12,3,"idle"],
-  ["Swieqi keeper", 86.45, 1.2,11,4,"idle"],
+  ["Assistant referee", -12, 0.15, 12, 3, "idle"],
+  ["Swieqi keeper", 86.45, 1.2, 11, 4, "idle"],
   ["Club treasurer", 171.45, 2, 2, 0, "idle"],
-  ["Opposition keeper", 256.45, 1.3,13,5,"idle"],
+  ["Opposition keeper", 256.45, 1.3, 13, 5, "idle"],
   ["Referee", 0, -1.6, 0, 3, "idle"],
   ["Assistant coach", -1.7, 4.65, 5, 0, "sit"],
   ["Keeper coach", -3.4, 4.65, 6, 0, "sit"],
@@ -2342,18 +3348,24 @@ const castList = [
   ["No. 17 · Forward", 7.65, 4.65, 12, 1, "sit"],
   ["No. 26 · Centre back", -5.95, 4.65, 13, 1, "sit"],
   ["No. 33 · Right back", -6.8, 4.65, 14, 1, "sit"],
-  ["Nicky Farrugia",-.85,4.65,16,0,"sit"],
-  ["Liam · Head coach",.85,4.65,17,0,"sit"],
+  ["Nicky Farrugia", -0.85, 4.65, 16, 0, "sit"],
+  ["Liam · Head coach", 0.85, 4.65, 17, 0, "sit"],
 ];
 const seats = [-2.55, 0, 2.55, -5.1],
   seatMates = [12, 23, 2, 14];
 const reserves = [2, 15, 16, 17, 18, 19, 20, 21, 22],
   technical = [12, 13, 14],
-  benchCrew = [...reserves, ...technical,0,1,23,24];
+  benchCrew = [...reserves, ...technical, 0, 1, 23, 24];
 function seatPose(i) {
-  return i===23?"relaxed":i===24?"scan":i === 1
-    ? "sit"
-    : ["sit", "relaxed", "scan", "nervous", "sit", "relaxed", "scan"][i % 7];
+  return i === 23
+    ? "relaxed"
+    : i === 24
+      ? "scan"
+      : i === 1
+        ? "sit"
+        : ["sit", "relaxed", "scan", "nervous", "sit", "relaxed", "scan"][
+            i % 7
+          ];
 }
 const exchanges = [
   [
@@ -2613,22 +3625,58 @@ const exchanges = [
     ],
   ],
   [
-   ["Matt, did Inter really ask for my match report? I sent it recorded delivery.","No, Nick. I’m sorry. How much was the postage?","I said send it to Inter. You’ve sent it to the internet.","Funny. I put your name on the invoice.","Two euros. And a Juventus stamp. I’ll call us even."],
-   ["Keep it down, Matt. I’m counting the subs.","Nine, Nick. I’ve checked your sheet.","Nine. Ten if Juventus get their usual penalty.","I counted you too. You’re always first down the tunnel.","Cheers. Keep an eye on number 14 for me."],
-   ["Your Inter mug’s under the bench. I washed it.","You’re a gentleman, Nick. Even for a Juventino.","I wondered why it smelled of Turin and disappointment.","That’s your coffee, Matt. I haven’t put any in yet.","I’ve put the handle on the left. In case you start clapping."]
+    [
+      "Matt, did Inter really ask for my match report? I sent it recorded delivery.",
+      "No, Nick. I’m sorry. How much was the postage?",
+      "I said send it to Inter. You’ve sent it to the internet.",
+      "Funny. I put your name on the invoice.",
+      "Two euros. And a Juventus stamp. I’ll call us even.",
+    ],
+    [
+      "Keep it down, Matt. I’m counting the subs.",
+      "Nine, Nick. I’ve checked your sheet.",
+      "Nine. Ten if Juventus get their usual penalty.",
+      "I counted you too. You’re always first down the tunnel.",
+      "Cheers. Keep an eye on number 14 for me.",
+    ],
+    [
+      "Your Inter mug’s under the bench. I washed it.",
+      "You’re a gentleman, Nick. Even for a Juventino.",
+      "I wondered why it smelled of Turin and disappointment.",
+      "That’s your coffee, Matt. I haven’t put any in yet.",
+      "I’ve put the handle on the left. In case you start clapping.",
+    ],
   ],
   [
-   ["Matt, I’ve called a change three times. My winger can only hear you.","Sorry, Liam. I’ll get him ready.","I do project beautifully, don’t I?","He needs a number. You need a seat.","Good. Get the board and stay by me."],
-   ["If those two square up again, you stay here. Understood?","Understood. You take the lads, I’ll get the official.","Shall I take my blazer off, just in case?","You’ll be taking it home. I’m here to coach, Matt.","Exactly. We get our lads out of it. No pushing."],
-   ["What did I say about coaching from the bench?","One voice. Yours. Quite right.","I assumed that was directed at the chap losing eight nil.","It’s directed at the chap blocking my view.","Thank you. Watch the far post with me."]
-  ]
+    [
+      "Matt, I’ve called a change three times. My winger can only hear you.",
+      "Sorry, Liam. I’ll get him ready.",
+      "I do project beautifully, don’t I?",
+      "He needs a number. You need a seat.",
+      "Good. Get the board and stay by me.",
+    ],
+    [
+      "If those two square up again, you stay here. Understood?",
+      "Understood. You take the lads, I’ll get the official.",
+      "Shall I take my blazer off, just in case?",
+      "You’ll be taking it home. I’m here to coach, Matt.",
+      "Exactly. We get our lads out of it. No pushing.",
+    ],
+    [
+      "What did I say about coaching from the bench?",
+      "One voice. Yours. Quite right.",
+      "I assumed that was directed at the chap losing eight nil.",
+      "It’s directed at the chap blocking my view.",
+      "Thank you. Watch the far post with me.",
+    ],
+  ],
 ];
 function nearby() {
   if (g.sitting) return seatMates[g.seatIndex];
   let best = Infinity,
     id = 0;
   castList.forEach((p, i) => {
-    if(p[5]==="field")return;
+    if (p[5] === "field") return;
     let d = Math.hypot(delta(p[1], g.x), p[2] - g.z);
     if (d < best) {
       best = d;
@@ -2708,11 +3756,13 @@ function travel() {
 }
 function chat(i = nearby()) {
   if (!canPlay() || g.booking > 0) return;
-  const person=castList[i];
-  let [opening,polite,sharp,reply,kind]=nextExchange(i);
-  if(person[5]==="field")opening=(company.home.includes(i)?"Swieqi":"Visitors")+" · "+opening;
-  if (i === 5 && g.goals === 8&&!g.quips.eightReply) {
-    g.quips.eightReply=true;
+  const person = castList[i];
+  let [opening, polite, sharp, reply, kind] = nextExchange(i);
+  if (person[5] === "field")
+    opening =
+      (company.home.includes(i) ? "Swieqi" : "Visitors") + " · " + opening;
+  if (i === 5 && g.goals === 8 && !g.quips.eightReply) {
+    g.quips.eightReply = true;
     opening = "Eight lucky goals. You’ve been absolutely gifted this.";
     polite = "Quite. Shall we leave it at eight?";
     sharp = "Eight nil, and your best defender is the bloody crossbar.";
@@ -2724,7 +3774,7 @@ function chat(i = nearby()) {
   g.sceneTime = 0;
   $("game").classList.add("chatting");
   $("dialogue").hidden = false;
-  $("speaker").className=i===23?"nick":i===24?"liam":"";
+  $("speaker").className = i === 23 ? "nick" : i === 24 ? "liam" : "";
   $("speaker").textContent = person[0];
   $("words").textContent = opening;
   $("nice").textContent = "1   “" + polite + "”";
@@ -2734,19 +3784,23 @@ function chat(i = nearby()) {
   function answer(risky) {
     if (g.answered) return;
     g.answered = true;
-    if(i===23&&risky&&/Inter|Turin|Juventus/.test(sharp))g.nickPrank=true;
-    if(i===24&&risky)g.coachClash=true;
+    if (i === 23 && risky && /Inter|Turin|Juventus/.test(sharp))
+      g.nickPrank = true;
+    if (i === 24 && risky) g.coachClash = true;
     g.sceneTime = 0;
     g.rage = Math.max(0, g.rage - (risky ? 39 : 18));
-    let cost = i===23?-15:risky
-      ? i === 11 || i === 3 || i === 7
-        ? 100
-        : g.watch
-          ? 62
-          : 30
-      : -15;
+    let cost =
+      i === 23
+        ? -15
+        : risky
+          ? i === 11 || i === 3 || i === 7
+            ? 100
+            : g.watch
+              ? 62
+              : 30
+          : -15;
     g.ref = clamp(g.ref + cost, 0, 100);
-    if (risky&&i!==23) {
+    if (risky && i !== 23) {
       g.reason = i === 5 && g.goals === 8 ? "eight" : "dissent";
       g.cause =
         "Dissent towards the " + person[0].toLowerCase() + ". “" + sharp + "”";
@@ -2757,13 +3811,15 @@ function chat(i = nearby()) {
     $("continue").hidden = false;
     $("words").textContent = risky
       ? reply
-      : kind||[
+      : kind ||
+        [
           "Fair enough, Matthew.",
           "Very diplomatic. Are you feeling all right?",
           "See? That’s all I was asking.",
         ][g.chats % 3];
     $("continue").textContent =
-      (i===23?"Quiet banter":risky ? "Suspicion +" + cost : "Rage −18") + "  ·  Back to match";
+      (i === 23 ? "Quiet banter" : risky ? "Suspicion +" + cost : "Rage −18") +
+      "  ·  Back to match";
   }
   $("nice").onclick = () => answer(false);
   $("rude").onclick = () => answer(true);
@@ -2791,12 +3847,15 @@ function squad() {
   );
   $("panel").classList.add("roster");
   for (let [label, ids] of [
-    ["At the dugout",[23,24,0,1,9]],
-    ["Match officials",[11,3,7]],
+    ["At the dugout", [23, 24, 0, 1, 9]],
+    ["Match officials", [11, 3, 7]],
     ["Reserves · 9", reserves],
     ["Technical staff", technical],
-    ["Swieqi",[4,8]],["Visitors",company.opposition],
-    ["Around the ground",company.crew],["Swieqi · On the pitch",company.home],["Visitors · On the pitch",company.away],
+    ["Swieqi", [4, 8]],
+    ["Visitors", company.opposition],
+    ["Around the ground", company.crew],
+    ["Swieqi · On the pitch", company.home],
+    ["Visitors · On the pitch", company.away],
   ]) {
     const heading = document.createElement("h3");
     heading.textContent = label;
@@ -2809,26 +3868,38 @@ function squad() {
         thumb = document.createElement("canvas");
       thumb.width = 192;
       thumb.height = 120;
-      const portrait=()=>Cast.draw(
-        thumb.getContext("2d"),
-        96,
-        407,
-        218,
-        id,
-        "idle",
-        i * 0.07,
-        i % 2 ? 0.26 : -0.26,
-        kit,
-        0.03,castList[i][6]
-      );
-      if(i===23||i===24){
-        const photo=document.createElement("div");photo.className="staffFace "+(i===24?"liam":"");b.append(photo,name)
-      }else{
-        b.append(thumb,name);
-        if(i>24&&typeof IntersectionObserver!=="undefined"){
-          let observer=new IntersectionObserver(e=>{if(e[0].isIntersecting){portrait();observer.disconnect()}},{root:$("panel"),rootMargin:"140px"});
-          observer.observe(thumb)
-        }else portrait()
+      const portrait = () =>
+        Cast.draw(
+          thumb.getContext("2d"),
+          96,
+          407,
+          218,
+          id,
+          "idle",
+          i * 0.07,
+          i % 2 ? 0.26 : -0.26,
+          kit,
+          0.03,
+          castList[i][6],
+        );
+      if (i === 23 || i === 24) {
+        const photo = document.createElement("div");
+        photo.className = "staffFace " + (i === 24 ? "liam" : "");
+        b.append(photo, name);
+      } else {
+        b.append(thumb, name);
+        if (i > 24 && typeof IntersectionObserver !== "undefined") {
+          let observer = new IntersectionObserver(
+            (e) => {
+              if (e[0].isIntersecting) {
+                portrait();
+                observer.disconnect();
+              }
+            },
+            { root: $("panel"), rootMargin: "140px" },
+          );
+          observer.observe(thumb);
+        } else portrait();
       }
       b.onclick = () => {
         resume();
@@ -2843,79 +3914,461 @@ $("squad").onclick = squad;
 ;
 // Every named person and all 22 shirts can be called over at a break in play.
 // The stand and pitch groups use a representative for background spectators.
-const company={officials:[23,24,0,1,9],opposition:[5,6,10],crew:[],home:[],away:[]};
-function guest(group,name,x,z,id,kit,lines,number){
- const i=castList.length;
- company[group].push(i);
- castList.push([name,x,z,id,kit,"idle",number]);
- exchanges.push(lines);
+const company = {
+  officials: [23, 24, 0, 1, 9],
+  opposition: [5, 6, 10],
+  crew: [],
+  home: [],
+  away: [],
+};
+function guest(group, name, x, z, id, kit, lines, number) {
+  const i = castList.length;
+  company[group].push(i);
+  castList.push([name, x, z, id, kit, "idle", number]);
+  exchanges.push(lines);
 }
-guest("crew","Rail regular",-17,3.3,15,0,[
- ["Mela, do you want that pastizz or shall I eat it?","Split it with Nicky, please.","I’ll take it after the hearing. Keep it warm.","I haven’t got all season.","He’s bought me one already."],
- ["I’ve got a bet on you lasting eighty minutes.","I’m touched by your faith in me.","Double or quits. I’ll be gone by half-time.","I’ll tell the ref you’re ready.","I’ve only put a euro on it."]
+guest("crew", "Rail regular", -17, 3.3, 15, 0, [
+  [
+    "Mela, do you want that pastizz or shall I eat it?",
+    "Split it with Nicky, please.",
+    "I’ll take it after the hearing. Keep it warm.",
+    "I haven’t got all season.",
+    "He’s bought me one already.",
+  ],
+  [
+    "I’ve got a bet on you lasting eighty minutes.",
+    "I’m touched by your faith in me.",
+    "Double or quits. I’ll be gone by half-time.",
+    "I’ll tell the ref you’re ready.",
+    "I’ve only put a euro on it.",
+  ],
 ]);
-guest("crew","Steward",29,3.65,7,0,[
- ["It’s just a bit of singing, Matt. Leave it.","Quite. I’ll take the long way round.","It’s a crime against the Maltese language.","You should hear what they sing when you leave.","Thank you. I’ve got my hands full."],
- ["Which gate are you parked by?","The main entrance. Why?","Why, has my car been booked as well?","You left it in the referee’s space.","Your lights are on. Give me the keys."]
+guest("crew", "Steward", 29, 3.65, 7, 0, [
+  [
+    "It’s just a bit of singing, Matt. Leave it.",
+    "Quite. I’ll take the long way round.",
+    "It’s a crime against the Maltese language.",
+    "You should hear what they sing when you leave.",
+    "Thank you. I’ve got my hands full.",
+  ],
+  [
+    "Which gate are you parked by?",
+    "The main entrance. Why?",
+    "Why, has my car been booked as well?",
+    "You left it in the referee’s space.",
+    "Your lights are on. Give me the keys.",
+  ],
 ]);
-guest("crew","Ball attendant",74,2.5,9,1,[
- ["The spare’s gone over the wall.","I’ll put another one by the flag.","Try the lost property box. There’s a whistle in there too.","The ref wants to know why you know that.","Thanks. I’ll go and ask next door."],
- ["Can I have your club tie after the match?","Of course. I’ll get the lads to sign it.","Wait for the red. You’ll get the whole suit.","Can I have the shoes as well?","Brilliant. My dad’s your biggest fan."]
+guest("crew", "Ball attendant", 74, 2.5, 9, 1, [
+  [
+    "The spare’s gone over the wall.",
+    "I’ll put another one by the flag.",
+    "Try the lost property box. There’s a whistle in there too.",
+    "The ref wants to know why you know that.",
+    "Thanks. I’ll go and ask next door.",
+  ],
+  [
+    "Can I have your club tie after the match?",
+    "Of course. I’ll get the lads to sign it.",
+    "Wait for the red. You’ll get the whole suit.",
+    "Can I have the shoes as well?",
+    "Brilliant. My dad’s your biggest fan.",
+  ],
 ]);
-guest("crew","Photographer",197,2.5,6,0,[
- ["Matt, could you move two feet to your left?","Sorry. I’ll duck.","Only if you promise to get my good side.","The tunnel faces the wrong way for that.","Lovely. I’ve got the whole back four now."],
- ["Want a print of last week’s match?","The team photo, please.","How much for the ref’s face when I clapped?","I’ll ask. He’s using it as evidence.","I’ll leave it with Nicky."]
+guest("crew", "Photographer", 197, 2.5, 6, 0, [
+  [
+    "Matt, could you move two feet to your left?",
+    "Sorry. I’ll duck.",
+    "Only if you promise to get my good side.",
+    "The tunnel faces the wrong way for that.",
+    "Lovely. I’ve got the whole back four now.",
+  ],
+  [
+    "Want a print of last week’s match?",
+    "The team photo, please.",
+    "How much for the ref’s face when I clapped?",
+    "I’ll ask. He’s using it as evidence.",
+    "I’ll leave it with Nicky.",
+  ],
 ]);
-for(let i=0;i<3;i++){
- guest("opposition",["Away sub · 12","Away sub · 16","Away sub · 19"][i],10.35+i*1.7,4.65,[9,4,10][i],2,[
-  ["Can I warm up here without you sticking a leg out?","Plenty of room. Mind the bottles.","I’d take the scenic route if I were you.","Coach! He’s measuring his run-up.","Cheers. I saw what happened last week."],
-  ["They told me you’ve got a spare bib.","Take the yellow one by the cones.","Certainly. I’ve even got a spare manager.","Ours is coming over now.","Thanks, I’ll bring it back."],
-  ["Is this where your bench ends?","Just past the medical bag.","It’s where your defence ends, apparently.","I’m a centre-half, you know.","Good. I’m on in a minute."]
- ],[12,16,19][i]);
- castList.at(-1)[5]="sit"
+for (let i = 0; i < 3; i++) {
+  guest(
+    "opposition",
+    ["Away sub · 12", "Away sub · 16", "Away sub · 19"][i],
+    10.35 + i * 1.7,
+    4.65,
+    [9, 4, 10][i],
+    2,
+    [
+      [
+        "Can I warm up here without you sticking a leg out?",
+        "Plenty of room. Mind the bottles.",
+        "I’d take the scenic route if I were you.",
+        "Coach! He’s measuring his run-up.",
+        "Cheers. I saw what happened last week.",
+      ],
+      [
+        "They told me you’ve got a spare bib.",
+        "Take the yellow one by the cones.",
+        "Certainly. I’ve even got a spare manager.",
+        "Ours is coming over now.",
+        "Thanks, I’ll bring it back.",
+      ],
+      [
+        "Is this where your bench ends?",
+        "Just past the medical bag.",
+        "It’s where your defence ends, apparently.",
+        "I’m a centre-half, you know.",
+        "Good. I’m on in a minute.",
+      ],
+    ],
+    [12, 16, 19][i],
+  );
+  castList.at(-1)[5] = "sit";
 }
-const shirtRoles=["Keeper","Right back","Left back","Centre back","Centre back","Holding mid","Winger","Midfielder","Striker","Playmaker","Winger"];
-for(let away=0;away<2;away++)for(let no=1;no<=11;no++){
- const face=no===1?(away?13:11):[0,9,14,10,13,8,4,11,12][(no-2+4*away)%9];
- const role=no===1?["Who’s got my towel?","I’ll fetch it from the physio.","Check the net. All sorts getting through today.","You’re welcome to go in goal.","Cheers, leave it on the post."]:
- no<=5?["Was he level when he ran through?","Hard to tell from here.","In the same parish, certainly.","The assistant’s giving you a very long look.","I’ll hold the line a bit longer."]:
- no<=8?["Did you see the clip on my ankle?","I did. Need the physio?","Everyone saw it except the man invoicing us for the privilege.","He’s walking towards you, Matt.","Just a knock. Thanks."]:
- ["How close was that shot?","About a foot. Keep going.","A splendid effort. I believe it’s landed in Sicily.","I’ll aim for the bench next time.","Thought so. It dipped late."];
- const line=away?["Is that you giving me stick, Matt?","Just admiring your work, number "+no+".","I was speaking to your marker. First time you’ve been near him.","I’ll tell him you said that.","Fine. Just checking."]:
- ["Liam wants me closer to their "+(no<6?"nine":"six")+". Can you tell him I heard?","Leave it with me, number "+no+".","By all means. I’ll get you a table for two.","He says he wants you further away, though.","Cheers. I can’t hear a thing out there."];
- guest(away?"away":"home",no+" · "+shirtRoles[no-1],0,0,face,no===1?(away?5:4):1+away,[line,role],no);
- castList.at(-1)[5]="field"
-}
+const shirtRoles = [
+  "Keeper",
+  "Right back",
+  "Left back",
+  "Centre back",
+  "Centre back",
+  "Holding mid",
+  "Winger",
+  "Midfielder",
+  "Striker",
+  "Playmaker",
+  "Winger",
+];
+for (let away = 0; away < 2; away++)
+  for (let no = 1; no <= 11; no++) {
+    const face =
+      no === 1
+        ? away
+          ? 13
+          : 11
+        : [0, 9, 14, 10, 13, 8, 4, 11, 12][(no - 2 + 4 * away) % 9];
+    const role =
+      no === 1
+        ? [
+            "Who’s got my towel?",
+            "I’ll fetch it from the physio.",
+            "Check the net. All sorts getting through today.",
+            "You’re welcome to go in goal.",
+            "Cheers, leave it on the post.",
+          ]
+        : no <= 5
+          ? [
+              "Was he level when he ran through?",
+              "Hard to tell from here.",
+              "In the same parish, certainly.",
+              "The assistant’s giving you a very long look.",
+              "I’ll hold the line a bit longer.",
+            ]
+          : no <= 8
+            ? [
+                "Did you see the clip on my ankle?",
+                "I did. Need the physio?",
+                "Everyone saw it except the man invoicing us for the privilege.",
+                "He’s walking towards you, Matt.",
+                "Just a knock. Thanks.",
+              ]
+            : [
+                "How close was that shot?",
+                "About a foot. Keep going.",
+                "A splendid effort. I believe it’s landed in Sicily.",
+                "I’ll aim for the bench next time.",
+                "Thought so. It dipped late.",
+              ];
+    const line = away
+      ? [
+          "Is that you giving me stick, Matt?",
+          "Just admiring your work, number " + no + ".",
+          "I was speaking to your marker. First time you’ve been near him.",
+          "I’ll tell him you said that.",
+          "Fine. Just checking.",
+        ]
+      : [
+          "Liam wants me closer to their " +
+            (no < 6 ? "nine" : "six") +
+            ". Can you tell him I heard?",
+          "Leave it with me, number " + no + ".",
+          "By all means. I’ll get you a table for two.",
+          "He says he wants you further away, though.",
+          "Cheers. I can’t hear a thing out there.",
+        ];
+    guest(
+      away ? "away" : "home",
+      no + " · " + shirtRoles[no - 1],
+      0,
+      0,
+      face,
+      no === 1 ? (away ? 5 : 4) : 1 + away,
+      [line, role],
+      no,
+    );
+    castList.at(-1)[5] = "field";
+  }
 exchanges[23].push(
- ["You said Inter scouts wear navy. That chap behind us is in navy. Shall I give him the team sheet?","That’s the bus driver, Nicky.","Absolutely. Tell him I’m available on a free.","He says you’ll still need a ticket.","Oh. Thank goodness. I gave him the travel list."],
- ["I’ve saved you the blue pen. I’ll use the black one.","Together we’ve nearly got an Inter shirt.","How do you manage in Turin with just the black one?","I leave the paper white, Matthew.","I know. That’s why I did it."],
- ["Shh. I’ve got the Juventus score on my phone.","Go on, then. Whisper it.","Another clean sheet? Have they turned the telly on?","Inter are playing tomorrow. I’ll ring you at full time.","I’ll show you. Don’t tell Liam."],
- ["Matt, be honest. Did you put an Inter sticker on my clipboard?","Guilty. I’ll peel it off.","That is a considerable upgrade, Nicholas.","I stuck it over your parking permit.","No, leave it. It’s holding the hinge together."]
+  [
+    "You said Inter scouts wear navy. That chap behind us is in navy. Shall I give him the team sheet?",
+    "That’s the bus driver, Nicky.",
+    "Absolutely. Tell him I’m available on a free.",
+    "He says you’ll still need a ticket.",
+    "Oh. Thank goodness. I gave him the travel list.",
+  ],
+  [
+    "I’ve saved you the blue pen. I’ll use the black one.",
+    "Together we’ve nearly got an Inter shirt.",
+    "How do you manage in Turin with just the black one?",
+    "I leave the paper white, Matthew.",
+    "I know. That’s why I did it.",
+  ],
+  [
+    "Shh. I’ve got the Juventus score on my phone.",
+    "Go on, then. Whisper it.",
+    "Another clean sheet? Have they turned the telly on?",
+    "Inter are playing tomorrow. I’ll ring you at full time.",
+    "I’ll show you. Don’t tell Liam.",
+  ],
+  [
+    "Matt, be honest. Did you put an Inter sticker on my clipboard?",
+    "Guilty. I’ll peel it off.",
+    "That is a considerable upgrade, Nicholas.",
+    "I stuck it over your parking permit.",
+    "No, leave it. It’s holding the hinge together.",
+  ],
 );
 exchanges[24].push(
- ["Their coach is shouting. You’re going to do absolutely nothing.","Right. I’ll check the subs.","What if I do absolutely nothing sarcastically?","Then I’ll have you do it on the bus.","Thanks. I need to hear the lads."],
- ["Look at me, Matt. No one leaves this bench if they start pushing.","I’ll keep the subs here. You take the captain.","I should at least chair the dispute.","You can chair it sitting down. Here.","Good. Pull our boys away and let the ref handle it."]
+  [
+    "Their coach is shouting. You’re going to do absolutely nothing.",
+    "Right. I’ll check the subs.",
+    "What if I do absolutely nothing sarcastically?",
+    "Then I’ll have you do it on the bus.",
+    "Thanks. I need to hear the lads.",
+  ],
+  [
+    "Look at me, Matt. No one leaves this bench if they start pushing.",
+    "I’ll keep the subs here. You take the captain.",
+    "I should at least chair the dispute.",
+    "You can chair it sitting down. Here.",
+    "Good. Pull our boys away and let the ref handle it.",
+  ],
 );
-const callbacks={
- banter:["I did what you said. I emailed Inter about the friendly.","Nicky, that was a joke. Who replied?","And have they offered to buy Juventus yet?","They’ve offered to take you. I told them no returns.","Their secretary. He thinks we’re coming on Saturday."],
- yellow:["Matt, you’re on a yellow. I’ve already filled in half the report.","Leave it there, Nick. I’ll be good.","Pencil in a stirring defence of Internazionale.","Already did. I used the Juventus pen.","Good. I’d like to see the end of a game with you."],
- eight:["Eight nil, Matt. Can I put the pen away?","Go on, Nick. You’ve earned it.","Juventus would have shut up shop at one.","You should try that yourself.","You said that at six. I’ll keep it handy."],
- warning:["They’ve stopped listening to me. They’re watching you. What happens now?","I sit down. You run the team.","I sign a few autographs and retire gracefully.","You’re one word away from watching through the gate.","Right. I need you with me for the last few minutes."],
- final:["We’re eight up. You’re still trying to win an argument across the dugouts.","I’ll leave them to it, Liam.","It would be rather nice to win both.","Just the match, Matt. That’ll do.","Good. Help me keep everyone fit."]
+const callbacks = {
+  banter: [
+    "I did what you said. I emailed Inter about the friendly.",
+    "Nicky, that was a joke. Who replied?",
+    "And have they offered to buy Juventus yet?",
+    "They’ve offered to take you. I told them no returns.",
+    "Their secretary. He thinks we’re coming on Saturday.",
+  ],
+  yellow: [
+    "Matt, you’re on a yellow. I’ve already filled in half the report.",
+    "Leave it there, Nick. I’ll be good.",
+    "Pencil in a stirring defence of Internazionale.",
+    "Already did. I used the Juventus pen.",
+    "Good. I’d like to see the end of a game with you.",
+  ],
+  eight: [
+    "Eight nil, Matt. Can I put the pen away?",
+    "Go on, Nick. You’ve earned it.",
+    "Juventus would have shut up shop at one.",
+    "You should try that yourself.",
+    "You said that at six. I’ll keep it handy.",
+  ],
+  warning: [
+    "They’ve stopped listening to me. They’re watching you. What happens now?",
+    "I sit down. You run the team.",
+    "I sign a few autographs and retire gracefully.",
+    "You’re one word away from watching through the gate.",
+    "Right. I need you with me for the last few minutes.",
+  ],
+  final: [
+    "We’re eight up. You’re still trying to win an argument across the dugouts.",
+    "I’ll leave them to it, Liam.",
+    "It would be rather nice to win both.",
+    "Just the match, Matt. That’ll do.",
+    "Good. Help me keep everyone fit.",
+  ],
 };
-function nextExchange(i){
- const options=exchanges[i],prev=g.turns[i];
- let key="";
- if(i===23)key=g.cards?"yellow":g.goals===8?"eight":prev!==undefined&&g.nickPrank?"banter":"";
- if(i===24)key=g.cards||g.ref>35||g.cool>0?"warning":g.goals===8?"final":"";
- if(key&&!g.quips["heard"+key]){
-   g.quips["heard"+key]=true;
-   return callbacks[key]
- }
- let n=prev===undefined?Math.floor(Math.random()*options.length):(prev+1+Math.floor(Math.random()*Math.max(1,options.length-1)))%options.length;
- g.turns[i]=n;
- return options[n]
+function nextExchange(i) {
+  const options = exchanges[i],
+    prev = g.turns[i];
+  let key = "";
+  if (i === 23)
+    key = g.cards
+      ? "yellow"
+      : g.goals === 8
+        ? "eight"
+        : prev !== undefined && g.nickPrank
+          ? "banter"
+          : "";
+  if (i === 24)
+    key =
+      g.cards || g.ref > 35 || g.cool > 0
+        ? "warning"
+        : g.goals === 8
+          ? "final"
+          : "";
+  if (key && !g.quips["heard" + key]) {
+    g.quips["heard" + key] = true;
+    return callbacks[key];
+  }
+  let n =
+    prev === undefined
+      ? Math.floor(Math.random() * options.length)
+      : (prev +
+          1 +
+          Math.floor(Math.random() * Math.max(1, options.length - 1))) %
+        options.length;
+  g.turns[i] = n;
+  return options[n];
 }
+
+// Another line for the bench roles with only one inherited exchange.
+for (let [i, turn] of [
+  [
+    8,
+    [
+      "The sun’s right in my eyes. Any chance of a cap?",
+      "I’ll get one from the bag.",
+      "Do ask the linesman. He clearly doesn’t use his eyes.",
+      "He’s just raised his flag at you.",
+      "Thanks. Throw it behind the net.",
+    ],
+  ],
+  [
+    9,
+    [
+      "I’ve a receipt here for twelve black pens.",
+      "Nicky’s doing the minutes.",
+      "And I’ve eleven official complaints left to write.",
+      "I’ll budget for a thirteenth.",
+      "Ask him to keep one for the accounts.",
+    ],
+  ],
+  [
+    10,
+    [
+      "Is that your lot singing my name?",
+      "I’ll tell them to give it a rest.",
+      "I believe they’re asking for an encore.",
+      "They’ll be singing yours on the way out.",
+      "Appreciate that, mate.",
+    ],
+  ],
+  [
+    12,
+    [
+      "Matt, can you see what shape they’re playing?",
+      "Three across the back now.",
+      "From here it looks remarkably like a queue.",
+      "You’ve got their coach turning round again.",
+      "I’ll tell Liam. Keep watching their six.",
+    ],
+  ],
+  [
+    13,
+    [
+      "I need the spare gloves. Who’s got the bag?",
+      "They’re under my seat.",
+      "I lent them to the referee. He’s dropped another one.",
+      "I’m not explaining that to him.",
+      "Got them. Move your loafers.",
+    ],
+  ],
+  [
+    14,
+    [
+      "I need the ice. Now.",
+      "Here, take the whole box.",
+      "Could you spare a cube for the official’s drink?",
+      "You’re on your own if he comes over.",
+      "Thanks. Just a bruise.",
+    ],
+  ],
+  [
+    15,
+    [
+      "Any chance Liam’s looking my way?",
+      "I’ll tell him you’re warm.",
+      "Try looking like a refereeing error. He’ll spot you.",
+      "So will the man behind you.",
+      "Thanks. I’ll be by the flag.",
+    ],
+  ],
+  [
+    16,
+    [
+      "Is he cutting inside every time?",
+      "Aye. Send him down the line.",
+      "He’s cutting in so often he ought to pay rent.",
+      "His bench heard the last bit.",
+      "Good. I’ll show him the outside.",
+    ],
+  ],
+  [
+    17,
+    [
+      "Can you hold my bib a second?",
+      "Of course. Get going.",
+      "Which end do I wave to get a decision?",
+      "They’re waving you back, Matt.",
+      "Thanks. I think I’m on.",
+    ],
+  ],
+  [
+    18,
+    [
+      "How many pairs of gloves did you order?",
+      "Two. Check with the keeper coach.",
+      "Three, if the ref’s going to keep handling the match like this.",
+      "He’s asked you to repeat that.",
+      "Good. I found the second pair.",
+    ],
+  ],
+  [
+    19,
+    [
+      "Liam said I’m on for the six. Did you hear?",
+      "Yes. I’ll get the board.",
+      "Ask the fourth official. He’s still learning the numbers.",
+      "He says he knows what two yellows make.",
+      "Good man. See you after.",
+    ],
+  ],
+  [
+    20,
+    [
+      "Their centre-half keeps pulling shirts.",
+      "Let the captain have a word.",
+      "Invoice him. That’s a bespoke shirt.",
+      "Their bench wants a copy.",
+      "I’ll mention it to him quietly.",
+    ],
+  ],
+  [
+    21,
+    [
+      "Am I marking their captain at corners?",
+      "Yes, stay goal side.",
+      "Absolutely. His autobiography’s longer than his run-up.",
+      "He wants to know if you’ve read it.",
+      "Right. I’ll pick him up.",
+    ],
+  ],
+  [
+    22,
+    [
+      "Can you see their winger from there?",
+      "He’s right by the touchline.",
+      "Only when the referee moves his enormous ego.",
+      "That’s him on his way over.",
+      "Thanks. He keeps drifting behind me.",
+    ],
+  ],
+])
+  exchanges[i].push(turn);
 
 ;
 // A booking freezes the explanation on the referee's report. Justin refers to
@@ -3081,14 +4534,43 @@ function dismiss(straight = false) {
   stage("exit");
 }
 // The manager gets his say before the tunnel. The match clock stays stopped.
-const tunnelStart=6.45;
-function dressingDown(){
- if(g.reason==="trip")return ["I’m pulling my lads out of a fight you started. What were you thinking?","He was rather close, Liam.","You stuck a leg out. Tunnel. Now."];
- if(g.reason==="throw"||g.reason==="kick")return ["You sent a bottle across my technical area!","It was completely empty.","So’s your seat. Get inside."];
- if(g.goals===8||g.reason==="eight")return ["We’re eight up and my bench is watching you. Explain that.","They said we were lucky.","We were. You could’ve gone at two."];
- if(g.reason==="clap")return ["I told you to stop clapping, Matt.","One does appreciate good theatre.","Then buy a ticket. Off you go."];
- if(g.coachClash)return ["Didn’t we just talk about this?","I thought we’d agreed to disagree.","We hadn’t. Go and see Justin."];
- return ["I’m trying to coach a team here. You’ve made this about you.","I was defending the club.","Then let the lads play. Get inside."]
+const tunnelStart = 6.45;
+function dressingDown() {
+  if (g.reason === "trip")
+    return [
+      "I’m pulling my lads out of a fight you started. What were you thinking?",
+      "He was rather close, Liam.",
+      "You stuck a leg out. Tunnel. Now.",
+    ];
+  if (g.reason === "throw" || g.reason === "kick")
+    return [
+      "You sent a bottle across my technical area!",
+      "It was completely empty.",
+      "So’s your seat. Get inside.",
+    ];
+  if (g.goals === 8 || g.reason === "eight")
+    return [
+      "We’re eight up and my bench is watching you. Explain that.",
+      "They said we were lucky.",
+      "We were. You could’ve gone at two.",
+    ];
+  if (g.reason === "clap")
+    return [
+      "I told you to stop clapping, Matt.",
+      "One does appreciate good theatre.",
+      "Then buy a ticket. Off you go.",
+    ];
+  if (g.coachClash)
+    return [
+      "Didn’t we just talk about this?",
+      "I thought we’d agreed to disagree.",
+      "We hadn’t. Go and see Justin.",
+    ];
+  return [
+    "I’m trying to coach a team here. You’ve made this about you.",
+    "I was defending the club.",
+    "Then let the lads play. Get inside.",
+  ];
 }
 function sceneStep(dt) {
   const sc = g.scene,
@@ -3100,9 +4582,21 @@ function sceneStep(dt) {
     caption,
     vocal = false;
   if (id === "exit") {
-    cue=t<1.78?0:t<3.7?3:t<4.96?4:t<tunnelStart?5:1;
-    tag=cue===0?(g.straight?"Straight red":"Second yellow")+" · Sent off":cue===1?"Off down the tunnel":cue===4?"Matthew · Club Secretary":"Liam · Head coach";
-    caption=cue===0?g.cause:cue===1?"Justin Fenech wants a word. Now.":dressingDown()[cue-3];
+    cue = t < 1.78 ? 0 : t < 3.7 ? 3 : t < 4.96 ? 4 : t < tunnelStart ? 5 : 1;
+    tag =
+      cue === 0
+        ? (g.straight ? "Straight red" : "Second yellow") + " · Sent off"
+        : cue === 1
+          ? "Off down the tunnel"
+          : cue === 4
+            ? "Matthew · Club Secretary"
+            : "Liam · Head coach";
+    caption =
+      cue === 0
+        ? g.cause
+        : cue === 1
+          ? "Justin Fenech wants a word. Now."
+          : dressingDown()[cue - 3];
   } else {
     const delay = id === "trip" ? 1.42 : id === "lecture" ? 1.12 : 0.48;
     cue = t < delay ? 0 : t < delay + 2.17 ? 1 : 2;
@@ -3121,7 +4615,8 @@ function sceneStep(dt) {
   }
   if (cue !== sc.cue) {
     sc.cue = cue;
-    $("strip").className=id==="exit"&&(cue===3||cue===5)?"coach":"";
+    $("strip").className =
+      id === "exit" && (cue === 3 || cue === 5) ? "coach" : "";
     $("stripTitle").textContent = tag;
     $("stripText").textContent = caption;
     if (vocal) speak(p.quip);
@@ -3132,7 +4627,7 @@ function sceneStep(dt) {
   }
   draw(g, dt, 0, g.angle);
   if (id === "exit") {
-    if (t >= tunnelStart+4.45) office();
+    if (t >= tunnelStart + 4.45) office();
     return;
   }
   if (t < p.duration) return;
@@ -3343,15 +4838,15 @@ function vignette(c, W, H, amount) {
   c.fillStyle = grad;
   c.fillRect(0, 0, W, H);
 }
-function throughTunnel(c, W, H, t, tunnel,art) {
+function throughTunnel(c, W, H, t, tunnel, art) {
   const u = clamp(t / 4.45, 0, 1);
-  const h = Math.max(H, (W * 9) / 16)*(Look.cfg.cinema?1+u*.095:1),
+  const h = Math.max(H, (W * 9) / 16) * (Look.cfg.cinema ? 1 + u * 0.095 : 1),
     w = (h * 16) / 9;
   c.fillStyle = "#0d0f15";
   c.fillRect(0, 0, W, H);
   if (tunnel.naturalWidth)
     c.drawImage(tunnel, (W - w) * 0.5, (H - h) * 0.5, w, h);
-  art.tunnel(c,w,h,(W-w)*.5,(H-h)*.5,u);
+  art.tunnel(c, w, h, (W - w) * 0.5, (H - h) * 0.5, u);
   let scale = (H * 0.37) / (1 + 3.2 * u),
     x = W * 0.5 + Math.sin(t * 3) * scale * 0.03,
     y = H * 0.47 + scale * 1.11;
@@ -3366,7 +4861,11 @@ function throughTunnel(c, W, H, t, tunnel,art) {
   c.restore();
   c.save();
   c.globalAlpha = 1 - 0.95 * clamp((u - 0.5) * 2, 0, 1);
-  if(Look.cfg.extras){c.shadowBlur=5;c.shadowColor="#ffdca482";c.shadowOffsetX=-2}
+  if (Look.cfg.extras) {
+    c.shadowBlur = 5;
+    c.shadowColor = "#ffdca482";
+    c.shadowOffsetX = -2;
+  }
   Cast.draw(c, x, y, scale, 1, "exit", t * 1.14, Math.PI, 0, 0.06);
   c.restore();
   vignette(c, W, H, 0.85);
@@ -3408,7 +4907,7 @@ function incidentShot(c, W, H, scene) {
   const { id, t } = scene,
     k = Math.min(
       W * (id === "trip" || id === "kick" || id === "throw" ? 0.237 : 0.297),
-      H * 0.293*(Look.cfg.cinema?1+.042*clamp(t/3,0,1):1),
+      H * 0.293 * (Look.cfg.cinema ? 1 + 0.042 * clamp(t / 3, 0, 1) : 1),
     ),
     base = H * (W < H ? 0.645 : 0.783);
   const ramp = (start, end) => clamp((t - start) / (end - start), 0, 1);
@@ -3447,18 +4946,44 @@ function incidentShot(c, W, H, scene) {
   const right = 1.05,
     left = -0.98;
   if (id === "exit") {
-    if(t>=1.78){
-      let matt=t>=3.7&&t<4.96;
-      if(Look.cfg.cinema){
-       let near=Math.min(H*.44,W*.47)*(1+.025*Math.sin((t-1.78)*1.1)),base=H*(W<H?.7:1.01);
-       let a=matt?1:-1;
-       Cast.draw(c,W*.5-a*near*.29,base,near,matt?1:17,"argue",t-1.78,.76*a,0,.032);
-       Cast.draw(c,W*.5+a*near*.72,base+near*.57,near*1.28,matt?17:1,"idle",t,-2.43*a,0,.032)
-      }else{
-       person(1,0,-.58,.04,1.19,matt?"argue":"glare",t-1.78);
-       person(17,0,.59,-.03,-1.2,matt?"idle":"argue",t-1.76)
+    if (t >= 1.78) {
+      let matt = t >= 3.7 && t < 4.96;
+      if (Look.cfg.cinema) {
+        let near =
+            Math.min(H * 0.44, W * 0.47) *
+            (1 + 0.025 * Math.sin((t - 1.78) * 1.1)),
+          base = H * (W < H ? 0.7 : 1.01);
+        let a = matt ? 1 : -1;
+        Cast.draw(
+          c,
+          W * 0.5 - a * near * 0.29,
+          base,
+          near,
+          matt ? 1 : 17,
+          "argue",
+          t - 1.78,
+          0.76 * a,
+          0,
+          0.032,
+        );
+        Cast.draw(
+          c,
+          W * 0.5 + a * near * 0.72,
+          base + near * 0.57,
+          near * 1.28,
+          matt ? 17 : 1,
+          "idle",
+          t,
+          -2.43 * a,
+          0,
+          0.032,
+        );
+      } else {
+        person(1, 0, -0.58, 0.04, 1.19, matt ? "argue" : "glare", t - 1.78);
+        person(17, 0, 0.59, -0.03, -1.2, matt ? "idle" : "argue", t - 1.76);
       }
-      vignette(c,W,H,.62);return
+      vignette(c, W, H, 0.62);
+      return;
     }
     person(1, 0, -0.64, 0, right, t < 1.5 ? "argue" : "glare", t + 0.65);
     const hand = person(8, 3, 0.6, 0.06, left, "card", t);
@@ -3468,7 +4993,7 @@ function incidentShot(c, W, H, scene) {
     const arrival = ease(1.63, 3.05),
       split = ease(4.16, 5.44);
     const passing = -4.67 + 3.09 * t;
-    const runner = knocked ? -0.375 + .87 * ease(1.39, 2.23) : passing;
+    const runner = knocked ? -0.375 + 0.87 * ease(1.39, 2.23) : passing;
     if (t > 1.57) {
       person(
         10,
@@ -3525,7 +5050,11 @@ function incidentShot(c, W, H, scene) {
       0.54 + ease(1.4, 2.2) * 0.3,
       Math.PI / 2,
       knocked ? "tumble" : "run",
-      knocked ? t>4.6?Math.max(.47,1.42-(t-4.6)*.78):t-1.39 : t,
+      knocked
+        ? t > 4.6
+          ? Math.max(0.47, 1.42 - (t - 4.6) * 0.78)
+          : t - 1.39
+        : t,
     );
     if (t > 3.1) {
       let rush = ease(3.1, 4.55);
@@ -3582,14 +5111,23 @@ function incidentShot(c, W, H, scene) {
       c.beginPath();
       c.ellipse(px, base, 0.105 * k, 0.024 * k, 0, 0, Math.PI * 2);
       c.fill();
-      water(c, px, base-k*y,k,Math.min(a*11,Math.PI*4.5));
-      if(Look.cfg.motion&&a>0){
-       c.fillStyle="#c5f2ffb3";
-       for(let i=1;i<=21;i++){
-        const b=(a+i*.061)%.59,dy=y+b*(i%6*.43-4.905*b);
-        if(dy<0||b>a)continue;
-        c.beginPath();c.arc(px+k*(b*((i%7)-4)*.55-.05),base-k*dy,.006*k,0,7);c.fill()
-       }
+      water(c, px, base - k * y, k, Math.min(a * 11, Math.PI * 4.5));
+      if (Look.cfg.motion && a > 0) {
+        c.fillStyle = "#c5f2ffb3";
+        for (let i = 1; i <= 21; i++) {
+          const b = (a + i * 0.061) % 0.59,
+            dy = y + b * ((i % 6) * 0.43 - 4.905 * b);
+          if (dy < 0 || b > a) continue;
+          c.beginPath();
+          c.arc(
+            px + k * (b * ((i % 7) - 4) * 0.55 - 0.05),
+            base - k * dy,
+            0.006 * k,
+            0,
+            7,
+          );
+          c.fill();
+        }
       }
     }
   } else if (id === "lecture") {

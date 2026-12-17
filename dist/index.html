@@ -5,7 +5,7 @@
     content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"
   /><title>Matthew • Stay on the Bench</title>
 
-  <link rel="preload" href="match-9d0d9308e1b3.js" as="script" />
+  <link rel="preload" href="match-876b67c5ea15.js" as="script" />
   <style>
     @font-face {
       font-family: A;
@@ -828,7 +828,7 @@
     .chatting #views,
     .sequence
       :is(.actions, #joy, #line, #event, #stats, #zone, #marker, #views),
-    .hearing #hud {
+    .hearing :is(.actions, #joy, #line, #event, #stats, #zone, #marker, #views, #hud) {
       display: none;
     }
     #strip,
@@ -1233,22 +1233,105 @@
         padding: 6px 10px;
       }
     }
-    .looks{display:grid;grid-template-columns:1fr 1fr;gap:9px 15px}
-    .looks label{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:14px}
-    .looks label:nth-child(-n+5){grid-column:1/-1}
-    .looks select{width:52%;background:#192e4c;color:white;border:1px solid #55708a;border-radius:5px;padding:7px;font-size:15px}
-    .looks input{width:19px;height:19px;accent-color:#ff823b}
-    .looks input[type=range]{width:52%;touch-action:none}
-    #game #pictures{display:none}
-    @media(max-width:395px){.looks{gap:4px}.looks label{font-size:12px}#home nav{gap:3px}#home header{font-size:13px}#home nav button{width:34px;height:34px}}
-    .staffFace,#speaker.nick:before,#speaker.liam:before{background:url(cast/coaches.webp) 0 28%/200% auto no-repeat}
-    .staffFace{width:100%;aspect-ratio:1.6}
-    .staffFace.liam,#speaker.liam:before{background-position:100% 28%}
-    #speaker.nick:before,#speaker.liam:before{content:"";float:left;width:44px;height:44px;border-radius:50%;margin-right:10px;box-shadow:0 0 0 1px #ffffff70}
-    .roster #go{position:sticky;bottom:0;z-index:2;margin-top:12px;box-shadow:0 -8px 18px #0a172c}
-    #strip.coach{border-top-color:#61b1fd}
-    #strip.coach #stripTitle{color:#85c7ff}
-    #strip.coach:before{content:"";width:48px;height:48px;border-radius:50%;float:left;margin-right:12px;background:url(cast/coaches.webp) 100% 30%/200% no-repeat}
+    .looks {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px 15px;
+    }
+    .looks label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 14px;
+    }
+    .looks label:nth-child(-n + 5) {
+      grid-column: 1/-1;
+    }
+    .looks select {
+      width: 52%;
+      background: #192e4c;
+      color: white;
+      border: 1px solid #55708a;
+      border-radius: 5px;
+      padding: 7px;
+      font-size: 15px;
+    }
+    .looks input {
+      width: 19px;
+      height: 19px;
+      accent-color: #ff823b;
+    }
+    .looks input[type="range"] {
+      width: 52%;
+      touch-action: none;
+    }
+    #game #pictures {
+      display: none;
+    }
+    @media (max-width: 395px) {
+      .looks {
+        gap: 4px;
+      }
+      .looks label {
+        font-size: 12px;
+      }
+      #home nav {
+        gap: 3px;
+      }
+      #home header {
+        font-size: 13px;
+      }
+      #home nav button {
+        width: 34px;
+        height: 34px;
+      }
+    }
+    .staffFace,
+    #speaker.nick:before,
+    #speaker.liam:before {
+      background: url(cast/coaches.webp) 0 28%/200% auto no-repeat;
+    }
+    .staffFace {
+      width: 100%;
+      aspect-ratio: 1.6;
+    }
+    .staffFace.liam,
+    #speaker.liam:before {
+      background-position: 100% 28%;
+    }
+    #speaker.nick:before,
+    #speaker.liam:before {
+      content: "";
+      float: left;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      margin-right: 10px;
+      box-shadow: 0 0 0 1px #ffffff70;
+    }
+    .roster #go {
+      position: sticky;
+      bottom: 0;
+      z-index: 2;
+      margin-top: 12px;
+      box-shadow: 0 -8px 18px #0a172c;
+    }
+    #strip.coach {
+      border-top-color: #61b1fd;
+    }
+    #strip.coach #stripTitle {
+      color: #85c7ff;
+    }
+    #strip.coach:before {
+      content: "";
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      float: left;
+      margin-right: 12px;
+      background: url(cast/coaches.webp) 100% 30%/200% no-repeat;
+    }
   </style>
   <body>
     <section id="home">
@@ -1353,7 +1436,13 @@
       </div>
     </section>
     <nav id="nav">
-      <button id="pictures" aria-label="Graphics settings"><svg viewBox="0 0 24 24"><path d="M3 6H8 M12 6H21 M3 17H13 M17 17H21"/><circle cx="10" cy="6" r="2.5"/><circle cx="15" cy="17" r="2.5"/></svg></button>
+      <button id="pictures" aria-label="Graphics settings">
+        <svg viewBox="0 0 24 24">
+          <path d="M3 6H8 M12 6H21 M3 17H13 M17 17H21" />
+          <circle cx="10" cy="6" r="2.5" />
+          <circle cx="15" cy="17" r="2.5" />
+        </svg>
+      </button>
       <button id="pause" hidden aria-label="Pause">
         <svg viewBox="0 0 24 24">
           <path d="M8 5V19M16 5V19" style="stroke-width: 4" />
@@ -1367,6 +1456,6 @@
     </nav>
     <div id="shade" hidden><article id="panel"></article></div>
 
-    <script src="match-9d0d9308e1b3.js"></script>
+    <script src="match-876b67c5ea15.js"></script>
   </body>
 </html>

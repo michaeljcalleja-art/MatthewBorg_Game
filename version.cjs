@@ -3,11 +3,17 @@ const fs = require("node:fs"),
   crypto = require("node:crypto");
 const path = "dist/index.html";
 let js = [
-  "probe","light", "avatars",
-  "grass", "arena","lens","pitch",
+  "probe",
+  "light",
+  "avatars",
+  "grass",
+  "arena",
+  "lens",
+  "pitch",
   "game",
   "touchline",
-  "voices","incidents",
+  "voices",
+  "incidents",
   "camera",
   "staging",
 ]
@@ -30,4 +36,6 @@ page = page
 fs.writeFileSync(path, page);
 fs.writeFileSync("dist/" + file, js);
 
-for(const other of fs.readdirSync("dist"))if(/^match-[a-f0-9]{12}\.js$/.test(other)&&other!==file)fs.unlinkSync("dist/"+other);
+for (const other of fs.readdirSync("dist"))
+  if (/^match-[a-f0-9]{12}\.js$/.test(other) && other !== file)
+    fs.unlinkSync("dist/" + other);

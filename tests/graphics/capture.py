@@ -31,6 +31,8 @@ def browser(p):
     return p.chromium.launch(headless=True,executable_path=shutil.which("chromium") or None,args=['--disable-dev-shm-usage','--disable-gpu'])
 def sheet(paths,out,cols=5):
     w,h=252,142
+    with Image.open(paths[0]) as source:
+        if source.height>source.width:w,h=176,round(176*source.height/source.width)
     dst=Image.new("RGB",(cols*w,((len(paths)+cols-1)//cols)*(h+15)),'#131a24')
     draw=ImageDraw.Draw(dst)
     for i,path in enumerate(paths):

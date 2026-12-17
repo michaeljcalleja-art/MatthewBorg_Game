@@ -6,10 +6,20 @@ Serve **dist** over HTTP. Run `node version.cjs` after editing src/ to refresh t
 
 - WASD, arrows or joystick move Matthew. Shift runs. E stands or offers four seats. G walks to a destination. Steer to cancel a route.
 - The touchline follows a 340 m perimeter. Keep off the playing surface. Stand in the rings to cool down.
-- T talks to the nearest person. While seated, F or Squad opens portraits of all nine reserves, both coaches, the physio and two club officials. Choose a reply with 1 or 2.
+- T talks to the nearest person. F or Squad works seated or standing. Call over any of 54 people, including both starting elevens, all nine home reserves, the match officials and a supporter. Pick 1 or 2 to reply and Enter to return. At the centre seat, T speaks to Nicky.
 - Drag to turn the camera or use Q and R. V or 360° starts an automatic orbit. Press again to reset. Movement follows the view.
 - C claps, B berates. M opens Mischief with the referee’s likely response shown beside each option. Esc pauses.
-- Two yellows or a straight red lead to the tunnel and a meeting in Swieqi. Justin reacts to the offence. Pick an apology or an excuse, then continue through his verdict to the report.
+- Two yellows or a straight red lead to a row with Liam, the tunnel and a meeting in Swieqi. Justin reacts to the offence. Pick an apology or an excuse, then continue through his verdict to the report.
+
+## Match pictures
+
+Use the sliders button on the title screen or Graphics settings while paused. Settings last for the session. Golden hour and ACES are the defaults. Choose weather, quality, attendance and mowing. Gantry camera applies while standing. Use the 360° control to leave that shot temporarily. The TV cuts option toggles the coach reverse angle.
+
+Nicky Farrugia quietly takes the minutes. His Juventus and Inter banter is harmless. Liam, the head coach, wants one voice on the sideline. He intervenes if you distract the team. The voices and exchanges are fictional. Speech uses the device’s British English voice when available.
+
+## Testing
+
+Run `node tests/lint.cjs` after building. The browser suite needs Chromium, Python Playwright and Pillow. From the repository root run `python tests/graphics/controls.py` to try touch and keyboard input through to replay. Run `python tests/graphics/capture.py after/check --bench` to capture all the scenes and measure four quality tiers. The developer harness is served only over loopback. See [measurements and limits](docs/graphics/RESULTS.md), [visual review](docs/graphics/REVIEW.md) and [asset register](THIRD_PARTY_ASSETS.md).
 
 ## Rendering and story
 
@@ -17,7 +27,7 @@ The 90-second comedy game has scripted goals and fictional dialogue. The stadium
 
 Blender converted the source FBX files into textured triangles, skin weights and 30 Hz skeletal poses. The browser deforms the meshes and uses a software depth buffer with smooth lighting. Cropped poses are cached for reuse on phones. The pitch, benches and actors rotate with the camera. Stadium architecture and the tunnel use image backdrops.
 
-The squad binary stores 16 models. Each block begins with two little-endian 32-bit counts for vertices and indices, followed by 11 floats per vertex, 16-bit indices and padding to a four-byte boundary. The motion file holds 3×4 skinning matrices per bone quantised at 1/10000. Clip offsets in plays.json are measured in 16-bit elements.
+The squad binary stores 16 models and officials.bin supplies two more on the same skeleton. Each block begins with two little-endian 32-bit counts for vertices and indices, followed by 11 floats per vertex, 16-bit indices and padding to a four-byte boundary. The motion file holds 3×4 skinning matrices per bone quantised at 1/10000. Clip offsets in plays.json are measured in 16-bit elements.
 
 ## Credits
 

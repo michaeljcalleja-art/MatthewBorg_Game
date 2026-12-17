@@ -1,6 +1,6 @@
 # Image review
 
-Each row lists three weaknesses shared across the named frames or their background plate. Each pass was reviewed against the starting contact sheet and a daylight televised match still kept outside this project. The first renders were temporary. The second renders and the full baseline are archived. Reused stills have the same limitations throughout.
+Each item lists three weaknesses shared across the named frames or their background plate. Each pass was reviewed against the starting contact sheet and a daylight televised match still kept outside this project. The first renders were temporary. The second renders and the full baseline are archived. Reused stills have the same limitations throughout.
 
 Groups in every pass
 
@@ -51,3 +51,12 @@ Groups in every pass
 - Drama — a rigid background, sharp cut into the coach exchange and edge cropping on narrow screens.
 - Exit — static architecture, a very dark interior and the single walking angle.
 - Reduced portrait magnification and focus filtering, kept rain outside the shelter, applied the night falloff to tufts, added roof lights and shifted the referee clear of the player. The shoulder of the foreground listener is intentionally at the edge of the coach shot. 390 × 844, rainy Low and night High test renders were also reviewed.
+
+## 7 · Budget and devices
+- Bench — cloth softness at Low, simplified hair and the cost of building all roster portraits.
+- Field — very small faces at distance, noisy foreground glints and flat back rows.
+- Drama — Low texture detail, chunky distant silhouettes and frame pacing in the brawl.
+- Exit — the dark tail, single view and unavoidable transition to illustrated shots.
+- Kept the detailed meshes a little further away, retained more clusters in the distant face silhouette and reduced the brightest blade strokes. Offscreen field portraits load on scroll. Tested the full interaction route, including the last roster entry, in both phone orientations and with keyboard input. See RESULTS.md for unresolved quality and budget gaps.
+
+A third performance pass cached the static dugout and the slow-moving layers behind the actors, skipped off-camera drainage marks and scaled supporting characters by screen coverage. On the test host this improved High in the brawl from 9.5 to 17.0 fps. The office harness directly enters a hearing without going through the red-card sequence. The control visibility rule now covers both entry paths.
