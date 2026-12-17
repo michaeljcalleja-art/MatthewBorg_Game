@@ -3,7 +3,7 @@
 function officeGPU(canvas, meshes, textures) {
   const gl = canvas.getContext("webgl2", {
     alpha: false,
-    antialias: true,
+    antialias: Look.q > 0,
     depth: true,
     powerPreference: "low-power",
   });
@@ -70,7 +70,13 @@ function officeGPU(canvas, meshes, textures) {
  float visibility(float cosine){
    if(quality==0 || S.x<=0.||S.x>=1.||S.y<=0.||S.y>=1.)return 1.;
    vec3 p=S-vec3(0.,0.,.00039+.00052*(1.-cosine));
+   if(quality==1)return texture(occluders,p);
    vec2 stepSize=vec2(.00138,.00138);
+   if(quality==2){
+     vec2 o=.61*stepSize;
+     return .25*(texture(occluders,p+vec3(o,0.))+texture(occluders,p-vec3(o,0.))
+      +texture(occluders,p+vec3(o.x,-o.y,0.))+texture(occluders,p+vec3(-o.x,o.y,0.)));
+   }
    float v=0.;
    for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)v+=texture(occluders,p+vec3(vec2(float(i),float(j))*stepSize,0.));
    return v/9.;
@@ -96,7 +102,11 @@ function officeGPU(canvas, meshes, textures) {
      float strand=.5+.5*cos(31.4159*braid);
      float edge=min(uv.x,1.-uv.x);
      coverage=smoothstep(.0,.27,edge)*smoothstep(.0,.23,fray-uv.y)*smoothstep(.0,.22,uv.y)*(.68+.39*strand+.29*thread);
-     if(coverage<.14){pixel=vec4(0.);return;}
+     ${
+       gl.getContextAttributes().antialias
+         ? "if(coverage<.14){pixel=vec4(0.);return;}"
+         : "if(coverage<.32)discard;"
+     }
      // Tangent from the ribbon parametrisation, with a broad anisotropic lobe.
      vec3 tangent=dFdy(P)*dFdx(uv.x)-dFdx(P)*dFdy(uv.x);
      float hv=dot(normalize(tangent+vec3(1.e-13)),H);
@@ -230,7 +240,13 @@ function officeGPU(canvas, meshes, textures) {
  float visibility(float cosine){
    if(quality==0 || S.x<=0.||S.x>=1.||S.y<=0.||S.y>=1.)return 1.;
    vec3 p=S-vec3(0.,0.,.00039+.00052*(1.-cosine));
+   if(quality==1)return texture(occluders,p);
    vec2 stepSize=vec2(.00138,.00138);
+   if(quality==2){
+     vec2 o=.61*stepSize;
+     return .25*(texture(occluders,p+vec3(o,0.))+texture(occluders,p-vec3(o,0.))
+      +texture(occluders,p+vec3(o.x,-o.y,0.))+texture(occluders,p+vec3(-o.x,o.y,0.)));
+   }
    float v=0.;
    for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)v+=texture(occluders,p+vec3(vec2(float(i),float(j))*stepSize,0.));
    return v/9.;
@@ -375,7 +391,7 @@ function officeGPU(canvas, meshes, textures) {
     param(gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     if (anisotropic && (i === 0 || i === 5 || i === 1 || i === 4)) {
       const samples = Math.min(
-        8,
+        Look.q === 0 ? 2 : 8,
         gl.getParameter(anisotropic.MAX_TEXTURE_MAX_ANISOTROPY_EXT),
       );
       gl.texParameterf(

@@ -351,6 +351,24 @@ function fitNeck(source) {
       vertices[11 * p + 2] += z * f;
     }
   }
+  // The formal shirt has a raised inner fold above the shared seam.
+  // Leave the seam in place and tuck the nape under that fold. Taper
+  // smoothly into the jaw to preserve the head outline above the collar.
+  if (mixed) {
+    for (const group of corners) {
+      if (!group || fixed.has(group)) continue;
+      const k = group[0] * 11;
+      if (v[k + 4] < 1) continue;
+      const z = vertices[k + 2];
+      const inset =
+        Math.max(0, Math.min(1, (vertices[k + 1] + 0.035) * 55)) *
+        Math.max(0, Math.min(1, (z - 1.551) * 130, (1.589 - z) * 69));
+      for (const p of group) {
+        vertices[11 * p] *= 1 - inset * 0.16;
+        vertices[11 * p + 1] *= 1 - inset * 0.22;
+      }
+    }
+  }
   function blendNormals(normals, stride = 3, offset = 0) {
     for (const seam of smooth) {
       let x = 0,

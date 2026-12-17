@@ -61,9 +61,9 @@ function officePerformance(beat, talking, phase, cheeky, verbal, options) {
               ? "exasperated"
               : "stern");
   const [inner, outer, cheek, smile] = {
-    neutral: [0.2, 0.3, 1.3, 3.8],
+    neutral: [1.65, 0.35, 1.9, 4.7],
     stern: [-3, 0.6, 0, -1.7],
-    angry: [-5.8, 1.8, 1.6, -2.7],
+    angry: [-6.3, 1.9, 1.6, -2.7],
     exasperated: [5.3, 3.6, -1.2, -2.4],
     amused: [1.6, 2.1, 3.9, 6.1],
   }[expression];

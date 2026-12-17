@@ -1,0 +1,19 @@
+{
+  "mediapipe": "0.10.32",
+  "points": 478,
+  "render": {
+    "face_width_px": 183.24,
+    "face_width_to_height": 1.0367,
+    "percent_face_width": {
+      "iris_spacing": 40.508,
+      "eye_width": 19.536,
+      "eye_opening": 5.132,
+      "brow_to_iris": 15.235,
+      "nose_length": 26.625,
+      "nose_width": 22.972,
+      "mouth_width": 33.289,
+      "jaw_width": 81.765,
+      "cheek_width": 99.338
+    }
+  }
+}

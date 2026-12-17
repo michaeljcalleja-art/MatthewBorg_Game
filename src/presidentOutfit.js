@@ -61,9 +61,9 @@ function presidentClothMap(rig) {
           10 * rand() +
           2.1 * marbling[(41 * x + 23 * y) & 4095] +
           2.5 * marbling[(11 * x - 32 * y) & 4095];
-        dst[i] = (191 + l) * contact;
-        dst[i + 1] = (141 + l - finger * 1.5) * contact;
-        dst[i + 2] = (111 + l + finger * 4) * contact;
+        dst[i] = (180 + l) * contact;
+        dst[i + 1] = (130 + l - finger * 1.5) * contact;
+        dst[i + 2] = (103 + l + finger * 4) * contact;
       }
       dst[i + 3] = 255;
     }
@@ -154,7 +154,7 @@ function presidentClothMap(rig) {
   skirt.addColorStop(0, "#96684e");
   skirt.addColorStop(0.38, "#92644a");
   skirt.addColorStop(0.7, "#232124");
-  skirt.addColorStop(1, "#1b1b1d");
+  skirt.addColorStop(1, "#202023");
   c.fillStyle = skirt;
   c.fillRect(0, 945, 190, 75);
   c.restore();
@@ -431,14 +431,14 @@ function presidentOutfit(bind, v, data, tri) {
     );
   });
   // Fold a standing collar around the nape, descending to both leaves.
-  const roll = neckRim.slice(4, 21);
-  const neckline = shirtRim.slice(3, 20);
+  const roll = neckRim.slice(5, 20);
+  const neckline = shirtRim.slice(4, 19);
   patch(4, roll.length - 1, (u, t) => {
     const i = Math.round(u * (roll.length - 1)),
       a = 12 * roll[i],
       b = 12 * neckline[i];
     const blend = t * 1.03;
-    const extra = 0.001 + 0.003 * Math.sin(t * Math.PI);
+    const extra = 0.001 + 0.005 * Math.sin(t * Math.PI);
     weights.push([a, b, b, 1 - blend, blend, 0, extra]);
     output.push(
       0,

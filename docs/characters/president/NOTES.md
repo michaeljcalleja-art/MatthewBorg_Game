@@ -42,7 +42,7 @@ We convert all 478 corresponding points to 2D pixel coordinates, scaling each ax
 
 The compact radial basis solve in src/presidentHead.js uses manually chosen symmetric constraints on the eyes, brow, nose, cheeks, chin, ear and vault. The displacement is evaluated at bind positions before any pose. Skin weights, topology, UV islands and facial bones survive unchanged. The neck tapers into the shirt opening. None of the cast’s other head meshes inherit the field.
 
-The two 2,048² WebP maps are derived locally from the game’s previous UV material. The colour bake registers the lip and underside of the chin, compresses broad contrast and bright spots, softens skin variation and adds dark brown irides, stubble and a greyer chin. The packed tangent slopes (RG) and roughness (B) come from high frequencies and added grain. WebGL decodes to RGBA8 and builds trilinear mips with up to 8× anisotropy when available. They are high quality lossy source files, without runtime block compression. Extra texels improve filtering but cannot restore photographic detail lost in the earlier atlas. There were no painted glasses to remove. Without the source file, photographic projection, source inpainting and direct colour sampling could not be done.
+The two 2,048² WebP maps are derived locally from the game’s previous UV material. The colour bake registers the lip and underside of the chin, compresses broad contrast and bright spots, softens skin variation and adds dark brown irides, stubble and a greyer chin. The packed tangent slopes (RG) and roughness (B) come from high frequencies and added grain. WebGL decodes to RGBA8 and builds trilinear mips with up to 2× anisotropy on Low and up to 8× on the other tiers when available. They are high quality lossy source files, without runtime block compression. Extra texels improve filtering but cannot restore photographic detail lost in the earlier atlas. There were no painted glasses to remove. Without the source file, photographic projection, source inpainting and direct colour sampling could not be done.
 
 ## 3 · Head details, garment and cast
 
@@ -57,10 +57,74 @@ Eight text-driven shapes interpolate over the existing line duration. Bones 8–
 
 The actor shader adds a broad warm terminator, cool fill, neutral key, rear separation, eyelid shading and a corneal glint. The shirt uses a distance-filtered weave and grazing sheen. Depth-map shadows, desk contact factors and a filmic highlight shoulder remain. The room has its own shader so dense hair work does not run on the walls. Low omits shadow mapping, and a software-rendering path keeps simple lighting.
 
-The geometry test checks 80 combinations of five expressions and eight mouth shapes at their intended opening and at full gape. It checks finite coordinates, facial displacement and root attachment on 2,551 beard cards. Maximum root distance from its moving triangle is 0.72 mm (the root starts slightly under the skin). Maximum expression displacement is 18.31 mm. The neck test checks 46 attachment points over 120 seated samples. These tests bound deformation. They do not prove the absence of every possible self-intersection.
+The geometry test checks 80 combinations of five expressions and eight mouth shapes at their intended opening and at full gape. It checks finite coordinates, facial displacement and root attachment on 2,608 beard cards. Maximum root distance from its moving triangle is 0.72 mm (the root starts slightly under the skin). Maximum expression displacement is 19.02 mm. The neck test checks 46 attachment points over 120 seated samples. These tests bound deformation. They do not prove the absence of every possible self-intersection.
 
 ## 5 · Framing and clarity
 
 The speaker camera has one eye position and an 85 mm focal length on the 24 mm gate at default zoom. It adjusts the crop and sensor shift to available space. The framing gives dialogue and tool controls their original space. The hearing observes container, window and orientation changes. WebGL speaker view uses device DPR up to 2 on Low and 3 on other tiers, with a UHD pixel ceiling. The CPU path caps speaker view at 2.1 megapixels. A single slow shader compilation no longer triggers immediate software fallback.
 
 The optical-axis sphere in tests/graphics/office_projection.py measured 319 × 319 on desktop and 346 × 346 in both phone orientations and after rotating back. At DPR 3 the visible portrait canvas is 1,170 × 1,692 above the replies. Across 2,890 projected vertices the largest coordinate change after removing crop and scale was 0.000000051 of the short edge. This checks camera geometry independently of device speed and antialiasing. [Projection measurements](after/projection.json)
+
+## 6 · Portrait review
+
+[Development portraits](after/iterations.jpg) are chronological, left to right across the first row and then the second. These are local renders of the game rig. The orange background and square crop approximate the photo. The actor is seated with his arms in the office animation. The reference shows him standing. I compared the visible frontal photo by eye between passes. The detector was a separate check on the rendered face.
+
+| Starting frame | Five differences from the supplied image | Changes in the next pass |
+|---|---|---|
+| 1 | Narrow cheeks, sharp jaw, pale eyes, hard highlights, misplaced lower lip | Expanded the cheek and jaw landmarks, darkened the irises, reduced the strongest baked light and registered the lower lip in the UV map. |
+| 2 | Exposed hairline, flat beard edge, heavy frames, narrow arms, printed collar | Added a volumetric fringe, face-bound beard locks and dark metal frames with pads. Filled out the upper arms and built separate collar leaves. |
+| 3 | Thick fringe clumps, bright white beard flecks, blocky moustache, square beard bottom, long sharp sideburns | Swept the locks, muted the grey range, shortened upper-lip fibres, increased beard density and varied the jaw and sideburn taper. |
+| 4 | Exposed scalp, thin area under the lip, pale chin, tall neck opening, broad shield | Filled under the fringe, brought the beard further under the lip, adjusted the chin colour, revised the inner V and narrowed the shield. |
+| 5 | Slit at the rear collar, loose collar tips, oversized buttons, thick sleeve edge, shield too high | Added a nape roll, reshaped the leaves, reduced and darkened the buttons, reworked the sleeve band and fixed the shield to new chest coordinates. |
+| 6 | Stern resting mouth, heavy eyelids, fixed gaze, orange highlights, uneven chin light | Raised the corners of the relaxed mouth, tuned eyelid and cheek movement, added small gaze shifts and used separate key, fill and edge lighting. |
+| 7 | Wide eye spacing, wide mouth, broad nose base, short chin, pale forearms | Brought the eye and frame centres inwards, pulled the lip corners closer, refined the nostril constraints, deepened the chin and darkened the arm material. |
+
+Profile review also exposed a triangular black mark on either side of the neck. Two sloping edges of the original UV island crossed the black margin. I extended the skin and relief padding, checked the new profiles and added a regression check on both margins. The final pass also softened the density change on the cheeks and varied the direction of the fringe.
+
+Matthew’s close-up revealed a separate problem. His neck and the shirt were joined at the seam, but the nape bulged through the raised white fold above it. I inset the skin behind that fold while leaving the seam fixed. Three pairs of skin and cloth vertices now have a minimum 2 mm radial clearance check in the bind pose. [Desktop detail before and after the last collar adjustment](after/collar.jpg) shows the back of Matthew’s neck on the right of the shot.
+
+### Measurement and open work
+
+[MediaPipe recorded 478 points](after/render-measurements.json) on the final 800 × 800 portrait. Detected face width was 183.24 pixels, eye spacing was 40.51% of that width and mouth width was 33.29%. **Mean aligned photo error is unavailable.** The original file was absent, so the under-5% target remains unverified. These single-image measurements do not measure identity or resemblance. The manual dimensions in section 1 use different landmarks from the detector, especially for the eye and forehead.
+
+Compared with the displayed photo, the game still shows more distinct locks at the fringe, a higher-contrast beard outline, stronger eye creases, less fullness under the chin and more angular hands and elbows. The eyes and brow are more symmetrical. The light, skin, profile, cloth behavior, rear hair and hand poses are estimates. The cheek and beard boundary, thin collar tips and fingertips can look angular at close range. Some strands overlap the lip and collar edges can meet the chest when the head moves. The tests below cannot rule out every intersection at every camera angle. There is no paired detector fit, original photo projection, measured skin reflectance or scanned side view. No photos or renderings were sent to an external analysis service.
+
+### Runtime checks
+
+* Desktop and emulated phone office captures use the same event, pose and capture time as the baseline. The lens, camera location and crop were revised in phase 5. [Projection results](after/projection.json) compare aspect and shape, independent of edge antialiasing and the amount of the room in view. Shadow filtering and maximum backing size vary with tier. Low uses cutouts without multisampling and Medium uses fewer shadow taps than High.
+* The studio renders the production actor, shader and maps on a simple warm backdrop. The [jaw sheet](after/jaw.jpg) overrides opening even for the closed-mouth pose. The [combination sheet](after/combined.jpg) shows all 40 expression and speech pairs under that override. The geometry test also checks each pair with its authored opening.
+* Chromium controls passed from kick-off to replay at 390 × 844, 1440 × 900 and 844 × 390. The separate CPU fallback test covered animated poses, orbit, resizing, interaction with the card and the second-yellow ending. The shared cast checks covered 806 collar edges across 18 rigs and 480 seated poses. These checks cover alignment and seating, not every finger, accessory and pose on each actor.
+* No dialogue, saves, control bindings, UI text or game outcomes were edited. No new likeness was fitted to the other rigs.
+
+### Office timing
+
+The [timing samples](after/timing.txt) are from Chromium 156.0.8078.79 on Linux, AMD EPYC 9V74, four-core quota, software WebGL with GPU hardware disabled. Each row uses a 1920 × 1080 viewport, two warm-ups and five timed frames. A single-pixel readback forces completion before the clock stops. The benchmark includes submission and synchronization. It is intentionally much slower than frame submission alone. Timing was taken before the final neck padding, strand-width and collar refinements. A separate alternating-frame trial of drawing the actors before the room gave inconsistent results, so the existing drawing order was retained.
+
+| Tier | Baseline canvas | New canvas | Baseline frames/s | New frames/s |
+|---|---|---|---:|---:|
+| Low | 1139 × 641 | 1920 × 1080 | 1.3 | 1.2 |
+| Medium | 1622 × 912 | 1920 × 1080 | 0.7 | 0.9 |
+| High | 1920 × 1080 | 1920 × 1080 | 0.6 | 0.8 |
+| Ultra | 1920 × 1080 | 1920 × 1080 | 0.5 | 0.7 |
+
+Low now draws 2.84 times as many pixels and was slightly slower in this sample. Short runs on a shared host are noisy. There was other browser activity during the baseline. This test cannot establish frame-rate parity on every tier. The 60 fps laptop and 30 fps phone targets need a real GPU and a physical phone. iPhone Safari has not been tested.
+
+### Reproduce
+
+Run from the root of the branch. The scripts use an ephemeral loopback server and the built game. To capture the baseline, export the dist directory from a605931 to a private scratch directory and give its path to the `before` command with `--dist`. The timing script accepts that same directory as a positional argument. The local landmark setup is in section 1.
+
+```sh
+node version.cjs
+node tests/lint.cjs
+node tests/game.cjs
+node tests/stadium/spec.cjs
+node tests/graphics/necks.cjs
+node tests/graphics/seating.cjs
+node tests/characters/geometry.cjs
+python tests/characters/studio.py
+python tests/characters/president.py after
+python tests/graphics/office_projection.py --out docs/characters/president/after/projection.json
+python tests/graphics/office.py
+python tests/graphics/controls.py
+python tests/characters/timing.py
+```

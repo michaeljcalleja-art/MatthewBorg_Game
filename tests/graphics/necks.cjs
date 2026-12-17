@@ -21,10 +21,18 @@ function normal(v, a, b, c) {
 }
 let count = 0,
   edges = 0;
-function check(vertices, indices) {
+function check(vertices, indices, suit) {
   const source = vertices.slice();
   const { vertices: v, blendNormals } = fit({ vertices, indices });
   assert.deepEqual(vertices, source);
+  if (suit) {
+    // At the nape, the folded white collar sits above the shared seam.
+    // These are paired skin and inner shirt landmarks on the m021 suit.
+    for (const [skin, shirt] of [[2838, 535], [2848, 537], [2849, 539]]) {
+      const radius = (i) => Math.hypot(v[11 * i], v[11 * i + 1]);
+      assert(radius(skin) + 0.002 < radius(shirt), "Nape pierces the collar");
+    }
+  }
   const seams = [new Map(), new Map()];
   for (let i = 0; i < indices.length; i += 3) {
     const tri = indices.subarray(i, i + 3);
@@ -86,6 +94,7 @@ for (const [file, n] of [
     check(
       new Float32Array(bytes.buffer, o + 8, a * 11),
       new Uint16Array(bytes.buffer, o + 8 + a * 44, b),
+      file === "squad" && i === 1,
     );
     o = (o + 8 + a * 44 + b * 2 + 3) & ~3;
   }

@@ -847,6 +847,24 @@ function fitNeck(source) {
       vertices[11 * p + 2] += z * f;
     }
   }
+  // The formal shirt has a raised inner fold above the shared seam.
+  // Leave the seam in place and tuck the nape under that fold. Taper
+  // smoothly into the jaw to preserve the head outline above the collar.
+  if (mixed) {
+    for (const group of corners) {
+      if (!group || fixed.has(group)) continue;
+      const k = group[0] * 11;
+      if (v[k + 4] < 1) continue;
+      const z = vertices[k + 2];
+      const inset =
+        Math.max(0, Math.min(1, (vertices[k + 1] + 0.035) * 55)) *
+        Math.max(0, Math.min(1, (z - 1.551) * 130, (1.589 - z) * 69));
+      for (const p of group) {
+        vertices[11 * p] *= 1 - inset * 0.16;
+        vertices[11 * p + 1] *= 1 - inset * 0.22;
+      }
+    }
+  }
   function blendNormals(normals, stride = 3, offset = 0) {
     for (const seam of smooth) {
       let x = 0,
@@ -3190,22 +3208,22 @@ function fitPresident(bind, v) {
     // Bridge, nose tip, outer nostrils, lips, mouth corners
     [0, -133, 1677, 0, 0, 0],
     [0, -149, 1654, 0, -1, -1],
-    [16, -133, 1642, 1.3, -1, 0],
-    [0, -133, 1615, 0, -2, -1.5],
-    [27, -120, 1614, -1.1, -3, 1.4],
+    [16, -133, 1642, -0.2, -1, 0],
+    [0, -133, 1615, 0, -2, -3.2],
+    [27, -120, 1614, -3.4, -3, 0.6],
     // Orbit, brows, cheeks and ear
-    [34, -111, 1686, -1, -2, 0],
-    [36, -111, 1708, 0, -0.8, 1],
+    [34, -111, 1686, -2.6, -2, 0],
+    [36, -111, 1708, -1.6, -0.8, -0.6],
     [58, -92, 1635, 8, -9, 2],
     [64, -65, 1662, 7, -4, 0],
     [89, -4, 1676, -3, 0, 0],
     [67, -33, 1620, 6, -3, -3],
     // Jaw, mandibular angle, chin, throat
-    [49, -85, 1599, 9, -9, -8],
+    [49, -85, 1599, 9, -9, -9.5],
     [56, -60, 1596, 9, -6, -10],
-    [33, -103, 1582, 8, -12, -15],
-    [0, -127, 1582, 0, -8, -19],
-    [0, -107, 1568, 0, -9, -23],
+    [33, -103, 1582, 8, -12, -18],
+    [0, -127, 1582, 0, -8, -24],
+    [0, -107, 1568, 0, -9, -27],
     [0, -75, 1563, 0, -6, -12],
     [58, -23, 1550, 5, -2, 0],
     // Forehead, cranium
@@ -3279,7 +3297,7 @@ function presidentDetails() {
   const metal = 0x251e1a;
   for (const side of [-1, 1]) {
     const centre = vertex(
-      [0.0325 * side, -0.132, 1.685],
+      [0.0313 * side, -0.132, 1.685],
       [side * 0.14, -1, 0],
       0xffffff,
       14,
@@ -3289,8 +3307,8 @@ function presidentDetails() {
       const a = (tau * i) / 36;
       const x =
         side *
-        (0.0325 +
-          0.0245 * Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** 0.45);
+        (0.0313 +
+          0.024 * Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** 0.45);
       const z =
         1.6845 + 0.014 * Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** 0.52;
       const point = [
@@ -3308,7 +3326,7 @@ function presidentDetails() {
     }
     round(side * 0.009, -0.13, 1.679, 0.002, 0.0058, 0.004, 0x806552, 15, 8);
     const arm = [
-      [0.056, -0.124, 1.691],
+      [0.055, -0.124, 1.691],
       [0.063, -0.118, 1.691],
       [0.073, -0.079, 1.69],
       [0.081, -0.029, 1.685],
@@ -3362,7 +3380,7 @@ function presidentDetails() {
     const point = [
       (0.086 + d) * s * a - 0.003 * (1 - a),
       -0.017 - (0.109 + d) * c * a,
-      1.71 + (0.106 + d) * b + 0.004 * s * a,
+      1.709 + (0.104 + d) * b + 0.004 * s * a,
     ];
     return [point, unit([s * a, -c * a, b])];
   }
@@ -3385,8 +3403,8 @@ function presidentDetails() {
         n,
         0x261e19,
         1,
-        0.098 + 0.061 * Math.sin(u),
-        0.044 + (0.102 * i) / 19,
+        0.135 + 0.05 * Math.sin(u),
+        0.072 + (0.102 * i) / 19,
       );
       if (i && j) indices.push(k - 62, k - 61, k, k - 62, k, k - 1);
     }
@@ -3398,10 +3416,10 @@ function presidentDetails() {
         limit = edge(u),
         fringe = Math.max(0, Math.cos(u)) ** 6;
       const stop =
-        limit * (1 - 0.18 * layer) + 0.175 * (rnd() - 0.5) + 0.085 * fringe;
+        limit * (1 - 0.18 * layer) + 0.175 * (rnd() - 0.5) + 0.012 * fringe;
       const start = Math.max(-0.15, stop - 0.49 - rnd() * 0.44);
       const w = 0.043 + rnd() * 0.045,
-        bend = (rnd() - 0.46) * 0.26 + fringe * 0.55;
+        bend = (rnd() - 0.46) * 0.26 + fringe * 0.71;
       const col = [
         0x30231c, 0x382a23, 0x241914, 0x251c19, 0x483831, 0x352921, 0x211a16,
       ][Math.floor(rnd() * 7)];
@@ -3411,7 +3429,7 @@ function presidentDetails() {
         const phi = start + (stop - start) * t;
         const wave = Math.sin(t * Math.PI);
         const theta =
-          u + bend * (t - 1) + 0.055 * Math.sin(t * 5 + curl) * wave;
+          u + bend * (t - 1) + 0.072 * Math.sin(t * 5 + curl) * wave;
         const thick =
           0.005 +
           0.005 * wave +
@@ -3466,12 +3484,12 @@ function presidentWhiskers(bind, tri) {
         h = Math.abs(x);
       if (y > -0.027 || v > 0.535 || v < 0.327 || z < 1.536 || u > 0.225)
         continue;
-      const lip = h < 0.033 && z > 1.615 && z < 1.636 - h * 0.18 && y < -0.12;
+      const lip = h < 0.031 && z > 1.613 && z < 1.636 - h * 0.18 && y < -0.12;
       if (
         !lip &&
         (z > 1.603 + Math.max(0, h - 0.018) * 0.8 + 0.012 * random() ||
           (z < 1.578 && y > -0.101 + 0.44 * h) ||
-          (h < 0.03 && z > 1.602))
+          (h < 0.026 && z > 1.599))
       )
         continue;
       const chin = h < 0.039 && z < 1.59;
@@ -3482,7 +3500,7 @@ function presidentWhiskers(bind, tri) {
           : [0x2d221e, 0x43332a, 0x352826, 0x251d1a]
       )[Math.floor(4 * random())];
       const len = lip ? 0.004 + random() * 0.005 : 0.008 + random() * 0.008;
-      const width = lip ? 0.0012 : 0.0008 + random() * 0.00125;
+      const width = lip ? 0.0012 : 0.00068 + random() * 0.00109;
       const lean = lip ? x * 0.19 : (random() - 0.5) * 0.007 - x * 0.067;
       roots.push([
         tri[i] * 12,
@@ -3522,7 +3540,7 @@ function presidentWhiskers(bind, tri) {
         for (let e = -1; e <= 1; e += 2) {
           const w =
             e * width * (0.66 + 0.37 * Math.sin(t * 3.14) - 0.54 * t * t) +
-            Math.sin(j) * 0.0013 * (s === 1);
+            Math.sin(j) * 0.00098 * (s === 1);
           const arr = out.data;
           arr[p] = X + lift * nx + dx * w + right[0] * lean * t;
           arr[p + 1] = Y + lift * ny - len * t * 0.72 + right[1] * lean * t;
@@ -3602,9 +3620,9 @@ function presidentClothMap(rig) {
           10 * rand() +
           2.1 * marbling[(41 * x + 23 * y) & 4095] +
           2.5 * marbling[(11 * x - 32 * y) & 4095];
-        dst[i] = (191 + l) * contact;
-        dst[i + 1] = (141 + l - finger * 1.5) * contact;
-        dst[i + 2] = (111 + l + finger * 4) * contact;
+        dst[i] = (180 + l) * contact;
+        dst[i + 1] = (130 + l - finger * 1.5) * contact;
+        dst[i + 2] = (103 + l + finger * 4) * contact;
       }
       dst[i + 3] = 255;
     }
@@ -3695,7 +3713,7 @@ function presidentClothMap(rig) {
   skirt.addColorStop(0, "#96684e");
   skirt.addColorStop(0.38, "#92644a");
   skirt.addColorStop(0.7, "#232124");
-  skirt.addColorStop(1, "#1b1b1d");
+  skirt.addColorStop(1, "#202023");
   c.fillStyle = skirt;
   c.fillRect(0, 945, 190, 75);
   c.restore();
@@ -3972,14 +3990,14 @@ function presidentOutfit(bind, v, data, tri) {
     );
   });
   // Fold a standing collar around the nape, descending to both leaves.
-  const roll = neckRim.slice(4, 21);
-  const neckline = shirtRim.slice(3, 20);
+  const roll = neckRim.slice(5, 20);
+  const neckline = shirtRim.slice(4, 19);
   patch(4, roll.length - 1, (u, t) => {
     const i = Math.round(u * (roll.length - 1)),
       a = 12 * roll[i],
       b = 12 * neckline[i];
     const blend = t * 1.03;
-    const extra = 0.001 + 0.003 * Math.sin(t * Math.PI);
+    const extra = 0.001 + 0.005 * Math.sin(t * Math.PI);
     weights.push([a, b, b, 1 - blend, blend, 0, extra]);
     output.push(
       0,
@@ -4205,9 +4223,9 @@ function officePerformance(beat, talking, phase, cheeky, verbal, options) {
               ? "exasperated"
               : "stern");
   const [inner, outer, cheek, smile] = {
-    neutral: [0.2, 0.3, 1.3, 3.8],
+    neutral: [1.65, 0.35, 1.9, 4.7],
     stern: [-3, 0.6, 0, -1.7],
-    angry: [-5.8, 1.8, 1.6, -2.7],
+    angry: [-6.3, 1.9, 1.6, -2.7],
     exasperated: [5.3, 3.6, -1.2, -2.4],
     amused: [1.6, 2.1, 3.9, 6.1],
   }[expression];
@@ -4681,7 +4699,7 @@ function officeClothes(rig) {
 function officeGPU(canvas, meshes, textures) {
   const gl = canvas.getContext("webgl2", {
     alpha: false,
-    antialias: true,
+    antialias: Look.q > 0,
     depth: true,
     powerPreference: "low-power",
   });
@@ -4748,7 +4766,13 @@ function officeGPU(canvas, meshes, textures) {
  float visibility(float cosine){
    if(quality==0 || S.x<=0.||S.x>=1.||S.y<=0.||S.y>=1.)return 1.;
    vec3 p=S-vec3(0.,0.,.00039+.00052*(1.-cosine));
+   if(quality==1)return texture(occluders,p);
    vec2 stepSize=vec2(.00138,.00138);
+   if(quality==2){
+     vec2 o=.61*stepSize;
+     return .25*(texture(occluders,p+vec3(o,0.))+texture(occluders,p-vec3(o,0.))
+      +texture(occluders,p+vec3(o.x,-o.y,0.))+texture(occluders,p+vec3(-o.x,o.y,0.)));
+   }
    float v=0.;
    for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)v+=texture(occluders,p+vec3(vec2(float(i),float(j))*stepSize,0.));
    return v/9.;
@@ -4774,7 +4798,11 @@ function officeGPU(canvas, meshes, textures) {
      float strand=.5+.5*cos(31.4159*braid);
      float edge=min(uv.x,1.-uv.x);
      coverage=smoothstep(.0,.27,edge)*smoothstep(.0,.23,fray-uv.y)*smoothstep(.0,.22,uv.y)*(.68+.39*strand+.29*thread);
-     if(coverage<.14){pixel=vec4(0.);return;}
+     ${
+       gl.getContextAttributes().antialias
+         ? "if(coverage<.14){pixel=vec4(0.);return;}"
+         : "if(coverage<.32)discard;"
+     }
      // Tangent from the ribbon parametrisation, with a broad anisotropic lobe.
      vec3 tangent=dFdy(P)*dFdx(uv.x)-dFdx(P)*dFdy(uv.x);
      float hv=dot(normalize(tangent+vec3(1.e-13)),H);
@@ -4908,7 +4936,13 @@ function officeGPU(canvas, meshes, textures) {
  float visibility(float cosine){
    if(quality==0 || S.x<=0.||S.x>=1.||S.y<=0.||S.y>=1.)return 1.;
    vec3 p=S-vec3(0.,0.,.00039+.00052*(1.-cosine));
+   if(quality==1)return texture(occluders,p);
    vec2 stepSize=vec2(.00138,.00138);
+   if(quality==2){
+     vec2 o=.61*stepSize;
+     return .25*(texture(occluders,p+vec3(o,0.))+texture(occluders,p-vec3(o,0.))
+      +texture(occluders,p+vec3(o.x,-o.y,0.))+texture(occluders,p+vec3(-o.x,o.y,0.)));
+   }
    float v=0.;
    for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)v+=texture(occluders,p+vec3(vec2(float(i),float(j))*stepSize,0.));
    return v/9.;
@@ -5053,7 +5087,7 @@ function officeGPU(canvas, meshes, textures) {
     param(gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     if (anisotropic && (i === 0 || i === 5 || i === 1 || i === 4)) {
       const samples = Math.min(
-        8,
+        Look.q === 0 ? 2 : 8,
         gl.getParameter(anisotropic.MAX_TEXTURE_MAX_ANISOTROPY_EXT),
       );
       gl.texParameterf(

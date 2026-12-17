@@ -10,6 +10,17 @@ cli.add_argument('--dist',type=Path)
 cli.add_argument('--dump',type=Path)
 args=cli.parse_args()
 if args.dist:capture.dist=args.dist.resolve()
+if args.stage == 'after':
+    from PIL import Image
+    atlas = capture.dist / 'cast'
+    with Image.open(atlas / 'president-relief.webp') as relief:
+        assert relief.size == (2048, 2048)
+    with Image.open(atlas / 'president.webp') as face:
+        assert face.size == (2048, 2048)
+        # Both sides of the neck cross an old black gutter when turning.
+        for x in (488, 1560):
+            red = face.crop((x-8,1159,x+9,1183)).getchannel("R")
+            assert red.getextrema()[0] > 115, f"Empty neck UVs at {x}"
 dest=root/args.stage
 dest.mkdir(parents=True,exist_ok=True)
 http=capture.server()
