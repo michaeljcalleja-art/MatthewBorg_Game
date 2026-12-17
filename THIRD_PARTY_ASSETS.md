@@ -39,4 +39,4 @@ The President update reworks the existing game atlas and MIT rig documented abov
 
 ### Matthew · main-character-likeness
 
-The fitted mesh, procedural hair and frames, cloth alterations, colour, stubble and relief were made locally from the game’s existing Microsoft Rocketbox m008 and m021 derivatives (CC0, original sources and retrieval dates above). The cover and review sheets use the game render. No new third-party photo or model was acquired. Offline measurements reuse the President review’s Apache-2.0 MediaPipe Face Landmarker release and checksum. Neither detector nor reference files ship in the game.
+The fitted mesh, procedural hair and frames, cloth alterations, colour, stubble and relief were made locally from the game’s existing Microsoft Rocketbox m008 and m021 derivatives (MIT, original sources and retrieval dates above). The cover and review sheets use the game render. No new third-party photo or model was acquired. Offline measurements reuse the President review’s Apache-2.0 MediaPipe Face Landmarker release and checksum. Neither detector nor reference files ship in the game.

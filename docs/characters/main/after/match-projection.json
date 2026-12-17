@@ -1,0 +1,402 @@
+[
+  {
+    "shot": "bench",
+    "css": [
+      1920,
+      1080
+    ],
+    "backing": [
+      1920,
+      1080
+    ],
+    "diameterCSS": [
+      110.56909431124888,
+      110.56909431124888
+    ],
+    "sphere": [
+      110,
+      111
+    ],
+    "diameter": 110.56909431124882,
+    "distance": 7.012499999999999,
+    "focal": 84.99999999999999,
+    "aspectError": 0,
+    "dpr": 1,
+    "maxPoseDriftMetres": 0.0
+  },
+  {
+    "shot": "portrait",
+    "css": [
+      1920,
+      1080
+    ],
+    "backing": [
+      1920,
+      1080
+    ],
+    "diameterCSS": [
+      134.46796545500214,
+      134.46796545500206
+    ],
+    "sphere": [
+      134,
+      135
+    ],
+    "diameter": 134.46796545500214,
+    "distance": 4.604166666666667,
+    "focal": 85,
+    "aspectError": 0,
+    "dpr": 1,
+    "maxPoseDriftMetres": 0.0
+  },
+  {
+    "shot": "dialogue",
+    "css": [
+      1920,
+      1080
+    ],
+    "backing": [
+      1920,
+      1080
+    ],
+    "diameterCSS": [
+      105.90325899531955,
+      105.90325899531966
+    ],
+    "sphere": [
+      106,
+      106
+    ],
+    "diameter": 105.90325899531958,
+    "distance": 7.366666666666666,
+    "focal": 84.99999999999999,
+    "aspectError": 0,
+    "dpr": 1,
+    "maxPoseDriftMetres": 0.0
+  },
+  {
+    "shot": "coach",
+    "css": [
+      1920,
+      1080
+    ],
+    "backing": [
+      1920,
+      1080
+    ],
+    "diameterCSS": [
+      131.35313901146222,
+      131.35313901146213
+    ],
+    "sphere": [
+      132,
+      132
+    ],
+    "diameter": 131.3531390114622,
+    "distance": 5.1,
+    "focal": 85,
+    "aspectError": 0,
+    "dpr": 1,
+    "maxPoseDriftMetres": 0.0
+  },
+  {
+    "shot": "bench",
+    "css": [
+      390,
+      844
+    ],
+    "backing": [
+      1170,
+      2532
+    ],
+    "diameterCSS": [
+      49.73627719018542,
+      49.73627719018545
+    ],
+    "sphere": [
+      150,
+      149
+    ],
+    "diameter": 149.20883157055619,
+    "distance": 7.012499999999999,
+    "focal": 84.99999999999999,
+    "aspectError": 0,
+    "dpr": 3,
+    "maxPoseDriftMetres": 2.8073529653727114e-07
+  },
+  {
+    "shot": "portrait",
+    "css": [
+      390,
+      844
+    ],
+    "backing": [
+      1170,
+      2532
+    ],
+    "diameterCSS": [
+      75.3142572956588,
+      75.3142572956587
+    ],
+    "sphere": [
+      226,
+      226
+    ],
+    "diameter": 225.94277188697637,
+    "distance": 4.604166666666667,
+    "focal": 85,
+    "aspectError": 0,
+    "dpr": 3,
+    "maxPoseDriftMetres": 2.947085466498134e-07
+  },
+  {
+    "shot": "dialogue",
+    "css": [
+      390,
+      844
+    ],
+    "backing": [
+      1170,
+      2532
+    ],
+    "diameterCSS": [
+      47.55586759720742,
+      47.555867597207445
+    ],
+    "sphere": [
+      143,
+      142
+    ],
+    "diameter": 142.66760279162224,
+    "distance": 7.366666666666666,
+    "focal": 84.99999999999999,
+    "aspectError": 0,
+    "dpr": 3,
+    "maxPoseDriftMetres": 1.6348702560481376e-07
+  },
+  {
+    "shot": "coach",
+    "css": [
+      390,
+      844
+    ],
+    "backing": [
+      1170,
+      2532
+    ],
+    "diameterCSS": [
+      68.6265809019696,
+      68.6265809019696
+    ],
+    "sphere": [
+      206,
+      206
+    ],
+    "diameter": 205.87974270590888,
+    "distance": 5.1,
+    "focal": 85,
+    "aspectError": 0,
+    "dpr": 3,
+    "maxPoseDriftMetres": 1.9816609175826727e-07
+  },
+  {
+    "shot": "bench",
+    "css": [
+      844,
+      390
+    ],
+    "backing": [
+      2532,
+      1170
+    ],
+    "diameterCSS": [
+      39.92772850128433,
+      39.92772850128433
+    ],
+    "sphere": [
+      120,
+      120
+    ],
+    "diameter": 119.7831855038529,
+    "distance": 7.012499999999999,
+    "focal": 84.99999999999999,
+    "aspectError": 0,
+    "dpr": 3,
+    "maxPoseDriftMetres": 3.082583646119019e-07
+  },
+  {
+    "shot": "portrait",
+    "css": [
+      844,
+      390
+    ],
+    "backing": [
+      2532,
+      1170
+    ],
+    "diameterCSS": [
+      48.55787641430633,
+      48.55787641430629
+    ],
+    "sphere": [
+      146,
+      146
+    ],
+    "diameter": 145.673629242919,
+    "distance": 4.604166666666667,
+    "focal": 85,
+    "aspectError": 0,
+    "dpr": 3,
+    "maxPoseDriftMetres": 3.074115013657064e-07
+  },
+  {
+    "shot": "dialogue",
+    "css": [
+      844,
+      390
+    ],
+    "backing": [
+      2532,
+      1170
+    ],
+    "diameterCSS": [
+      38.24284352608763,
+      38.24284352608767
+    ],
+    "sphere": [
+      115,
+      115
+    ],
+    "diameter": 114.72853057826282,
+    "distance": 7.366666666666666,
+    "focal": 84.99999999999999,
+    "aspectError": 0,
+    "dpr": 3,
+    "maxPoseDriftMetres": 2.3119377354913206e-07
+  },
+  {
+    "shot": "coach",
+    "css": [
+      844,
+      390
+    ],
+    "backing": [
+      2532,
+      1170
+    ],
+    "diameterCSS": [
+      47.43307797636134,
+      47.43307797636131
+    ],
+    "sphere": [
+      143,
+      143
+    ],
+    "diameter": 142.29923392908404,
+    "distance": 5.1,
+    "focal": 85,
+    "aspectError": 0,
+    "dpr": 3,
+    "maxPoseDriftMetres": 2.375452508585063e-07
+  },
+  {
+    "shot": "bench",
+    "css": [
+      390,
+      844
+    ],
+    "backing": [
+      1170,
+      2532
+    ],
+    "diameterCSS": [
+      49.73627719018542,
+      49.73627719018545
+    ],
+    "sphere": [
+      150,
+      149
+    ],
+    "diameter": 149.20883157055619,
+    "distance": 7.012499999999999,
+    "focal": 84.99999999999999,
+    "aspectError": 0,
+    "dpr": 3,
+    "maxPoseDriftMetres": 2.8073529653727114e-07
+  },
+  {
+    "shot": "portrait",
+    "css": [
+      390,
+      844
+    ],
+    "backing": [
+      1170,
+      2532
+    ],
+    "diameterCSS": [
+      75.3142572956588,
+      75.3142572956587
+    ],
+    "sphere": [
+      226,
+      226
+    ],
+    "diameter": 225.94277188697637,
+    "distance": 4.604166666666667,
+    "focal": 85,
+    "aspectError": 0,
+    "dpr": 3,
+    "maxPoseDriftMetres": 2.947085466498134e-07
+  },
+  {
+    "shot": "dialogue",
+    "css": [
+      390,
+      844
+    ],
+    "backing": [
+      1170,
+      2532
+    ],
+    "diameterCSS": [
+      47.55586759720742,
+      47.555867597207445
+    ],
+    "sphere": [
+      143,
+      142
+    ],
+    "diameter": 142.66760279162224,
+    "distance": 7.366666666666666,
+    "focal": 84.99999999999999,
+    "aspectError": 0,
+    "dpr": 3,
+    "maxPoseDriftMetres": 1.6348702560481376e-07
+  },
+  {
+    "shot": "coach",
+    "css": [
+      390,
+      844
+    ],
+    "backing": [
+      1170,
+      2532
+    ],
+    "diameterCSS": [
+      68.6265809019696,
+      68.6265809019696
+    ],
+    "sphere": [
+      206,
+      206
+    ],
+    "diameter": 205.87974270590888,
+    "distance": 5.1,
+    "focal": 85,
+    "aspectError": 0,
+    "dpr": 3,
+    "maxPoseDriftMetres": 1.9816609175826727e-07
+  }
+]

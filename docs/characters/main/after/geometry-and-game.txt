@@ -1,0 +1,18 @@
+Source parse, bundle digest, unique DOM ids and file sizes passed
+Movement, pause, stand and four seats passed
+All speakers, match clock and dissent passed
+Travel and perimeter wrap passed
+Two cautions, tunnel, office and apology passed
+Quiet banter, callbacks, both elevens and red-card argument passed
+Nine distinct reserves, all six incidents and conditional verdicts passed
+Auto camera, drag, movement inversion, reset and fresh remarks passed
+Full match with three interruptions passed
+56 finite stadium batches 7525 instances
+Deterministic instance positions, independent sign slots, solar angles and both seated cameras passed
+18 rigs, 806 neck and shirt edges aligned. No inverted bind triangles.
+480 seated poses keep hips and both leg chains on their chair
+Passed 120 seated frames × 46 exact neck-to-shirt anchors. Both shirt materials, pose data and index buffers finite.
+2608 locks x 80 poses, maximum root distance in mm 0.7185462170031923 and facial movement in mm 19.01682307573039
+96 expression and speech combinations, 129 UV splits, 1753 frames across 23 clips. Root, leg chains and hand matrix lengths preserved.
+Button and welt area relative to bind 0.696 1.090
+Head weights, clear lens sorting, bare portrait and all three detail levels passed

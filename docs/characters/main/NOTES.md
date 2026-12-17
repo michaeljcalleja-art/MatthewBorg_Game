@@ -38,7 +38,7 @@ Animations named `relaxed`, `scan` and `scratch` are available in the shared cli
 6. **Suit and clarity.** Texture-painted detail sits on a low-density jacket with some real folded collar geometry. The material lacks a separate weave map. The two renderers tint dark cloth differently. Match canvas DPR caps are 1.75, 2.4, 2.75 and 3, further limited by pixel area and adaptive scaling. Near pose scale is independently capped at 405, 708, 840 or 1,000. A software GPU can reduce this again to 190, 225, 288 or 340 in orbit and crowd incidents. A 2K source cannot recover edges once a smaller cached pose is enlarged. The normal match lens uses 61 mm for the bench with additional crops. Pitch characters are projected locally before compositing. There is no separate lower-quality phone JPEG.
 7. **Other cast.** All 18 loaded rigs share the kit adapters, split normals and distance limits. Most extras have 512² head tiles. The two bench officials use 1,024² heads and a shared short-sleeve adaptation. Their match-specific arm fullness pass affects only positive X. Generic near smoothing originally ran on slots 1, 16 and 17. Justin has his own groom and collar work in the previous branch. No new references were sought for any of these people.
 
-The baseline includes 51 views on each of two emulated screens. Run `python tests/characters/main_scenes.py before --dist /path/to/e09b5ad/dist` from the repository root with Playwright, Pillow and Chromium. Desktop uses 1920 × 1080 at DPR 1 High, phone uses 390 × 844 at DPR 3 Medium. The contact sheets link to full captures in the corresponding directories.
+The audit captured 51 views and the review added six more against the same frozen build. There are 57 views on each of two emulated screens. Run `python tests/characters/main_scenes.py before --dist /path/to/e09b5ad/dist` from the repository root with Playwright, Pillow and Chromium. Desktop uses 1920 × 1080 at DPR 1 High, phone uses 390 × 844 at DPR 3 Medium. The [review gallery](README.md) links to the full captures and contact sheets.
 
 ## 1 · Reference and targets
 
@@ -56,7 +56,7 @@ The two 2048² WebP maps are final local derivatives of the prior game atlas. Re
 
 ## 3 · Assembly
 
-The lower throat is rebuilt above the existing paired collar boundaries with twelve constrained relaxation steps and blended spine/neck/head weights. The two UV charts have shared boundary positions, interpolated edges and shared normals, rather than one merged material. Shading also joins split skin normals on faces and hands. All 18 actors use this adapter and near-pose smoothing. Both bench officials now have symmetric sleeve fullness. The seated armrest constraint has a gradual transition through the sleeve.
+The lower throat is rebuilt above the existing paired collar boundaries with twelve constrained relaxation steps and blended spine/neck/head weights. The two UV charts have shared boundary positions, interpolated edges and shared normals. The two materials stay separate. Shading also joins split skin normals on faces and hands. All 18 actors use this adapter and near-pose smoothing. Both bench officials now have symmetric sleeve fullness. The seated armrest constraint has a gradual transition through the sleeve.
 
 The new suit keeps its folded lapels, collar, tie knot, trouser and shoe meshes. Its rest-shape edits widen the torso, shorten the forearm, soften joint weights, taper the fingertips and redistribute wrist and hand UVs. A 2048² suit bake supplies the wool, silk, cuffs, creases, leather and hand details. The normal perturbation is a filtered weave in the shader. Buttons and a pocket welt are additional skinned geometry. Cuff exposure and the crease vary with pose. No manufacturer mark was introduced.
 
@@ -77,3 +77,90 @@ The composited pitch follows the visible game container, including rotation, bro
 Matthew’s close-pose resolution ceiling is 610/924/1104/1260 pixels per metre from Low to Ultra. Source head, relief and wool stay 2048² on every tier. The shader uses mipmaps and anisotropy when supported. Runtime storage is uncompressed RGBA8. The lens and lapel edges use coverage sampling on supported WebGL contexts. The CPU fallback omits transparent panes and microstructure. The lap upload adds about 21.3 MiB including mips per active stadium context. Desktop and mobile show different areas and different amounts of background detail depending on the tier.
 
 The match probe projects a tangent sphere contour through the live pose transform. The office probe renders and reads back a test sphere. Both check screen axes against one another and compare the projected head or pose coordinates before and after orientation changes. Raw measurements are linked in the gallery. The final close inspection also led to smaller, tapered nose rests and a smoother saddle bridge.
+
+## 6 · Fitting record
+
+I compared five pairs of [rendered fittings](after/iterations.jpg) against the two visible references. Each row describes the discrepancies in the earlier image and what I changed for the next pair. The long-lens front and raised unframed view use the same head, skin, stubble and tie. The comparisons use simple gradients to approximate the background colours. The studio does not reconstruct the scenery, open shirt or drink.
+
+| Round | A · front with glasses | B · raised view without glasses |
+|---|---|---|
+| 1 → 2 | The beard looked solid, the cheek boundary was abrupt, the rims looked high and fine, the smile peaked too much and the teeth were too white. I reduced the beard field, feathered the edge, lowered and thickened the rims, eased the corners and reduced the enamel lift. | The lids pinched shut, brows were wide apart, the crown looked curly, the centre hairline was too pointed and the chin looked angular. I opened the lids, pulled the brow arches inward, shortened the top strips, eased the point and softened the lower jaw. |
+| 2 → 3 | The cheeks lacked fullness, the frames were upright boxes, the nose was short, the moustache was pale and the hair had bright pinholes. I advanced the cheeks, flared the frame, lowered the nose tip, darkened upper-lip growth and increased coverage with narrower strips. | The crop was loose, the eyes looked startled, the brows sat too high, the chin looked too short and the lower lip lacked colour. I moved the camera in, reduced lid expansion, lowered the brow band, extended the chin and restored lip colour. |
+| 3 → 4 | The lower jaw still tapered too early, the nasolabial fold was absent, the stubble was sparse, the lenses were too round and the crown looked straight up. I widened the jaw anchors, added soft cheek folds, restored stubble, squared the lower corners and combed the strips diagonally. | The eye spacing was wide, the inner brows looked smudged, the chin had no lip break, the lower lids were flat and the view showed too much scalp. I moved the eye anchors inward, tightened the brow pigment, shaded the lip break and lower lids, and reduced the camera elevation. |
+| 4 → 5 | The head was small in frame, the hinge detail was faint, the nose tip looked flat, the jaw hair looked too brown and the throat looked narrow. I moved the camera closer, enlarged the pins, projected the tip, cooled the hairs and tried a wider neck. The combined turn test then led me to keep the collar ring fixed. | The forehead was short, the crown too spiky, the smile creases faint, the lip boundary pale and the chin still short. I adjusted the hairline, reduced strip rise, broadened the smile folds, tinted the lip and lowered the chin. |
+
+The [final front](after/portrait-A.png) and [unframed portrait](after/portrait-B.png) include the post-fitting neck and glasses corrections. The residual differences I see are the more symmetric expression and hair, a more angular jaw in profile, cleaner skin than the photograph, different eye highlights and the game-specific suit. The three-quarter and back views are artistic estimates. The top strips can sparkle at the silhouette, especially in the software rendering path.
+
+### Measured results
+
+**Reference-to-render mean landmark difference is unavailable.** No source files were accessible to the detector. The under-5% target is unverified. Local MediaPipe 0.10.32 found one face with 478 points on each render. The following percentages are fractions of the rendered facial width between points 234 and 454. They are descriptive measurements, not errors. The manual estimates in section 1 use different visual endpoints.
+
+| Render | Width | Width / height | Iris spacing | Eye width | Eye opening | Brow to iris | Nose length | Nose width | Mouth | Jaw | Cheeks |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| [A](after/render-A.json) | 266.62 px | 0.921 | 42.26% | 17.69% | 5.52% | 14.84% | 33.40% | 26.15% | 41.79% | 82.61% | 99.27% |
+| [B](after/render-B.json) | 208.52 px | 0.870 | 44.21% | 19.01% | 5.72% | 15.90% | 37.11% | 29.23% | 44.22% | 80.26% | 98.65% |
+
+A’s detected irises sit at (470.94, 321.59) and (583.61, 322.68), compared with a rough visual reading of (478, 316) and (584, 319). B shows why a close raised lens is a poor primary source of dimensions. It gives the same model a proportionally larger nose and more apparent space between the eyes.
+
+### Review coverage
+
+The [match](after/match-projection.json) checks four shots at desktop, phone, rotated phone and phone again, using Medium throughout to isolate projection. The largest drift after accounting for the crop was below 0.00000031 m. The [Matthew office](after/office-projection.json) and [Justin office](after/justin-projection.json) probes check the speaker lens at High. All sphere measurements were equal within a raster pixel. This verifies aspect and pose alignment, while different presentation crops, graphics tiers, fallback paths and pixel sampling can still change individual pixels.
+
+At both Low portrait and High desktop the lap test found 34 seat placements of one 3,747-triangle cut, with native UVs, no upload before entering the seated camera, one 2048² upload on entry, 4× anisotropy, mipmaps, and no WebGL error on switching benches. The first-person lap and distant stadium occupants use baked poses. They do not have continuous hand or speech animation in that camera.
+
+### Geometry and reproducibility
+
+The high rig contains 9,902 vertices and 11,688 triangles including 72 lens triangles. The middle rig contains 5,716 vertices and 8,870 triangles. The button and pocket test samples the areas of all 408 added cloth-detail triangles in the motion bank. Their extremes were 69.6% and 109.0% of rest area. Position and matrix checks cannot test every self-contact, nor the appearance of an individual hand across all frames.
+
+To repeat the review from a local checkout, put the original static tree outside the working copy and run the commands below. Playwright uses the local Chromium executable and the renderer serves test pages only over loopback. The iteration montage requires the five historical working renders in chronological order. It does not open photos.
+
+```sh
+node version.cjs
+node tests/lint.cjs
+node tests/game.cjs
+node tests/stadium/spec.cjs
+node tests/graphics/seating.cjs
+node tests/graphics/necks.cjs
+node tests/characters/geometry.cjs
+node tests/characters/mainHair.cjs
+node tests/characters/mainMotion.cjs
+python tests/characters/main_scenes.py before --dist /path/to/e09b5ad/dist
+python tests/characters/main_scenes.py after
+python tests/characters/main_studio.py --all
+python tests/graphics/match_projection.py --out docs/characters/main/after/match-projection.json
+python tests/graphics/office_projection.py --person main --out docs/characters/main/after/office-projection.json
+python tests/graphics/office_projection.py --out docs/characters/main/after/justin-projection.json
+python tests/graphics/match_lap.py --out docs/characters/main/after
+python tests/graphics/office.py
+python tests/graphics/controls.py
+```
+
+The [build and geometry log](after/geometry-and-game.txt) includes the four-seat and full-match tests. Headless Chromium exercised keyboard at 1440 × 900 and touch at 390 × 844 and 844 × 390 through replay. The controls suite uses DPR 1. The separate captures and mobile projection checks use DPR 3. A random referee chat took focus during the first desktop camera reset. For the repeat on desktop and landscape the test page cleared its own surprise schedule after kick-off, in the same manner as the graphics harness. Timeouts were extended to accommodate software rendering. No changes were made to the game or its interruption schedule. The full-match Node test separately covers three interruptions. The WebGL-disabled office run covered animated poses, orbit, resize, a card tap and the second-yellow ending. The completed checks reported no console errors.
+
+
+### Timing review
+
+These are single observations in headless Chromium 156.0.8078.79 on the Linux cloud host, AMD EPYC 9V74, four-core quota, software WebGL with GPU disabled, 1920 × 1080 DPR 1. Each sample has two warm-up frames and 24 timed animation intervals. I ran the builds one at a time using the same golden-hour seed with `python tests/graphics/capture.py /tmp/review --bench-only`. The timer includes the next animation frame. Short trials are sensitive to scheduling, shader compilation, and which animation frames are already cached.
+
+[Original e09b5ad](before/timings.json) · [Initial rebuild](after/initial-timings.json) · [Final](after/timings.json). Each cell gives frames per second in that order. Higher is better.
+
+| Tier | Bench | Orbit | Touchline | Trip and brawl |
+|---|---:|---:|---:|---:|
+| Low | 51.3 / 34.9 / 40.6 | 57.8 / 52.9 / 51.1 | 52.6 / 47.8 / 40.6 | 52.5 / 26.7 / 28.8 |
+| Medium | 35.5 / 34.7 / 33.3 | 54.3 / 42.6 / 45.4 | 40.4 / 41.8 / 44.6 | 25.4 / 18.2 / 20.4 |
+| High | 37.8 / 35.4 / 37.2 | 48 / 39 / 38.6 | 47.7 / 40 / 42.1 | 19.3 / 14.1 / 17.9 |
+| Ultra | 33 / 32.1 / 29.4 | 27 / 26.1 / 37.6 | 31.5 / 34.8 / 34.7 | 12.2 / 14.1 / 15.2 |
+
+The initial rebuild added denser geometry, sharper close poses, multiple 2K textures and additional animation work. The final pass reuses the position, normal, light and depth buffers. The CPU path writes directly into the visible crop. It also limits the size of the software pose after the other players join the brawl at 1.57 seconds. The Low and Medium software versions of this shot can use the middle hair mesh. The overlay, head fit, source maps and GPU rendering path retain the same resolution settings.
+
+I compared the shared-buffer change to phase 5 with `python tests/characters/main_pixels.py /path/to/54f2481/dist`. All 78 canvas hashes and wrist positions agreed across the 18 rigs. The gallery retains the phase 5 captures for unchanged poses. I captured the affected brawl view again in the final build on desktop and phone. The performance adjustment only affects the software cut after the other actors arrive. The earlier contact shot uses the original setting.
+
+**Frame-rate parity was not achieved on this host.** Several scenes lost frames per second, especially the brawl. The timings are useful for comparing builds on this software renderer. They cannot establish 60 fps on a laptop or 30 fps on a phone.
+
+### Limits
+
+* Likeness is hand-fitted. No original photo was stored in the repository or sent to a service. Photo A projection, B eye and brow transfer, de-lighting of the actual photographs, source-based proportions and a paired detector score are outstanding. Future photographs require a new fit. Copying them into the private directory alone will not update the game.
+* The existing game uses cached, skinned 3D poses on the match canvas, a separate seated stadium camera and full perspective in the office. The first-person lap and distant stadium occupants use baked poses. Mesh density at the jaw, fingers, ears and suit remains finite. The new normal fields and hand remapping cannot recreate all the detail absent from the source mesh and atlas.
+* The source suit already includes a folded collar and tie. Their geometry was adapted. Fine seams, trouser creases and shoe details are primarily material features. The cloth follows the skeleton with subtle existing movement. There is no separate cloth solver, dynamic collision system or new animations for actions the game does not contain.
+* Shared corrections cover neck continuity, shading, armrest transitions, joints and image sampling. The other cast retains its existing heads, hand charts and original texture resolutions. No new likeness was made for any other person. Numerical checks and representative renders cannot rule out every intersection, foot slip, skinning crease or rare combination of angle and pose.
+* Neither a physical iPhone nor a hardware-accelerated laptop was available. The frame-rate targets and identical performance across hardware tiers remain unverified. No gameplay, save, dialogue or menu logic changed. This review is stacked on the existing President branch and does not change the live site.

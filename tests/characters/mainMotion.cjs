@@ -27,7 +27,7 @@ const original = new Float32Array(
   bytes.byteOffset + o + 8,
   count * 11,
 );
-const { vertices: v } = prepare({
+const { vertices: v, indices } = prepare({
   vertices: original,
   indices: new Uint16Array(
     bytes.buffer,
@@ -80,6 +80,54 @@ for (const expression of moods)
       tested++;
     }
 assert.deepEqual(bind, v, "face animation accumulated into bind mesh");
+// The physical buttons and pocket are appended before the negative-U
+// spectacle and hair vertices. Track the full surface, including its pins.
+const firstAdded = bytes.readUInt32LE(o + 4);
+let end = firstAdded;
+while (end < indices.length && v[indices[end] * 11 + 3] >= 0) end += 3;
+assert.equal((end - firstAdded) / 3, 408);
+const cloth = new Set(indices.subarray(firstAdded, end));
+const xyz = new Float64Array((v.length / 11) * 3);
+function area(j) {
+  const a = indices[j] * 3,
+    b = indices[j + 1] * 3,
+    c = indices[j + 2] * 3;
+  const x = xyz[b] - xyz[a],
+    y = xyz[b + 1] - xyz[a + 1],
+    z = xyz[b + 2] - xyz[a + 2];
+  const u = xyz[c] - xyz[a],
+    w = xyz[c + 1] - xyz[a + 1],
+    t = xyz[c + 2] - xyz[a + 2];
+  return Math.hypot(y * t - z * w, z * u - x * t, x * w - y * u);
+}
+for (const i of cloth) xyz.set(v.subarray(11 * i, 11 * i + 3), 3 * i);
+const rest = [];
+for (let j = firstAdded; j < end; j += 3) rest.push(area(j));
+let min = Infinity,
+  max = 0;
+function checkCloth(bones) {
+  for (const i of cloth) {
+    const j = i * 11;
+    for (let d = 0; d < 3; d++) {
+      let x = 0;
+      for (let k = j + 5; k < j + 11; k += 2) {
+        const m = v[k] * 12 + 4 * d;
+        x +=
+          v[k + 1] *
+          (bones[m] * v[j] +
+            bones[m + 1] * v[j + 1] +
+            bones[m + 2] * v[j + 2] +
+            bones[m + 3]);
+      }
+      xyz[i * 3 + d] = x;
+    }
+  }
+  for (let j = firstAdded; j < end; j += 3) {
+    const ratio = area(j) / rest[(j - firstAdded) / 3];
+    min = Math.min(min, ratio);
+    max = Math.max(max, ratio);
+  }
+}
 for (const [clip, [base, length]] of Object.entries(info.clips)) {
   for (let frame = 0; frame < length; frame++) {
     const offset = base + frame * 960;
@@ -99,6 +147,7 @@ for (const [clip, [base, length]] of Object.entries(info.clips)) {
     }
     for (const i of [3620, 3740, 3816, 4209, 4371])
       assert(Number.isFinite(out[i * 11 + 2]));
+    checkCloth(bones);
     frames++;
   }
 }
@@ -111,4 +160,13 @@ console.log(
   "frames across",
   Object.keys(info.clips).length,
   "clips. Root, leg chains and hand matrix lengths preserved.",
+);
+console.log(
+  "Button and welt area relative to bind",
+  min.toFixed(3),
+  max.toFixed(3),
+);
+assert(
+  min > 0.65 && max < 1.15,
+  "Detail collapsed or stretched across a joint",
 );

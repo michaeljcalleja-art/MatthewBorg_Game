@@ -1533,6 +1533,10 @@ const Cast = (() => {
     badges.set(number, data);
     return data;
   }
+  // Poses are rasterised synchronously. The cache keeps the finished image,
+  // so all rigs can share these scratch buffers between draws.
+  let scratch = new Float32Array(0),
+    depth = new Float32Array(0);
   function pose(
     id,
     clip,
@@ -1607,8 +1611,10 @@ const Cast = (() => {
       h = Math.ceil(scale * 2.34),
       ox = w / 2,
       oy = scale * 2.04;
-    let xyz = new Float32Array((v.length / 11) * 3),
-      m = motion;
+    const count = v.length / 11;
+    if (scratch.length < count * 7) scratch = new Float32Array(count * 7);
+    const xyz = scratch.subarray(0, count * 3);
+    let m = motion;
     // Anchor the animated upper body to the seated pelvis. Bones 72–79 are legs.
     if (seatedGesture) {
       let seated = info.clips.sit[0],
@@ -1751,8 +1757,7 @@ const Cast = (() => {
     }
     // Average the face normals on the posed mesh before lighting. Use the
     // depth-buffer projection for both the surface and its per-vertex light.
-    let normals = new Float32Array(xyz.length),
-      lightAt = new Float32Array(xyz.length / 3);
+    const normals = scratch.subarray(count * 3, count * 6).fill(0);
     for (let j = 0; j < tri.length; j += 3) {
       let a = tri[j] * 3,
         b = tri[j + 1] * 3,
@@ -1839,6 +1844,7 @@ const Cast = (() => {
         rig.lensIndexCount || 0,
       );
     if (!gpu) {
+      const lightAt = scratch.subarray(count * 6, count * 7);
       for (let i = 0; i < normals.length; i += 3) {
         const x = normals[i],
           y = normals[i + 1],
@@ -1851,14 +1857,16 @@ const Cast = (() => {
           z * inv * front,
         );
       }
-      let depth = new Float32Array(w * h);
-      depth.fill(-100000);
-      let surface = document.createElement("canvas");
-      surface.width = w;
-      surface.height = h;
-      let ctx = surface.getContext("2d"),
-        image = ctx.createImageData(w, h),
+      // Preserve the full projection coordinates and clip bounds. Only
+      // allocate and upload the visible rectangle, without a second canvas.
+      const stride = cut.width,
+        size = stride * cut.height;
+      const origin = top * stride + left;
+      const ctx = cut.getContext("2d"),
+        image = ctx.createImageData(stride, cut.height),
         out = image.data;
+      if (depth.length < size) depth = new Float32Array(size);
+      depth.fill(-100000, 0, size);
       for (let t = 0; t < tri.length - (rig.lensIndexCount || 0); t += 3) {
         let A = tri[t],
           B = tri[t + 1],
@@ -1896,7 +1904,7 @@ const Cast = (() => {
             let f = ((i - x) * y2 - (j - y) * x2) / det,
               q = ((j - y) * x1 - (i - x) * y1) / det;
             if (f < -0.00001 || q < -0.00001 || f + q > 1.00001) continue;
-            let pos = j * w + i,
+            let pos = j * stride + i - origin,
               D = z + z1 * f + z2 * q;
             if (D < depth[pos]) continue;
             depth[pos] = D;
@@ -2035,8 +2043,6 @@ const Cast = (() => {
           }
       }
       ctx.putImageData(image, 0, 0);
-      cut.getContext("2d").drawImage(surface, -left, -top);
-      surface.width = surface.height = 1;
     }
     return {
       surface: cut,
@@ -2123,11 +2129,18 @@ const Cast = (() => {
       g &&
       ((g.view && g.chat === null) || (g.scene && g.scene.id !== "exit"))
     );
-    if (direct && !far)
-      scale = Math.min(
-        scale,
-        id === 1 ? [265, 372, 465, 515][Look.q] : [190, 225, 288, 340][Look.q],
-      );
+    if (direct && !far) {
+      // The software brawl draws several full rigs every frame. At its
+      // widest cut the face is tiny. Keep the 2K map and use fewer ribbons.
+      const crowd = g.scene?.id === "trip" && g.scene.t > 1.57;
+      const limit =
+        id !== 1
+          ? [190, 225, 288, 340]
+          : crowd
+            ? [208, 230, 306, 360]
+            : [265, 372, 465, 515];
+      scale = Math.min(scale, limit[Look.q]);
+    }
     const performance =
       id === 1 && !far ? mainMatchPose(clip, f, angle, g) : null;
     let key = [
