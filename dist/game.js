@@ -486,3 +486,5 @@ function frame(now) {
   last = now;
   if (active) raf = requestAnimationFrame(frame);
 }
+
+$("start").disabled = $("help").disabled = false;

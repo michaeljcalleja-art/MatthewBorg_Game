@@ -4,6 +4,12 @@
     name="viewport"
     content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"
   /><title>Matthew • Stay on the Bench</title>
+  <link rel="preload" href="pitch.js" as="script" />
+  <link rel="preload" href="game.js" as="script" />
+  <link rel="preload" href="world.js" as="script" />
+  <link rel="preload" href="turf.jpg" as="image" />
+  <link rel="preload" href="team0.webp" as="image" />
+  <link rel="preload" href="team1.webp" as="image" />
   <style>
     @font-face {
       font-family: A;
@@ -650,11 +656,11 @@
           clapping.
         </p>
         <div class="row">
-          <button class="primary" id="start">
+          <button class="primary" id="start" disabled>
             <svg viewBox="0 0 24 24">
               <path fill="currentColor" d="M6 3L21 12 6 21Z" /></svg
             >Kick off</button
-          ><button id="help">
+          ><button id="help" disabled>
             <svg viewBox="0 0 24 24">
               <circle cx="12" cy="12" r="10" />
               <path d="M9 9a3 3 0 1 1 5 2l-2 2v1m0 3v.2" /></svg
@@ -696,7 +702,7 @@
       </button>
     </nav>
     <div id="shade" hidden><article id="panel"></article></div>
-    <script src="three.js"></script>
+    <script async src="three.js"></script>
     <script src="pitch.js"></script>
     <script src="world.js"></script>
     <script src="game.js"></script>

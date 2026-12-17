@@ -100,13 +100,15 @@ function pitch() {
     c.fillStyle = grad;
     c.fillRect(0, edge - 1, W, H);
     // Sample a tiled turf mip at the camera's ground intersection. Cache idle frames.
-    if (grass.naturalWidth) {
+    if (grass.complete && grass.naturalWidth) {
       if (!map) {
         let tex = document.createElement("canvas");
         tex.width = tex.height = 512;
         let tx = tex.getContext("2d");
         tx.drawImage(grass, 0, 0, 512, 512);
-        map = tx.getImageData(0, 0, 512, 512).data;
+        const data = tx.getImageData(0, 0, 512, 512).data;
+        if (data[3] === 255) map = data;
+        else return;
       }
       if (!layer) {
         layer = document.createElement("canvas");
@@ -256,11 +258,11 @@ function pitch() {
     } else {
       let im = kits[id >> 3],
         r = frames[id];
-      if (!im.naturalWidth || !r) {
+      if (!im.complete || !im.naturalWidth || !r) {
         im = kits[0];
         r = frames[id % 8];
       }
-      if (im.naturalWidth) {
+      if (im.complete && im.naturalWidth) {
         let w = (h * r[2]) / r[3];
         if (flip) c.scale(-1, 1);
         c.drawImage(im, ...r, -w * (id === 3 ? 0.63 : 0.5), -h, w, h);
@@ -296,7 +298,7 @@ function pitch() {
       bh = w / 3;
     c.fillStyle = "#7fb4f4";
     c.fillRect(0, 0, W, H);
-    if (bg.naturalWidth)
+    if (bg.complete && bg.naturalWidth)
       c.drawImage(
         bg,
         (W - w) / 2 - (cx * F) / 72,
