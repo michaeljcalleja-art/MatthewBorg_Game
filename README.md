@@ -1,6 +1,6 @@
 # Matthew • Stay on the Bench
 
-Serve **dist** over HTTP. No build or external API is needed. Run `node tests/game.cjs` for the match and input regression checks. Open `/viewports.html` to check phone layouts.
+Serve **dist** over HTTP. Run `node version.cjs` after edits to src/ to refresh the content-addressed script. No external API is needed. Run `node tests/game.cjs` for the match and input regression checks. Open `/viewports.html` to check phone layouts.
 
 - Move with WASD, arrows or the joystick. Walking gets Matt up. Use E to stand or select a seat, G to walk to a destination and T to talk. Manual steering cancels navigation.
 - Left and right follow a 340 m perimeter. The camera turns towards the pitch on each new side. Up moves onto the pitch and risks a caution.

@@ -30,7 +30,7 @@ function pitch() {
 }
 eval(
   ["game", "touchline"]
-    .map((p) => fs.readFileSync("dist/" + p + ".js", "utf8"))
+    .map((p) => fs.readFileSync("src/" + p + ".js", "utf8"))
     .join("\n") +
     `
 start()

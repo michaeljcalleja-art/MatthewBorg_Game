@@ -1,7 +1,9 @@
+// Serve a single immutable script. Some intermediary caches discard query strings.
 const fs=require('node:fs'),crypto=require('node:crypto')
 const path='dist/index.html'
-let page=fs.readFileSync(path,'utf8').replace(/(src|href)="([a-z]+\.js)(?:\?v=[a-f0-9]+)?"/g,(_,a,name)=>{
- const hash=crypto.createHash('sha256').update(fs.readFileSync('dist/'+name)).digest('hex').slice(0,12)
- return a+'="'+name+'?v='+hash+'"'
-})
+let js=['avatars','pitch','game','touchline'].map(name=>fs.readFileSync('src/'+name+'.js','utf8')).join('\n;\n')
+let file='match-'+crypto.createHash('sha256').update(js).digest('hex').slice(0,12)+'.js'
+let page=fs.readFileSync(path,'utf8').replace(/ *<link rel="preload" href="[^"]+" as="script" \/>\n/g,'').replace(/ *<script src="[^"]+"><\/script>\n/g,'')
+page=page.replace('  <style>', '  <link rel="preload" href="'+file+'" as="script" />\n  <style>').replace('  </body>', '    <script src="'+file+'"></script>\n  </body>')
 fs.writeFileSync(path,page)
+fs.writeFileSync('dist/'+file,js)
