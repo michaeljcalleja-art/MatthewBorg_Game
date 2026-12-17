@@ -127,24 +127,24 @@ function buildCentenary(v){
        let x=center+(i-(a.seats-1)*.5)*a.seatPitch,y=deck+rise*j,z=first+(j+.57)*depth;
        let t=rand(),id=0;while(id<5&&(t-=a.fractions[id])>0)id++;
        const col=parseInt(a.seatColors[id].slice(1),16);
-       B(x,y,z,a.bucket[0],a.bucket[1],a.bucket[2],tint(col,.87+rand()*.22),M.seat,0,'bucket');
+       B(x,y,z,a.bucket[0],a.bucket[1],a.bucket[2],tint(col,.82+rand()*.245),M.seat,0,'bucket');
        counts.push([x,y,z,rand(),rand()])
     }
  }
  G('crowd');
- let attendance=typeof Look==='undefined'?a.seatingFraction:Look.cfg.attendance;
- if(attendance===.73)attendance=a.seatingFraction;
+ let attendance=typeof Look==='undefined'?a.seatingFraction:Look.cfg.centenaryCrowd;
  for(let [x,y,z,u,v] of counts){
    let cluster=.8+.32*Math.sin(x*1.77+.25*z)+.27*Math.sin(z*3);
-   if(u<attendance*(attendance>.6?1:Math.abs(x)<roofWidth*.5?1.52:.41)*cluster)P(x,y+.779,z-.112,.58,1.07,W,M.fan,pi,Math.floor(v*12))
+   if(u<attendance*(attendance>.6?1:Math.abs(x)<roofWidth*.5?1.52:.41)*cluster)P(x,y+.779,z-.112,.58,1.07,W,M.fan,0,Math.floor(v*12))
  }
  G('press');
  const press=first+lower*depth,low=deck+lower*rise;
- box(0,low,press+2.31,vipW,vipTop-low,4.42,0x737a7e,M.concrete);
+ box(0,low,press+2.47,vipW,vipTop-low,4.42,0x626e74,M.concrete);
  for(let j of [0,1]){
-   let y=low+.98+j*vipDepth,w=j?4.98:vipW-.45,z=press-(j?.284:.022);
+   let y=low+.98+j*vipDepth,w=j?4.98:vipW-.45,z=press-(j?.39:.14);
    B(0,y,z,w+.22,1.39,.167,0x454d54);
-   P(0,y,z-.1,w,1.196,0x667681,M.steel);
+   P(0,y,z-.105,w,1.196,0x4b5960,M.steel);
+   P(0,y+.19,z-.109,w,.77,0xbfced6,M.steel);
    for(let x=-w*.5;x<=w*.5;x+=1.144)B(x,y,z-.132,.054,1.213,.056,D);
    B(0,y-.776,z-.071,w+.31,.174,.28,0xafb1ad)
  }
@@ -166,7 +166,7 @@ function buildCentenary(v){
  // Cantilever ends, triangulated webs, corrugations and arched centre.
  G('roof');
  let mid=lip+span*.5;
- B(0,height,mid,roofWidth,fascia,span,0x868f8f,M.roof);
+ B(0,height,mid,roofWidth,fascia,span,0x565e60,M.roof);
  B(0,height-.16,lip,roofWidth,.095,.15,D,M.steel);
  for(let z=lip;z<=lip+span;z+=1.44)B(0,height-.285,z,roofWidth,.198,.19,0x4e5352,M.steel);
  for(let x of a.columns){
@@ -200,7 +200,8 @@ function buildCentenary(v){
    T(x,height+1,lip+2.17,a.antenna+.81,.028,light)
  }
  P(0,height+vh*.486,lip-.104,a.emblem*1.61,a.emblem,0xe4e0d4,M.decal,pi,0);
- B(0,7.289,wall+a.depth,full,.85,.11,0xa34942);
+ B(0,7.289,wall+a.depth,full,.85,.11,0x4a5359);
+ for(let i of sides)B(i*vipW*.39,low+vipDepth*.5,press-.16,2.01,.097,.193,light);
  G('boundary');
  const [zWall,wallH,thick]=e.wall,[bw,bh,joint]=e.block;
  const [gate,gw,gh]=d.gate;
@@ -247,6 +248,7 @@ function buildCentenary(v){
     box(i*59.97,-.014,-1.01,2,.02,75,0xc0b49d,M.concrete)
  }
  for(let [x,z] of e.spares)goal(x,z,Math.sign(x),.67);
+ G('perimeterNet');
  const stop=e.fenceZ;
  P(0,e.netHeight/2,stop,2*e.fenceX,e.netHeight,0x707a73,M.net);
  P(0,wallH+1.05,stop+.037,2*e.fenceX,2.16,0x5e6965,M.chain);
@@ -265,6 +267,7 @@ function buildCentenary(v){
  B(sx,bottom+sh*.648,front+.03,ew+.269,eh+.197,.115,black);
  P(sx,bottom+sh*.648,front+.091,ew,eh,W,M.screen);
  P(sx,bottom+.98,front+.021,3.23,1.42,W,M.decal,0,1);
+ B(0,d.banner[1]*.5,d.banner[2]-.041,d.banner[0],d.banner[1],.072,0x524b4b);
  P(0,d.banner[1]*.5,d.banner[2],d.banner[0],d.banner[1],W,M.decal,0,2);
  const [fw,fd,fh]=d.fourth;
  B(0,fh,d.seatZ,fw,.083,fd,0xbabfc0,M.shell);

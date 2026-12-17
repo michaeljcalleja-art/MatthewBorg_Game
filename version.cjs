@@ -15,6 +15,8 @@ let js = [
   "hearing",
   "centenarySite",
   "centenaryGround",
+  "centenaryLight",
+  "centenaryRender",
   "pitch",
   "game",
   "touchline",

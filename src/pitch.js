@@ -37,7 +37,23 @@ function pitch() {
   const lens = Lens(),
     venueArt = Arena(load);
   let highCamera = false;
-  const bench = load("bench.jpg");
+  let bench;
+  const centenary=stadiumPass();
+  function architecture(g, view, opts={}) {
+    const frame=centenary(c,W,H,ratio,g,view,opts);
+    if(!frame)return false;
+    plate(["centenary",...frame.id],()=>c.drawImage(frame.canvas,0,0,W,H));
+    return true
+  }
+  function walkingCamera(x,z) {
+    const s=CentenarySpec, p=s.pitch;
+    const edge=(side%2?p.length:p.width)*.5+1+z;
+    const u=stadiumAlong(x,side);
+    const [X,Z]=[[-u,-edge],[-edge,u],[u,edge],[edge,-u]][side];
+    const bearing=side*Math.PI/2+yaw;
+    const eye=[X-dist*Math.sin(bearing),cy,Z-dist*Math.cos(bearing)];
+    return stadiumCamera(eye,[X,cy,Z],Math.atan(.5*H/F)*360/Math.PI,W/H,1-2*horizon/H);
+  }
   let tunnel;
   function afterCard() {
     if (tunnel) return;
@@ -500,7 +516,10 @@ function pitch() {
   }
   function scene(g, dt, speed, angle) {
     let { t, watch, action } = g;
-    skies[g.venue] ??= load("ground" + g.venue + ".jpg");
+    if(g.venue) {
+      skies[g.venue] ??= load("ground" + g.venue + ".jpg");
+      bench ??= load("bench.jpg");
+    }
     const sc = g.scene;
     if (g.cards > 0 || sc) afterCard();
     if (sc?.id === "exit" && sc.t >= tunnelStart) {
@@ -550,8 +569,10 @@ function pitch() {
     }
     const tx = x + delta(g.tx, g.x),
       tz = g.tz;
+    let surveyed=false;
     if (!seatedHere || orbit) {
-      plate(
+      if(!g.venue)surveyed=architecture(g,walkingCamera(x,z),{cut:high?0:dist-.44,omit:high?"perimeterNet":""});
+      if(!surveyed)plate(
         [
           "field",
           g.venue,
@@ -570,7 +591,7 @@ function pitch() {
           Math.floor(t * [5, 7, 9, 12][Look.q]),
         ],
         () => {
-          let bg = skies[g.venue],
+          let bg = skies[g.venue] ??= load("ground" + g.venue + ".jpg"),
             edge = horizon + (cy * F) / (cz + 66),
             w = Math.max(W * 1.16, H * 1.78),
             bh = w / 3;
@@ -690,6 +711,11 @@ function pitch() {
           [-u, -v - 34],
           [v, -u - 53],
         ][side];
+        if(surveyed){
+          xx+=cx-stadiumAlong(cx,side);
+          xx-= (side%2 ? .5/33 : 2/52)*(xx-cx+stadiumAlong(cx,side));
+          zz=-1+(zz+1)*(side%2?100/104:65/66);
+        }
         actors.push({
           x: xx,
           z: zz,
@@ -828,13 +854,15 @@ function pitch() {
           angle: seatedHere ? Math.PI : action ? 2.38 : angle,
         });
       actors.sort((a, b) => depth(b.x, b.z) - depth(a.x, a.z)).forEach(actor);
-      if (half === 33) goal(0, -1, 0);
+      if (!surveyed && half === 33) goal(0, -1, 0);
+      if(!surveyed){
       let shade = c.createLinearGradient(0, 0, W, H);
       shade.addColorStop(0, "#ffd88020");
       shade.addColorStop(0.54, "#00000000");
       shade.addColorStop(1, "#00172949");
       c.fillStyle = shade;
       c.fillRect(0, 0, W, H);
+    }
     }
     function floorUnderSeats() {
       let floor = c.createLinearGradient(0, 0, 0, H);
@@ -865,7 +893,21 @@ function pitch() {
         k *= 1 + 0.021 * (1 - Math.exp(-g.sceneTime * 0.9));
         base += k * 0.009 * Math.sin(g.sceneTime * 1.6);
       }
-      if (seatedHere) {
+      let index=stadiumSeat(g), row=stadiumBench(index);
+      if (seatedHere && !g.venue) {
+        const d=CentenarySpec.dugout;
+        const x=stadiumSeatX(1,index)+(chatting?.5*d.seatPitch:0);
+        const radius=4.9,y=1.21;
+        // A fixed plate during dialogue lets the conversation camera breathe
+        // without rebuilding the entire stadium every animation tick.
+        const size=chatting?Math.min(closeF/7.2,H*.453,W*.51):k;
+        const foot=chatting?H*((narrow?.625:.88)-.018):base;
+        const cam=stadiumCamera([x,y,d.seatZ+radius],[x,y,d.seatZ],Math.atan(.5*H/(size*radius))*360/Math.PI,W/H,1-2*(foot-y*size)/H);
+        surveyed=architecture(g,cam);
+      }
+      if (seatedHere && !surveyed) {
+        skies[g.venue]??=load("ground"+g.venue+".jpg");
+        bench??=load("bench.jpg");
         plate(["bench", g.venue, g.x, k, base, chatting], () => {
           floorUnderSeats();
           let width = 6.96 * k,
@@ -921,7 +963,7 @@ function pitch() {
           for (let j = 0; j < group.length; j++) {
             let a = castList[group[j]],
               right = j % 2;
-            let px = W / 2 + (right ? 1 : -1) * (1.275 + (j >> 1) * 0.85) * k;
+            let px = W / 2 + (right ? 1 : -1) * ((1.5 + (j >> 1)) * (surveyed?CentenarySpec.dugout.seatPitch:.85)) * k;
             if (px < -0.38 * k || px > W + 0.38 * k) continue;
             Cast.draw(
               c,
@@ -939,7 +981,7 @@ function pitch() {
         }
         lens.background(c, W, H, 1.34);
         let p = castList[g.chat],
-          space = seatedHere ? k * 0.425 : Math.min(W * 0.219, k * 0.63);
+          space = seatedHere ? k * (surveyed?CentenarySpec.dugout.seatPitch/2:.425) : Math.min(W * 0.219, k * 0.63);
         Cast.draw(
           c,
           W / 2 - space,
@@ -989,10 +1031,11 @@ function pitch() {
       } else {
         for (let i of benchCrew) {
           let p = castList[i];
-          if (Math.abs((p[1] - g.x) * k) > W / 2 + 0.51 * k) continue;
+          const offset=surveyed?(row.indexOf(i)-index)*CentenarySpec.dugout.seatPitch:p[1]-g.x;
+          if (Math.abs(offset * k) > W / 2 + 0.41 * k) continue;
           Cast.draw(
             c,
-            W / 2 + (p[1] - g.x) * k,
+            W / 2 + offset * k,
             base,
             k,
             p[3],
@@ -1036,7 +1079,7 @@ function pitch() {
   return (g, dt, speed, angle) => {
     if (Look.adapt(dt * 1000)) resize();
     scene(g, dt, speed, angle);
-    Look.tint(c, W, H, g.t);
+    if(g.venue)Look.tint(c, W, H, g.t);
     lens.outdoors(
       c,
       W,

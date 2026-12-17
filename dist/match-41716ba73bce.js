@@ -1,4 +1,4 @@
-const CentenarySpec = {"origin":{"lat":35.8966008,"lon":14.41540265,"bearing":104.458,"metres":1,"groundASL":108.2},"pitch":{"length":100,"width":65,"runL":58.8,"runW":35.45,"line":0.11,"circle":9.15,"spot":0.11,"box":[16.5,40.32],"six":[5.5,18.32],"penalty":11,"corner":1,"goal":[7.32,2.44,2.05,0.12],"net":0.115,"flag":1.55,"roll":4,"apron":[35.45,37.3,0.105],"technical":[19.2,5.25,33.5,38.55],"zone":[6.2,18.1,33.53,36.2]},"stand":{"length":109,"front":37.3,"depth":10.6,"podium":2.6,"barred":[1.06,0.79,1.88,2.57,6],"gate":[3.14,2.29],"doors":[-46.2,-24.42,-14.13,14.13,24.42,46.2],"fire":[-41,-29,-7.85,7.85,29,41],"glass":[1.18,1.67,0.048],"rows":10,"step":[0.76,0.365],"blocks":20,"blockPitch":5.18,"seats":9,"seatPitch":0.455,"bucket":[0.433,0.38,0.43],"seatColors":["#b6474a","#4b719a","#e3b743","#e4e5dc","#639278","#252c31"],"fractions":[0.231,0.18,0.119,0.25,0.109,0.111],"seed":61728,"vip":[10.36,4,9.47,1.76],"landing":[3.94,1.84,5.54],"roof":[53.4,35.91,11.01,11.32,0.31],"columns":[-24.3,-16.2,-6.57,6.57,16.2,24.3],"post":0.139,"brace":1.67,"vault":[14,1.91,32,5],"emblem":1.04,"antenna":2.58,"wing":[3.08,6.95],"aisleStart":1.19,"seatingFraction":0.097},"dugout":{"centres":[-12.36,12.36],"front":-36.04,"depth":1.83,"height":2.28,"length":10.9,"posts":6,"steel":0.051,"bolt":0.012,"curveRadius":1.14,"curveSteps":18,"seats":17,"seatPitch":0.613,"seatZ":-37.16,"seat":[0.525,0.49,0.534],"eye":1.2,"eyeForward":0.148,"fourth":[3.35,1.5,2.09],"banner":[13.85,1.01,-35.33],"screen":[0,-39.46,7.76,4.88,2.64,0.51],"display":[6.61,2.55],"bin":[0.54,1.04,0.64],"bins":[-38.3,-6.52,6.52,38.3],"gate":[5.16,1.32,2.33],"bottle":[0.037,0.242],"bag":[0.51,0.244,0.265]},"perimeter":{"wall":[-38.95,2.34,0.31],"block":[0.615,0.286,0.009],"fenceX":59.4,"fenceZ":-39.29,"netHeight":12.55,"poleSpacing":5.82,"mesh":0.156,"blueHeight":3.47,"board":[4.28,1,-35.65,56.27],"masts":[[-63.64,-37.63],[68.29,-37.73],[-63.23,43.13],[66.44,42.99]],"pole":[30.3,0.29,0.161],"bank":[3.63,2.88,6,5],"spares":[[-61.7,-14],[-61.9,22],[61.64,11],[62.5,-24]]},"site":{"radius":340,"ridgeDistance":960,"ridgeStep":2,"ridgeDegrees":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0.23,0.33,0.51,0.44,0.48,0.45,0.44,0.39,0.37,0.36,0.34,0.35,0.31,0.2,0.09,0.03,0,0,0,0,0,0,0,0,0,0,0,0,0,0.04,0,0,0,0.03,0.15,0.26,0.26,0.15,0.08,0.03,0,0.03,0.12,0.1,0.22,0.29,0.27,0.18,0.29,0.4,0.48,0.51,0.49,0.55,0.57,0.61,0.72,0.7,0.7,0.7,0.72,0.78,0.82,0.78,0.83,0.89,1,1.11,1.21,1.31,1.33,1.36,1.43,1.5,1.57,1.64,1.72,1.72,2,1.93,1.98,1.98,2.08,2.15,2.38,2.38,2.39,2.47,2.85,3.06,3.38,3.51,3.52,3.32,3.35,2.94,2.34,1.91,1.95,2.02,2.17,2.21,2.64,3.14,3.64,3.73,3.83,3.74,3.75,3.75,3.76,3.62,3.62,3.27,2.78,2.45,2.18,1.8,1.87,1.77,1.77,1.7,1.7,1.87,2.21,2.25,2.25,2.34,2.43,2.32,2.31,2.27,2.02,1.82,1.61,1.43,1.24,1.25,0.89,0.51,0.37,0.3,0.36,0.33,0.32,0.29,0.12,0.12,0.09,0.16,0.01,0.08,0.12,0.17,0.19,0.1,0,0,0,0],"neighbours":[[-119,-2,100,64,0],[74,-1.5,39.8,16.45,1],[-96,-111,98,56,1]],"shortMasts":[[-61.09,15.37],[-135.3,-46.41],[-64.33,-76.1],[-66.36,-147.6],[-152.38,73.13],[84,24],[83,-23],[-168,34]],"national":[32.6,195.8,99.8,115,22.5],"nationalLights":[[-37.88,112.29],[102.46,109.62],[-40,272],[104,275]],"nationalMastHeight":43,"yard":[0,-68,129,55],"kiosk":[29,-55,5.8,3.45,3.14],"crane":[-42,-154,26,38],"cypress":[-56,60,-43.5,4.55,3.1],"pines":[-172,212,-125,15.5,5.6],"parking":[0,69,122,35],"buildings":[[-32,55,31,7.1,10],[94,6,16,4.5,90],[125,17,40,5.9,80],[158,42,18,7,104],[-228,24,23,6,67]],"walls":[[[-66,-40],[-65,-250],[-58,-255],[108,-166],[167,-134],[212,-109],[194,-39],[84,-41]],[[83,-41],[83,50]],[[47,284],[120,321]],[[154,177],[198,185]]],"paths":[[[-54,-267],[-62,-247],[-57,-97],[-32,-56],[-18,-46],[77,-49],[90,-50],[99,-59]],[[195,196],[142,209],[113,281],[46,320],[-64,279],[-168,242],[-172,81],[-245,71],[-259,51],[-252,3],[-119,-282]],[[131,-214],[119,-188],[-48,-276]],[[-171,81],[170,81]],[[63,78],[64,-62]]]},"conditions":{"summer":["2026-07-07T11:00:00Z",0.23,1],"winter":["2026-01-18T11:00:00Z",0.57,0.91],"cloud":["2026-03-18T13:00:00Z",0.95,0.69],"night":["2026-09-20T18:40:00Z",0.41,0.37],"afternoon":["2026-06-15T13:30:00Z",0.31,1],"golden":["2026-04-21T16:25:00Z",0.35,0.93],"rain":["2026-10-26T14:50:00Z",0.99,0.53]},"lens":{"fov":60,"range":[-70,80],"zoom":[27,83],"clip":[0.018,1900],"pano":4096},"photos":{"1":[[0,1.28,0],[0,3.18,37.3],62.9,1100,804,"winter"],"2":[[46,1.51,32.2],[9,5.1,37.5],55,800,600,"cloud"],"4":[[0,5.95,42.2],[0,-1.6,-23.2],23.2,1345,896,"summer"],"5":[[21,6.5,42],[41,0,-4],33,986,740,"cloud"],"6":[[32,6.46,45.1],[-1,1,-4],54,1568,720,"winter"]}};
+const CentenarySpec = {"origin":{"lat":35.8966008,"lon":14.41540265,"bearing":104.458,"metres":1,"groundASL":108.2},"pitch":{"length":100,"width":65,"runL":58.8,"runW":35.45,"line":0.11,"circle":9.15,"spot":0.11,"box":[16.5,40.32],"six":[5.5,18.32],"penalty":11,"corner":1,"goal":[7.32,2.44,2.05,0.12],"net":0.115,"flag":1.55,"roll":4,"apron":[35.45,37.3,0.105],"technical":[19.2,5.25,33.5,38.55],"zone":[6.2,18.1,33.53,36.2]},"stand":{"length":109,"front":37.3,"depth":10.6,"podium":2.6,"barred":[1.06,0.79,1.88,2.57,6],"gate":[3.14,2.29],"doors":[-46.2,-24.42,-14.13,14.13,24.42,46.2],"fire":[-41,-29,-7.85,7.85,29,41],"glass":[1.18,1.67,0.048],"rows":10,"step":[0.76,0.365],"blocks":20,"blockPitch":5.18,"seats":9,"seatPitch":0.455,"bucket":[0.433,0.38,0.43],"seatColors":["#d24949","#517cb2","#f2c243","#fffdf2","#75b395","#252c31"],"fractions":[0.231,0.18,0.119,0.25,0.109,0.111],"seed":61728,"vip":[10.36,4,9.47,1.76],"landing":[3.94,1.84,5.54],"roof":[53.4,35.91,11.01,11.32,0.31],"columns":[-24.3,-16.2,-6.57,6.57,16.2,24.3],"post":0.139,"brace":1.67,"vault":[14,1.91,32,5],"emblem":1.04,"antenna":2.58,"wing":[3.08,6.95],"aisleStart":1.19,"seatingFraction":0.061},"dugout":{"centres":[-12.36,12.36],"front":-36.04,"depth":1.83,"height":2.28,"length":10.9,"posts":6,"steel":0.051,"bolt":0.012,"curveRadius":1.14,"curveSteps":18,"seats":17,"seatPitch":0.613,"seatZ":-37.16,"seat":[0.525,0.49,0.534],"eye":1.2,"eyeForward":0.148,"fourth":[3.35,1.5,2.09],"banner":[13.85,1.01,-35.33],"screen":[0,-39.46,7.76,4.88,2.64,0.51],"display":[6.61,2.55],"bin":[0.54,1.04,0.64],"bins":[-38.3,-6.52,6.52,38.3],"gate":[5.16,1.32,2.33],"bottle":[0.037,0.242],"bag":[0.51,0.244,0.265]},"perimeter":{"wall":[-38.95,2.34,0.31],"block":[0.615,0.286,0.009],"fenceX":59.4,"fenceZ":-39.29,"netHeight":12.55,"poleSpacing":5.82,"mesh":0.156,"blueHeight":3.47,"board":[4.28,1,-35.65,56.27],"masts":[[-63.64,-37.63],[68.29,-37.73],[-63.23,43.13],[66.44,42.99]],"pole":[30.3,0.29,0.161],"bank":[3.63,2.88,6,5],"spares":[[-61.7,-14],[-61.9,22],[61.64,11],[62.5,-24]]},"site":{"radius":340,"ridgeDistance":960,"ridgeStep":2,"ridgeDegrees":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0.23,0.33,0.51,0.44,0.48,0.45,0.44,0.39,0.37,0.36,0.34,0.35,0.31,0.2,0.09,0.03,0,0,0,0,0,0,0,0,0,0,0,0,0,0.04,0,0,0,0.03,0.15,0.26,0.26,0.15,0.08,0.03,0,0.03,0.12,0.1,0.22,0.29,0.27,0.18,0.29,0.4,0.48,0.51,0.49,0.55,0.57,0.61,0.72,0.7,0.7,0.7,0.72,0.78,0.82,0.78,0.83,0.89,1,1.11,1.21,1.31,1.33,1.36,1.43,1.5,1.57,1.64,1.72,1.72,2,1.93,1.98,1.98,2.08,2.15,2.38,2.38,2.39,2.47,2.85,3.06,3.38,3.51,3.52,3.32,3.35,2.94,2.34,1.91,1.95,2.02,2.17,2.21,2.64,3.14,3.64,3.73,3.83,3.74,3.75,3.75,3.76,3.62,3.62,3.27,2.78,2.45,2.18,1.8,1.87,1.77,1.77,1.7,1.7,1.87,2.21,2.25,2.25,2.34,2.43,2.32,2.31,2.27,2.02,1.82,1.61,1.43,1.24,1.25,0.89,0.51,0.37,0.3,0.36,0.33,0.32,0.29,0.12,0.12,0.09,0.16,0.01,0.08,0.12,0.17,0.19,0.1,0,0,0,0],"neighbours":[[-119,-2,100,64,0],[74,-1.5,39.8,16.45,1],[-96,-111,98,56,1]],"shortMasts":[[-61.09,15.37],[-135.3,-46.41],[-64.33,-76.1],[-66.36,-147.6],[-152.38,73.13],[84,24],[83,-23],[-168,34]],"national":[32.6,195.8,99.8,115,14.6],"nationalLights":[[-37.88,112.29],[102.46,109.62],[-40,272],[104,275]],"nationalMastHeight":43,"yard":[0,-68,129,55],"kiosk":[29,-55,5.8,3.45,3.14],"crane":[-42,-154,26,38],"cypress":[-56,60,-43.5,4.55,3.1],"pines":[-172,212,-125,15.5,5.6],"parking":[0,69,122,35],"buildings":[[-32,55,31,7.1,10],[94,6,16,4.5,90],[125,17,40,5.9,80],[158,42,18,7,104],[-228,24,23,6,67]],"walls":[[[-66,-40],[-65,-250],[-58,-255],[108,-166],[167,-134],[212,-109],[194,-39],[84,-41]],[[83,-41],[83,50]],[[47,284],[120,321]],[[154,177],[198,185]]],"paths":[[[-54,-267],[-62,-247],[-57,-97],[-32,-56],[-18,-46],[77,-49],[90,-50],[99,-59]],[[195,196],[142,209],[113,281],[46,320],[-64,279],[-168,242],[-172,81],[-245,71],[-259,51],[-252,3],[-119,-282]],[[131,-214],[119,-188],[-48,-276]],[[-171,81],[170,81]],[[63,78],[64,-62]]]},"conditions":{"summer":["2026-07-07T11:00:00Z",0.23,1],"winter":["2026-01-18T11:00:00Z",0.57,0.91],"cloud":["2026-03-18T13:00:00Z",0.95,0.69],"night":["2026-09-20T18:40:00Z",0.41,0.37],"afternoon":["2026-06-15T13:30:00Z",0.31,1],"golden":["2026-04-21T16:25:00Z",0.35,0.93],"rain":["2026-10-26T14:50:00Z",0.99,0.53]},"lens":{"fov":60,"range":[-70,80],"zoom":[27,83],"clip":[0.018,1900],"pano":4096},"photos":{"1":[[0,1.29,0],[0,3.26,37.3],62.2,1100,804,"winter"],"2":[[-47.5,1.51,29.12],[-17,5.19,40.25],46.8,800,600,"afternoon"],"4":[[0,6.2,39.12],[0.84,-2.13,-23.2],20.6,1345,896,"summer"],"5":[[11,6.56,39.8],[38,1.5,-4],23.8,986,740,"cloud"],"6":[[35.3,6.71,44.26],[11,-5.96,-26],59,1568,720,"winter"]},"artwork":[["CQ","#dddcd3","#9d4753"],["VIA","#be2474","#ffffff"],["MATCHDAY    •    TA’ QALI","#d85375","#ffffff"],["FORTINA  XI","#1b314c","#ffffff"],["TEAMWORK","#243046","#ffffff"],["ISLET","#852953","#ffffff"],["CasaBlu","#ffffff","#477aa2"],["KICK 365","#006c8a","#fffddd"],["GĦALIK","#cec735","#35251a"],["RED SANDS","#b22937","#ffffff"],["MERĦBA","#f0efea","#af2735"],["PitchPost","#202a46","#ffffff"],["CLUB SPORT","#161619","#efefed"],["FORTINA  XI","#1b314c","#ffffff"],["TEAMWORK","#243046","#ffffff"],["ISLET","#852953","#ffffff"],["CasaBlu","#ffffff","#477aa2"],["KICK 365","#006c8a","#fffddd"],["GĦALIK","#cec735","#35251a"],["RED SANDS","#b22937","#ffffff"],["MERĦBA","#f0efea","#af2735"],["PitchPost","#202a46","#ffffff"],["CLUB SPORT","#161619","#efefed"],["FORTINA  XI","#1b314c","#ffffff"],["TEAMWORK","#243046","#ffffff"],["ISLET","#852953","#ffffff"],["CasaBlu","#ffffff","#477aa2"],["KICK 365","#006c8a","#fffddd"],["GĦALIK","#cec735","#35251a"],["RED SANDS","#b22937","#ffffff"],["MERĦBA","#f0efea","#af2735"],["PitchPost","#202a46","#ffffff"],["CLUB SPORT","#161619","#efefed"],["FORTINA  XI","#1b314c","#ffffff"],["TEAMWORK","#243046","#ffffff"],["ISLET","#852953","#ffffff"],["CasaBlu","#ffffff","#477aa2"],["KICK 365","#006c8a","#fffddd"],["GĦALIK","#cec735","#35251a"],["RED SANDS","#b22937","#ffffff"],["MERĦBA","#f0efea","#af2735"],["PitchPost","#202a46","#ffffff"],["CLUB SPORT","#161619","#efefed"],["FORTINA  XI","#1b314c","#ffffff"],["TEAMWORK","#243046","#ffffff"],["ISLET","#852953","#ffffff"],["CasaBlu","#ffffff","#477aa2"],["KICK 365","#006c8a","#fffddd"],["GĦALIK","#cec735","#35251a"],["RED SANDS","#b22937","#ffffff"],["MERĦBA","#f0efea","#af2735"],["PitchPost","#202a46","#ffffff"],["CLUB SPORT","#161619","#efefed"]]};
 // Kloppenheim 06, CC0. Baked cosine irradiance and rough specular, RGB linear.
 const outdoorProbe={"sunElevation":0.08283496254582468,"light":[[0.5446,0.7122,0.988,0.2641,0.4027,0.6683],[0.5637,0.7265,0.9939,0.2812,0.4206,0.6851],[0.5836,0.7417,1.0004,0.307,0.4479,0.7114],[0.6014,0.7556,1.0065,0.3359,0.479,0.7422],[0.6139,0.7656,1.0112,0.3592,0.5053,0.7691],[0.6186,0.7697,1.0134,0.3696,0.5185,0.7841],[0.6145,0.767,1.0125,0.364,0.5145,0.7821],[0.6022,0.758,1.0087,0.3449,0.4949,0.764],[0.5842,0.7444,1.0028,0.319,0.4666,0.7359],[0.5638,0.729,0.9961,0.2936,0.4379,0.7064],[0.5445,0.7144,0.9899,0.2739,0.4152,0.6828],[0.5289,0.7025,0.9849,0.2614,0.4008,0.668],[0.5187,0.6946,0.9815,0.2552,0.3936,0.661],[0.5153,0.6916,0.9802,0.2531,0.3912,0.6586],[0.5188,0.6936,0.9808,0.2533,0.3913,0.6584],[0.5289,0.7007,0.9834,0.2559,0.3941,0.6606],[0.4933,0.6501,0.9067,0.3089,0.471,0.7756],[0.5411,0.685,0.9209,0.3511,0.5067,0.7966],[0.5946,0.7264,0.94,0.4673,0.6153,0.8837],[0.6449,0.7676,0.9617,0.6247,0.7659,1.0093],[0.683,0.8006,0.9812,0.7643,0.9029,1.1255],[0.6982,0.8156,0.9914,0.8252,0.9736,1.1927],[0.687,0.8087,0.9894,0.78,0.9499,1.1879],[0.6512,0.781,0.975,0.6585,0.8418,1.1094],[0.5995,0.7396,0.9527,0.5166,0.694,0.9816],[0.5446,0.6956,0.9298,0.402,0.5667,0.8596],[0.497,0.6584,0.9124,0.3356,0.4936,0.7893],[0.4622,0.6315,0.9015,0.3079,0.4691,0.7757],[0.4412,0.6148,0.8954,0.3111,0.4791,0.7979],[0.4348,0.6096,0.8941,0.3303,0.5013,0.8242],[0.4402,0.6131,0.8951,0.3392,0.5088,0.8279],[0.4591,0.6262,0.8988,0.3228,0.4892,0.802],[0.4447,0.5811,0.7965,0.4311,0.6343,0.9755],[0.4984,0.6176,0.8075,0.4791,0.6532,0.9494],[0.5672,0.6694,0.8308,0.6427,0.7897,1.0322],[0.636,0.7259,0.8615,0.9052,1.0215,1.195],[0.6909,0.7753,0.8936,1.1865,1.2622,1.3602],[0.7151,0.8004,0.9129,1.3103,1.379,1.4472],[0.6991,0.7911,0.9103,1.2026,1.3295,1.4344],[0.6462,0.749,0.8857,0.9923,1.1843,1.3661],[0.5725,0.6883,0.8498,0.7541,0.9509,1.2039],[0.4989,0.6282,0.8169,0.5396,0.7225,1.0145],[0.4433,0.5842,0.7961,0.439,0.6214,0.9339],[0.4102,0.5587,0.7879,0.4109,0.6142,0.9617],[0.3954,0.5486,0.7884,0.4388,0.6668,1.0464],[0.3939,0.5502,0.794,0.4861,0.7268,1.1157],[0.4,0.5553,0.7972,0.5038,0.7429,1.1254],[0.4138,0.5628,0.796,0.4698,0.6954,1.0639],[0.3916,0.4985,0.6589,0.4755,0.6304,0.8463],[0.4334,0.5226,0.659,0.4878,0.6024,0.7696],[0.4989,0.5698,0.6772,0.5978,0.6725,0.7806],[0.5715,0.6282,0.7085,0.8229,0.8583,0.8931],[0.6321,0.683,0.7446,1.0538,1.053,1.0232],[0.6593,0.7122,0.7681,1.1136,1.1051,1.0588],[0.6405,0.7016,0.7654,0.9825,1.0096,0.9996],[0.5826,0.6553,0.7377,0.8402,0.9302,0.9782],[0.5048,0.5911,0.6991,0.6645,0.7755,0.8872],[0.433,0.5322,0.6666,0.4759,0.596,0.7603],[0.3859,0.4954,0.6515,0.4301,0.5607,0.7493],[0.365,0.4816,0.6528,0.4484,0.6022,0.8212],[0.3621,0.4852,0.666,0.512,0.6926,0.9339],[0.3669,0.4942,0.6796,0.5754,0.7735,1.0147],[0.369,0.4958,0.6807,0.5831,0.7834,1.0218],[0.3739,0.4938,0.6706,0.5301,0.7144,0.9523],[0.3291,0.4005,0.501,0.2484,0.2885,0.3245],[0.3538,0.4101,0.4916,0.2417,0.2651,0.2882],[0.4029,0.443,0.5004,0.2729,0.2781,0.2813],[0.4637,0.4895,0.5229,0.3483,0.3373,0.3128],[0.5154,0.5351,0.5514,0.4085,0.3922,0.3482],[0.5394,0.5612,0.572,0.4114,0.3979,0.349],[0.5225,0.5524,0.5706,0.3628,0.3506,0.3168],[0.4728,0.5139,0.549,0.3267,0.3295,0.312],[0.4089,0.4619,0.5187,0.2713,0.2903,0.2893],[0.3544,0.4177,0.496,0.213,0.2451,0.2626],[0.3237,0.3953,0.4906,0.2233,0.2587,0.2838],[0.3147,0.3934,0.5008,0.2502,0.2901,0.3224],[0.3206,0.4062,0.5216,0.2855,0.3321,0.3669],[0.3285,0.4182,0.538,0.3148,0.3687,0.3974],[0.3287,0.418,0.5375,0.3161,0.3728,0.4005],[0.3253,0.4081,0.5211,0.2808,0.3322,0.3679],[0.2653,0.2997,0.3438,0.1456,0.1428,0.1365],[0.2735,0.2978,0.3305,0.1386,0.13,0.1213],[0.2995,0.3128,0.3302,0.1362,0.1238,0.1118],[0.3356,0.3385,0.34,0.1269,0.1166,0.1028],[0.367,0.364,0.3534,0.1159,0.1106,0.0973],[0.3818,0.38,0.3649,0.1172,0.1141,0.0992],[0.3718,0.3761,0.3659,0.1161,0.1141,0.0995],[0.3393,0.3527,0.3549,0.1173,0.1181,0.1056],[0.3011,0.3231,0.3395,0.1213,0.1248,0.1135],[0.2732,0.3017,0.3314,0.1325,0.136,0.125],[0.2605,0.2947,0.3348,0.1524,0.1545,0.1444],[0.2601,0.3,0.3477,0.1605,0.1631,0.1538],[0.2686,0.3139,0.3668,0.1584,0.162,0.153],[0.2764,0.3244,0.3801,0.1633,0.1682,0.1593],[0.2766,0.3238,0.3793,0.1713,0.176,0.1688],[0.2698,0.3124,0.364,0.1601,0.1625,0.1569],[0.2077,0.2124,0.2162,0.1636,0.1529,0.1475],[0.2074,0.2071,0.2063,0.1563,0.1418,0.133],[0.2143,0.2095,0.2025,0.1504,0.1336,0.1215],[0.2257,0.2167,0.2037,0.1429,0.1264,0.1126],[0.2356,0.2237,0.2062,0.1396,0.1244,0.11],[0.2401,0.2281,0.2088,0.1457,0.1304,0.1148],[0.2347,0.2257,0.2083,0.1554,0.1399,0.1235],[0.2227,0.2182,0.2055,0.1682,0.1534,0.1377],[0.2107,0.2101,0.2029,0.1873,0.173,0.1588],[0.2041,0.2064,0.2043,0.2084,0.1944,0.1812],[0.2031,0.2084,0.2101,0.2198,0.2074,0.1957],[0.2072,0.2155,0.2199,0.2138,0.2047,0.195],[0.2143,0.2248,0.2308,0.1985,0.1923,0.1848],[0.2186,0.23,0.237,0.1882,0.1833,0.1781],[0.2182,0.229,0.2361,0.1833,0.1779,0.1744],[0.2132,0.2217,0.228,0.1743,0.1669,0.1637],[0.1674,0.1588,0.1478,0.2249,0.2016,0.1885],[0.1662,0.157,0.1457,0.2221,0.1972,0.1826],[0.1661,0.1563,0.1442,0.2213,0.1946,0.1782],[0.1666,0.1564,0.1434,0.2226,0.1941,0.1759],[0.1673,0.1567,0.1431,0.2262,0.1961,0.1763],[0.1677,0.1571,0.1431,0.2319,0.2005,0.1795],[0.1674,0.1571,0.1432,0.2393,0.207,0.1853],[0.1667,0.1569,0.1436,0.2476,0.2151,0.1932],[0.1662,0.1572,0.1445,0.2555,0.2235,0.2022],[0.1662,0.1579,0.1459,0.2611,0.2303,0.2101],[0.1669,0.1593,0.1476,0.2627,0.2337,0.215],[0.1685,0.1612,0.1496,0.2594,0.2326,0.2157],[0.1702,0.1629,0.1513,0.2525,0.2278,0.2129],[0.171,0.1636,0.1521,0.2442,0.2211,0.2078],[0.1707,0.163,0.1516,0.2363,0.214,0.2016],[0.1693,0.1611,0.15,0.2297,0.2073,0.195]]};
 
@@ -64,6 +64,8 @@ const Look = (() => {
       wet: true,
     },
   };
+  presets.summer = {...presets.afternoon, title:"Clear summer midday", lux:100000, shadow:.43, length:.23};
+  presets.winter = {...presets.cloud, title:"Winter · broken cloud", lux:47500, shadow:.28, length:1.53};
   const levels = ["low", "medium", "high", "ultra"],
     test = typeof capture !== "undefined" ? capture : null;
   const cfg = {
@@ -72,6 +74,7 @@ const Look = (() => {
     tone: test?.tone || "aces",
     stripes: "stripes",
     attendance: 0.73,
+    centenaryCrowd: CentenarySpec.stand.seatingFraction,
     shadows: true,
     grade: true,
     focus: true,
@@ -247,14 +250,19 @@ const Look = (() => {
       o.mask = mask;
     }
     for (let n = 0; n < (light.lamps ? 2 : 1); n++) {
-      let az = 0.59 - view + n * 2.34;
+      let az = 0.59 - view + n * 2.34, reach = light.length;
+      if(g?.venue===0 && !light.lamps){
+        const [east,up,south]=centenaryLight(cfg.preset).sun;
+        az = Math.atan2(south,east)+view;
+        reach = Math.min(2.9, Math.hypot(east,south)/Math.max(.12,up));
+      }
       ctx.save();
       ctx.globalAlpha = light.shadow * (n ? 0.54 : 1);
       ctx.transform(
         1,
         0,
-        -Math.cos(az) * light.length,
-        -Math.sin(az) * light.length * 0.21,
+        -Math.cos(az) * reach,
+        -Math.sin(az) * reach * 0.21,
         0,
         0,
       );
@@ -332,8 +340,10 @@ const Look = (() => {
     slider.min = 0;
     slider.max = 1;
     slider.step = 0.05;
-    slider.value = cfg.attendance;
-    slider.oninput = () => (cfg.attendance = +slider.value);
+    const field = (g?.venue ?? venue) === 0 ? "centenaryCrowd" : "attendance";
+    slider.step = 0.01;
+    slider.value = cfg[field];
+    slider.oninput = () => (cfg[field] = +slider.value);
     l.append(slider);
     form.append(l);
     for (let [id, title] of Object.entries({
@@ -4130,24 +4140,24 @@ function buildCentenary(v){
        let x=center+(i-(a.seats-1)*.5)*a.seatPitch,y=deck+rise*j,z=first+(j+.57)*depth;
        let t=rand(),id=0;while(id<5&&(t-=a.fractions[id])>0)id++;
        const col=parseInt(a.seatColors[id].slice(1),16);
-       B(x,y,z,a.bucket[0],a.bucket[1],a.bucket[2],tint(col,.87+rand()*.22),M.seat,0,'bucket');
+       B(x,y,z,a.bucket[0],a.bucket[1],a.bucket[2],tint(col,.82+rand()*.245),M.seat,0,'bucket');
        counts.push([x,y,z,rand(),rand()])
     }
  }
  G('crowd');
- let attendance=typeof Look==='undefined'?a.seatingFraction:Look.cfg.attendance;
- if(attendance===.73)attendance=a.seatingFraction;
+ let attendance=typeof Look==='undefined'?a.seatingFraction:Look.cfg.centenaryCrowd;
  for(let [x,y,z,u,v] of counts){
    let cluster=.8+.32*Math.sin(x*1.77+.25*z)+.27*Math.sin(z*3);
-   if(u<attendance*(attendance>.6?1:Math.abs(x)<roofWidth*.5?1.52:.41)*cluster)P(x,y+.779,z-.112,.58,1.07,W,M.fan,pi,Math.floor(v*12))
+   if(u<attendance*(attendance>.6?1:Math.abs(x)<roofWidth*.5?1.52:.41)*cluster)P(x,y+.779,z-.112,.58,1.07,W,M.fan,0,Math.floor(v*12))
  }
  G('press');
  const press=first+lower*depth,low=deck+lower*rise;
- box(0,low,press+2.31,vipW,vipTop-low,4.42,0x737a7e,M.concrete);
+ box(0,low,press+2.47,vipW,vipTop-low,4.42,0x626e74,M.concrete);
  for(let j of [0,1]){
-   let y=low+.98+j*vipDepth,w=j?4.98:vipW-.45,z=press-(j?.284:.022);
+   let y=low+.98+j*vipDepth,w=j?4.98:vipW-.45,z=press-(j?.39:.14);
    B(0,y,z,w+.22,1.39,.167,0x454d54);
-   P(0,y,z-.1,w,1.196,0x667681,M.steel);
+   P(0,y,z-.105,w,1.196,0x4b5960,M.steel);
+   P(0,y+.19,z-.109,w,.77,0xbfced6,M.steel);
    for(let x=-w*.5;x<=w*.5;x+=1.144)B(x,y,z-.132,.054,1.213,.056,D);
    B(0,y-.776,z-.071,w+.31,.174,.28,0xafb1ad)
  }
@@ -4169,7 +4179,7 @@ function buildCentenary(v){
  // Cantilever ends, triangulated webs, corrugations and arched centre.
  G('roof');
  let mid=lip+span*.5;
- B(0,height,mid,roofWidth,fascia,span,0x868f8f,M.roof);
+ B(0,height,mid,roofWidth,fascia,span,0x565e60,M.roof);
  B(0,height-.16,lip,roofWidth,.095,.15,D,M.steel);
  for(let z=lip;z<=lip+span;z+=1.44)B(0,height-.285,z,roofWidth,.198,.19,0x4e5352,M.steel);
  for(let x of a.columns){
@@ -4203,7 +4213,8 @@ function buildCentenary(v){
    T(x,height+1,lip+2.17,a.antenna+.81,.028,light)
  }
  P(0,height+vh*.486,lip-.104,a.emblem*1.61,a.emblem,0xe4e0d4,M.decal,pi,0);
- B(0,7.289,wall+a.depth,full,.85,.11,0xa34942);
+ B(0,7.289,wall+a.depth,full,.85,.11,0x4a5359);
+ for(let i of sides)B(i*vipW*.39,low+vipDepth*.5,press-.16,2.01,.097,.193,light);
  G('boundary');
  const [zWall,wallH,thick]=e.wall,[bw,bh,joint]=e.block;
  const [gate,gw,gh]=d.gate;
@@ -4250,6 +4261,7 @@ function buildCentenary(v){
     box(i*59.97,-.014,-1.01,2,.02,75,0xc0b49d,M.concrete)
  }
  for(let [x,z] of e.spares)goal(x,z,Math.sign(x),.67);
+ G('perimeterNet');
  const stop=e.fenceZ;
  P(0,e.netHeight/2,stop,2*e.fenceX,e.netHeight,0x707a73,M.net);
  P(0,wallH+1.05,stop+.037,2*e.fenceX,2.16,0x5e6965,M.chain);
@@ -4268,6 +4280,7 @@ function buildCentenary(v){
  B(sx,bottom+sh*.648,front+.03,ew+.269,eh+.197,.115,black);
  P(sx,bottom+sh*.648,front+.091,ew,eh,W,M.screen);
  P(sx,bottom+.98,front+.021,3.23,1.42,W,M.decal,0,1);
+ B(0,d.banner[1]*.5,d.banner[2]-.041,d.banner[0],d.banner[1],.072,0x524b4b);
  P(0,d.banner[1]*.5,d.banner[2],d.banner[0],d.banner[1],W,M.decal,0,2);
  const [fw,fd,fh]=d.fourth;
  B(0,fh,d.seatZ,fw,.083,fd,0xbabfc0,M.shell);
@@ -4334,6 +4347,495 @@ function buildCentenary(v){
 }
 
 ;
+// A NOAA fractional-year solar position projected into the pitch basis.
+// Time in the spec is UTC so the summer time offset is never applied twice.
+function centenaryLight(name,s=CentenarySpec){
+ const [time,cover,exposure]=s.conditions[name]||s.conditions.summer;
+ const date=new Date(time),yr=date.getUTCFullYear(),hours=date.getUTCHours()+date.getUTCMinutes()/60;
+ const day=(date-Date.UTC(yr,0,1))/86400000;
+ const a=2*Math.PI/365*(day-.5),c=Math.cos,b=Math.sin,d=Math.PI/180;
+ const e=229.18*(.000075+.001868*c(a)-.032077*b(a)-.014615*c(2*a)-.040849*b(2*a));
+ const decl=.006918-.399912*c(a)+.070257*b(a)-.006758*c(2*a)+.000907*b(2*a)-.002697*c(3*a)+.00148*b(3*a);
+ const h=d*(15*hours+e/4+s.origin.lon-180),lat=d*s.origin.lat;
+ const N=c(lat)*b(decl)-b(lat)*c(decl)*c(h),E=-c(decl)*b(h);
+ const bearing=d*s.origin.bearing;
+ const sun=[E*b(bearing)+N*c(bearing),b(lat)*b(decl)+c(lat)*c(decl)*c(h),E*c(bearing)-N*b(bearing)];
+ return {sun,cover,exposure,night:name==='night'?1:0}
+}
+function stadiumCamera(eye,target,fov,aspect,shift=0,span=0,up=[0,1,0]){
+ const {unit,sub,cross,dot,mul}=OfficeMath;
+ const f=unit(sub(target,eye)),right=unit(cross(f,up)),above=unit(cross(right,f)),[near,far]=CentenarySpec.lens.clip;
+ const k=span?1/span:1/Math.tan(fov*Math.PI/360);
+ const rows=[mul(right,k/aspect),mul(above,k),mul(f,span?2/(far-near):(far+near)/(far-near)),span?[0,0,0]:f.slice()];
+ for(let row of rows)row.push(-dot(row,eye));
+ rows[2][3]-=span?(far+near)/(far-near):2*far*near/(far-near);
+ if(span)rows[3][3]=1;
+ for(let i=0;i<4;i++)rows[1][i]+=shift*rows[3][i];
+ return {eye,f,right,above,lens:[aspect/k,1/k,shift],span,matrix:new Float32Array(Array.from({length:16},(_,i)=>rows[i%4][i>>2]))}
+}
+function stadiumSigns(){
+ const cv=document.createElement("canvas");cv.width=4096;cv.height=1024;
+ const c=cv.getContext("2d");
+ const list=CentenarySpec.artwork;
+ for(let i=0;i<list.length;i++){
+   const [word,bg,fg]=list[i];
+   c.setTransform(1,0,0,1,512*(i%8),128*(i>>3));
+   c.fillStyle=bg;c.fillRect(0,0,512,128);
+   c.textAlign="center";c.fillStyle=fg;
+   if(i===0){
+     c.save();c.scale(2.92,1);c.beginPath();c.arc(88,64,52,0,7);c.fill();c.fillStyle=bg;c.font="bold 44px Arial";c.fillText(word,88,79);c.restore()
+   }else{
+     c.font='italic 900 '+(i===2?86:71)+'px Arial';c.fillText(word,256,88,461);
+     if(i>2){c.fillStyle=fg;c.fillRect(10,10,9,108);c.fillRect(493,10,9,108)}
+   }
+ }
+ return cv
+}
+const stadiumVertex=`
+layout(location=0) in vec3 point;
+layout(location=1) in vec3 normal;
+layout(location=2) in vec2 uv;
+layout(location=3) in vec3 A;
+layout(location=4) in vec3 B;
+layout(location=5) in vec3 C;
+layout(location=6) in vec3 origin;
+layout(location=7) in vec4 pigment;
+uniform vec3 eye;
+uniform mat4 vp;
+out vec3 P,N,base;
+out vec2 U;
+flat out int kind,slot;
+void main(){
+ kind=int(pigment.w);
+ slot=int(fract(pigment.w)*1024.+.5);
+ base=pigment.rgb/255.;
+ U=uv;
+ P=origin+A*point.x+B*point.y+C*point.z;
+ N=normalize(normal.x*normalize(A)+normal.y*normalize(B)+normal.z*normalize(C));
+ if(kind==11||kind==25){
+    vec3 l=eye-origin;
+    vec3 side=normalize(vec3(l.z,0.,-l.x));
+    P=origin+side*length(A)*point.x+B*point.y;
+    N=normalize(l);
+ }
+ gl_Position=vp*vec4(P,1.);
+}`;
+const stadiumSky=`
+uniform sampler2D air;
+uniform vec3 sun;
+uniform vec3 weather;
+float sat(float x){return clamp(x,0.,1.);}
+vec3 sky(vec3 ray){
+ float height=max(0.,ray.y);
+ float glow=max(dot(ray,sun),0.);
+ float noon=smoothstep(.01,.6,sun.y);
+ float dusk=(1.-noon)*(1.-weather.z);
+ float grey=weather.x;
+ vec3 blue=mix(vec3(.21,.51,.79),vec3(.48,.58,.68),grey);
+ vec3 horizon=mix(vec3(.834,.895,.919),vec3(1.,.747,.551),dusk);
+ vec3 day=mix(horizon,blue,pow(height,.5));
+ day+=vec3(.17,.109,.092)*pow(glow,9.);
+ vec2 coord=ray.xz*.038/(height+.112)+vec2(.22,.37);
+ float f=texture(air,coord).r;
+ float m=texture(air,coord*3.32+.441).r;
+ float density=smoothstep(.644-.296*grey,.751-.231*grey,f*.81+m*.19);
+ float shadow=sat((f-.47)*1.37);
+ vec3 cloud=mix(vec3(1.,.985,.967),vec3(.502,.551,.598),shadow*grey);
+ cloud*=1.+.06*m;
+ day=mix(day,cloud,sat(density+smoothstep(.48,.99,grey)*.79));
+ day+=vec3(1.,.97,.82)*smoothstep(.99972,.99995,glow)*(1.-grey);
+ return mix(day,vec3(.019,.047,.094)+.09*(1.-height)+.041*density,weather.z);
+}
+`;
+const stadiumFragment=stadiumSky+`
+uniform sampler2D grain,plants,signs,scores,crowd,people;
+uniform vec3 eye;
+uniform vec4 roof,deck,pitchInfo;
+uniform vec2 dugouts;
+uniform vec4 shelter;
+uniform float goalWidth,cut;
+uniform vec3 towers[4];
+in vec3 P,N,base;
+in vec2 U;
+flat in int kind,slot;
+out vec4 frag;
+float hash(vec2 a){
+ vec3 p=fract(vec3(a.xyx)*vec3(.1031,.103,.0973));p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);
+}
+float edge(vec2 uv,float width){
+ vec2 q=abs(fract(uv-.5)-.5);
+ vec2 aa=max(vec2(.0001),fwidth(uv));
+ vec2 wire=1.-smoothstep(vec2(width)-aa*.5,vec2(width)+aa*.5,q);
+ return max(wire.x,wire.y)*(1.-smoothstep(.28,1.03,max(aa.x,aa.y)));
+}
+float castRoof(vec3 p){
+ vec3 hit=p+sun*((roof.z-p.y)/max(.04,sun.y));
+ float inside=min(roof.x*.5-abs(hit.x),min(hit.z-roof.y,roof.y+roof.w-hit.z));
+ return (1.-step(roof.z-.12,p.y))*smoothstep(-.052,.052,inside);
+}
+void main(){
+ vec3 V=normalize(eye-P),n=normalize(N);
+ if(dot(n,V)<0.)n=-n;
+ float dist=length(eye-P);
+ if(cut>0. && P.y>.08 && dist<cut)discard;
+ vec3 c=base;
+ float alpha=1.;
+ float gloss=0.;
+ float emissive=0.;
+ float glow=0.;
+ vec2 xy=P.xy+vec2(P.z*.78,P.z*.24);
+ vec2 world=abs(n.y)>.67?P.xz:(abs(n.x)>.68?P.zy:P.xy);
+ vec2 tiled=world*.39;
+ float noise=texture(grain,tiled).r-.5;
+ float grit=texture(grain,world*1.236).g-.5;
+ float flash=weather.z;
+ vec3 key=mix(sun,normalize(vec3(-.54,.88,-.33)),flash);
+ float direct=clamp((1.-weather.x)*1.34,.047,1.);
+ float shade=castRoof(P);
+ float detail=1.;
+ float ambient=1.;
+ float diff=max(0.,dot(n,key));
+ if(kind==6){
+    vec3 fibre=texture(grain,P.xz*.6).rgb;
+    vec2 tu=P.xz*vec2(.088,.104);
+    float tufts=texture(grain,tu).b-.5;
+    float angle=dot(normalize(V.xz+vec2(.001)),key.xz);
+    float contrast=(.42+.49*abs(angle))*(.032+.019*direct);
+    float roll=sin(3.14159265*(P.x/pitchInfo.w+.5));
+    float sheen=(sign(roll)*contrast*(.34+angle*.43+V.z*.51));
+    float seam=smoothstep(.0,.032,abs(roll));
+    c=mix(vec3(.333,.391,.215),vec3(.158,.462,.153),.59+.37*direct);
+    c*=1.+sheen+tufts*.162+noise*.043+.045*(fibre.g-.5);
+    c*=.984+.016*seam;
+    float closeup=1.-smoothstep(3.,21.,dist);
+    c*=1.+closeup*(.48*(fibre.b-.52)-.28*step(fibre.b,.235));
+    float rake=texture(grain,vec2(P.x*.042,P.z*.12)).g-.5;
+    c*=1.+rake*.065;
+    if(slot==1)c*=vec3(.86,.94,.91);
+    c*=1.-.197*(1.-smoothstep(.035,.51,V.y))*step(.1,key.y)*step(.35,direct)*(1.-direct);
+    c+=vec3(.142,.058,.018)*pow(max(.0,dot(-V,key)),4.)*direct;
+    diff=max(0.,key.y+.24*(fibre.b-.5)*closeup);
+    // Masts, goal supports and their crossbars projected onto the pile.
+    vec2 foot=P.xz;
+    vec2 dir=normalize(key.xz);
+    vec2 side=vec2(-dir.y,dir.x);
+    for(int j=0;j<4;j++){
+      vec2 v=towers[j].xz-foot;
+      float s=dot(dir,v);
+      if(s>0.&&s<towers[j].y*length(key.xz)/max(.035,key.y))shade=max(shade,1.-smoothstep(.105,.229,abs(dot(side,v))));
+    }
+    vec2 hit=foot+key.xz*2.44/max(.03,key.y);
+    if(abs(hit.y)<goalWidth*.5)shade=max(shade,1.-smoothstep(.038,.091,abs(abs(hit.x)-pitchInfo.x)));
+    for(int i=-1;i<=1;i+=2)for(int j=-1;j<=1;j+=2){
+      vec2 v=vec2(float(i)*pitchInfo.x,float(j)*goalWidth*.5)-foot;
+      if(dot(dir,v)>0.&&dot(dir,v)<2.44*length(key.xz)/max(.03,key.y))shade=max(shade,1.-smoothstep(.033,.08,abs(dot(side,v))));
+    }
+    if(abs(P.x)<pitchInfo.x+3.&&P.z>pitchInfo.y)ambient*=.79+.21*smoothstep(.0,2.3,deck.x-P.z);
+ }else if(kind==1||kind==5){
+    gloss=kind==1?.134:.087; if(kind==5&&P.z>deck.x)c*=1.143;
+    c*=1.+grit*.098+noise*.059;
+    if(kind==5&&P.z>deck.x)ambient=.68+.32*smoothstep(0.,.61,U.y);
+ }else if(kind==3||kind==4){
+    float rim=pow(1.-abs(dot(n,V)),3.);
+    float runs=texture(grain,world*vec2(1.7,.083)).r;
+    vec3 ref=reflect(-V,n);
+    float clouds=texture(air,ref.xz*.093).r;
+    vec3 reflected=mix(vec3(.41,.57,.64),vec3(.93,.96,.98),clouds);
+    float scratches=texture(grain,world*.67).g;
+    float dust=smoothstep(.608,.91,runs*.45+scratches*.55);
+    c=mix(c,reflected,.49+.46*rim)*mix(1.,.51,flash);
+    alpha=clamp((kind==3?.24:.103)+rim*.36+dust*.24+grit*.115,.044,.76);
+    float reflection=pow(max(dot(ref,key),0.),135.);
+    c+=vec3(.86,.85,.73)*reflection;alpha+=.38*reflection;
+    emissive=1.;
+ }else if(kind==8||kind==18||kind==17||kind==20||kind==16||kind==2){
+    float runs=texture(grain,world*vec2(.85,.087)).r-.5;
+    c*=1.+noise*.226+grit*.14+runs*.109;
+    if(kind==8||kind==18){
+      c*=.69+.31*smoothstep(.0,.55+noise*.25,P.y);
+      c*=1.-.28*smoothstep(.048,.404,runs)*smoothstep(.05,.82,fract(P.y*.35));
+    }
+    if(kind==16)c*=.914+.086*cos(P.x*48.+P.z*39.);
+    if(kind==17){
+      c*=1.-.125*edge(world*1.35,.007);
+      vec2 canopy=P.xz+key.xz*(shelter.z/max(.075,key.y));
+      if(abs(abs(canopy.x)-dugouts.x)<dugouts.y&&abs(canopy.y-shelter.x)<shelter.y){
+        shade=max(shade,.24+.64*edge(canopy*vec2(.46,.55),.02));
+      }
+    }
+    if(kind==20&&dist>500.)c*=.93+.092*sin(P.y*1.7+P.x*.078);
+ }else if(kind==9||kind==10){
+    vec2 cell=world*(slot==1?1./pitchInfo.z:kind==10?14.1:6.415);
+    if(kind==10)cell=mat2(.707,.707,-.707,.707)*cell;
+    float grid=edge(cell,slot==1?.027:.014);
+    if(grid<.061)discard;
+    alpha=grid;
+    if(slot==1)c=vec3(1.22);
+ }else if(kind==11||kind==25){
+    vec2 stride=vec2(4.,3.);
+    vec2 tc=(vec2(float(slot%4),float(slot/4))+clamp(U,.004,.996))/stride;
+    vec4 cut=kind==11?texture(plants,tc):texture(crowd,tc);
+    if(cut.a<.29)discard;
+    alpha=smoothstep(.27,.69,cut.a);
+    c*=cut.rgb;
+    diff=.644;
+ }else if(kind==12){
+    c=texture(scores,U).rgb;
+    emissive=1.;
+ }else if(kind==13||kind==15){
+    int id=slot+(kind==13?2:0);
+    c=texture(signs,(vec2(float(id%8),float(id/8))+clamp(U,.009,.991))/8.).rgb;
+    if(kind==15&&slot==1)c=mix(vec3(.741,.135,.433),c,smoothstep(.63,.87,c.g));
+ }else if(kind==14){
+    vec2 g=fract(U*vec2(6.,5.))-.5;
+    float spot=1.-smoothstep(.33,.437,length(g));
+    c=mix(vec3(.158),mix(vec3(.64,.68,.69),vec3(1.74,1.78,1.94),flash),spot);
+    emissive=1.;
+ }else if(kind==21){
+    c*=.99+grit*.114;
+ }else if(kind==22){
+    c=vec3(.042,.028,.029);alpha=.32*(1.-smoothstep(.28,.51,length(U-.5)));emissive=1.;
+ }else if(kind==26){
+    c=texture(people,U).rgb*base;
+    gloss=.037;
+ }
+ if(P.z>deck.x-.5&&P.z<deck.x+deck.y&&P.y<roof.z-.2&&abs(P.x)<roof.x*.5){
+    ambient*=.87;shade=max(shade,.57);
+ }
+ if(P.z< -34.&&P.z> -39.&&P.y<2.3 && abs(abs(P.x)-dugouts.x)<dugouts.y){
+    ambient*=.894+.106*smoothstep(-37.4,-35.6,P.z);
+    if(P.y<1.)ambient*=.85+.15*smoothstep(-37.5,-36.4,P.z);
+ }
+ vec3 warm=mix(vec3(1.14,.848,.641),vec3(1.024,1.019,.984),smoothstep(.015,.58,sun.y));
+ vec3 indirect=mix(vec3(.86,.896,.948),vec3(.666,.716,.788),direct)+.102*n.y;
+ vec3 energy=(indirect+direct*(1.-shade)*warm*diff*.472)*ambient;
+ energy+=vec3(.097,.068,.032)*(1.-max(n.y,0.))*(.43+direct);
+ vec3 halfVec=normalize(key+V);
+ vec3 lit=c*energy+gloss*(1.-shade)*pow(max(0.,dot(n,halfVec)),32.);
+ vec3 night=vec3(.193,.239,.341)+vec3(.64,.671,.701)*(.57+.43*n.y)*(1.-smoothstep(43.,102.,length(P.xz)));
+ lit=mix(lit,night*c,flash);
+ vec3 rgb=mix(lit,c,emissive);
+ float haze=1.-exp(-max(dist-9.,0.)*(.00074+.00069*weather.x));
+ haze=min(haze,.58);
+ rgb=mix(rgb,mix(vec3(.814,.86,.885),vec3(.069,.102,.156),flash),haze);
+ frag=vec4(rgb,alpha);
+}`;
+
+;
+// Off-screen stadium pass. The existing match canvas composites the animated
+// lineup and incidents over this colour buffer. Reuse static camera frames.
+function stadiumRenderer(canvas,scene,images) {
+ const s=CentenarySpec, gl=canvas.getContext('webgl2',{alpha:false,depth:true,antialias:true,preserveDrawingBuffer:true,powerPreference:'high-performance'});
+ if(!gl)return null;
+ function program(v,f){
+   const p=gl.createProgram();
+   for(const [type,code] of [[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]]){
+     const shader=gl.createShader(type);
+     gl.shaderSource(shader,'#version 300 es\nprecision highp float;\nprecision highp int;\n'+code);
+     gl.compileShader(shader);if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader));
+     gl.attachShader(p,shader);gl.deleteShader(shader)
+   }
+   gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
+   return p
+ }
+ const world=program(stadiumVertex,stadiumFragment),sky=program(`
+ out vec2 p;
+ void main(){p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(p,1.,1.);}`,stadiumSky+`
+ in vec2 p;
+ uniform vec3 forward,right,above,lens;
+ out vec4 pixel;
+ void main(){
+    vec3 ray=normalize(forward+p.x*lens.x*right+(p.y-lens.z)*lens.y*above);
+    pixel=vec4(sky(ray),1.);
+ }`);
+ const loc=(p,key)=>gl.getUniformLocation(p,key);
+ const attr=(j,n,bytes,offset,divisor=0)=>{
+    gl.enableVertexAttribArray(j);gl.vertexAttribPointer(j,n,gl.FLOAT,false,bytes,offset);gl.vertexAttribDivisor(j,divisor)
+ };
+ const buf=(type,data)=>{
+   let buffer=gl.createBuffer();gl.bindBuffer(type,buffer);gl.bufferData(type,data,gl.STATIC_DRAW);return buffer
+ };
+ const gpu={};
+ const batches=scene.groups.map(item=>{
+   const {key,data}=item;
+   const vao=gl.createVertexArray();
+   gl.bindVertexArray(vao);
+   if(!gpu[key]){
+      const v=scene.shapes[key];
+      gpu[key]=[buf(gl.ARRAY_BUFFER,v.data),buf(gl.ELEMENT_ARRAY_BUFFER,v.indices),v.indices.length]
+   }
+   const [vb,ib,n]=gpu[key];
+   gl.bindBuffer(gl.ARRAY_BUFFER,vb);
+   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);
+   attr(0,3,48,0);attr(1,3,48,12);attr(2,2,48,24);
+   buf(gl.ARRAY_BUFFER,data);
+   for(let j=0;j<5;j++)attr(j+3,j===4?4:3,64,j*12,1);
+   return {...item,vao,n,count:data.length/16}
+ });
+ const order=b=>b.zone==='field'?2:b.zone==='horizon'?6:b.zone==='grounds'?5:b.zone==='country'?4:1;
+ batches.sort((a,b)=>Number(a.alpha)-Number(b.alpha)||order(a)-order(b));
+ gl.bindVertexArray(null);
+ const score=document.createElement('canvas');score.width=768;score.height=288;
+ const signs=stadiumSigns();
+ const empty=document.createElement("canvas");empty.width=empty.height=2;
+ let revision=1;
+ const slots=['grain','plants','air','signs','scores','crowd','people'];
+ const up=slots.map((name,i)=>{
+    const texture=gl.createTexture(),target=gl.TEXTURE_2D;
+    for(const p of [world,sky]){gl.useProgram(p);gl.uniform1i(loc(p,name),i)}
+    function write(source){
+      gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(target,texture);
+      gl.texImage2D(target,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,source);
+      gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(target,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+      gl.generateMipmap(target);revision++;
+    }
+    const source=images[name]||({signs,scores:score})[name]||empty;
+    if(source instanceof HTMLImageElement&&!source.naturalWidth){
+       write(empty);source.addEventListener('load',()=>write(source),{once:true})
+    }else write(source);
+    return write
+ });
+ const [XS,ZS,,,,DS]=s.dugout.screen;
+ function scoreBoard(match){
+    const c=score.getContext('2d');
+    c.fillStyle='#161e20';c.fillRect(0,0,768,288);c.textAlign='center';
+    c.fillStyle='#b8cac6';c.font='bold 49px monospace';c.fillText('SWIEQI      VISITORS',384,71);
+    c.fillStyle='#ffd882';c.font='bold 133px monospace';c.fillText(match.goals+' – 0',384,190);
+    c.fillStyle='#ffafa0';c.font='bold 62px monospace';
+    const t=match.t||0;
+    c.fillText(Math.floor(t)+' MIN',384,267);
+    c.fillStyle='#121b224c';for(let j=0;j<288;j+=5)c.fillRect(0,j,768,1.1);
+    up[4](score)
+ }
+ gl.useProgram(world);
+ const put=(name,v)=>gl.uniform4fv(loc(world,name),v);
+ put('roof',[s.stand.roof[0],s.stand.roof[1],s.stand.roof[3],s.stand.roof[2]]);
+ put('deck',[s.stand.front,s.stand.depth,0,0]);
+ put('pitchInfo',[s.pitch.length/2,s.pitch.width/2,s.pitch.net,s.pitch.roll]);
+ gl.uniform1f(loc(world,'goalWidth'),s.pitch.goal[0]);
+ gl.uniform2f(loc(world,'dugouts'),s.dugout.centres[1],s.dugout.length/2);
+ put('shelter',[s.dugout.front-s.dugout.depth/2,s.dugout.depth/2,s.dugout.height,0]);
+ gl.uniform3fv(loc(world,'towers[0]'),s.perimeter.masts.flatMap(([x,z])=>[x,s.perimeter.pole[0],z]));
+ gl.depthFunc(gl.LEQUAL);
+ const vp=loc(world,'vp');
+ const record={draws:0,primitives:0,frames:0};
+ let last='',time='';
+ // Plane vs axis-aligned bounding box. Never cull a nearby object merely
+ // because its centre is off-screen.
+ function visible(b,m){
+    for(let d of [0,1,2])for(let sign of [-1,1]){
+      let w=m[15]+sign*m[12+d];
+      for(let i=0;i<3;i++){
+        let v=m[4*i+3]+sign*m[4*i+d];w+=v*(v>=0?b.hi[i]:b.lo[i])
+      }
+      if(w<-.81)return false
+    }
+    return true
+ }
+ function render(cam,match,opts={}){
+    const eye=cam.eye,weather=opts.weather||Look.cfg.preset;
+    const scoreboard=eye[2]>ZS+DS/2&&cam.f[2]<-.09&&Math.abs((XS-eye[0])*cam.f[2]-(ZS-eye[2])*cam.f[0])<Math.abs(eye[2]-ZS)*Math.max(1.07,cam.lens[0])+5;
+    let now=[Math.floor(match.t),match.goals].join('/');
+    if(scoreboard&&now!==time){scoreBoard(match);time=now}
+    const key=[...cam.matrix,canvas.width,canvas.height,revision,weather,opts.people,opts.omit,opts.cut,opts.plan,opts.away,opts.seat].join('/');
+    record.draws=record.primitives=0;
+    if(key===last)return false;
+    record.frames++;last=key;
+    const {sun,cover,exposure,night}=centenaryLight(weather);
+    gl.viewport(0,0,canvas.width,canvas.height);
+    gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);
+    gl.clearColor(.51,.59,.65,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    function light(p){
+       gl.useProgram(p);gl.uniform3fv(loc(p,'sun'),sun);gl.uniform3f(loc(p,'weather'),cover,exposure,night)
+    }
+    light(world);
+    gl.uniform1f(loc(world,'cut'),opts.cut||0);
+    gl.uniformMatrix4fv(vp,false,cam.matrix);gl.uniform3fv(loc(world,'eye'),eye);
+    const visibleBatches=batches.filter(b=>{
+       if(opts.plan&&['horizon','national','country'].includes(b.zone))return false;
+       if(b.zone===opts.omit)return false;
+       if(b.zone.startsWith('person')){
+         if(!opts.people)return false;
+         if(b.zone===('person'+Number(!!opts.away)+'-'+opts.seat))return false;
+         if(b.level&&Math.abs(eye[0]-(b.hi[0]+b.lo[0])*.5)>[1.9,3.1,4.8,6][Look.q])return false;
+       }
+       return visible(b,cam.matrix)
+    });
+    function draw(b){
+      gl.bindVertexArray(b.vao);gl.drawElementsInstanced(gl.TRIANGLES,b.n,gl.UNSIGNED_INT,0,b.count);record.draws++;record.primitives+=b.n*b.count/3
+    }
+    gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+    for(let b of visibleBatches)if(!b.alpha)draw(b);
+    gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+    gl.bindVertexArray(null);light(sky);
+    for(let [id,v] of [['forward',cam.f],['right',cam.right],['above',cam.above],['lens',cam.lens]])gl.uniform3fv(loc(sky,id),v);
+    gl.drawArrays(gl.TRIANGLES,0,3);record.draws++;
+    gl.useProgram(world);gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+    for(let b of visibleBatches)if(b.alpha)draw(b);
+    gl.depthMask(true);gl.bindVertexArray(null);gl.disable(gl.BLEND);
+    return true
+ }
+ return {render,record,dispose(){gl.getExtension('WEBGL_lose_context')?.loseContext()}}
+}
+function stadiumImages(){
+ const load=path=>{let img=new Image();img.src=path;return img};
+ return {grain:load("centenary-grain.webp"),air:load("centenary-air.webp"),plants:load("centenary-trees.webp"),crowd:load('crowd.webp')}
+}
+
+// The route, event triggers and saves stay in their original 340 m domain.
+// Only the camera and positions drawn on the turf use surveyed metres.
+function stadiumAlong(x,side){
+ const {pitch:p,dugout:d}=CentenarySpec;
+ if(side%2)return x*p.width/66;
+ if(side)return x*p.length/104;
+ const center=d.centres[1];
+ return x<0?-center+(p.length/2-center)*x/52:
+   x<=11?center*(x/5.5-1):center+(p.length/2-center)*(x-11)/41
+}
+function stadiumSeat(g){
+ return [6,8,10,4][g.seatIndex]??8
+}
+function stadiumBench(index){
+ const list=[0,22,21,1,14,13,12,23,24,2,15,16,17,18,19,20];
+ list.splice(index,0,-1);
+ return list
+}
+function stadiumSeatX(bench,seat){
+ const d=CentenarySpec.dugout;
+ return d.centres[bench]+(seat-(d.seats-1)/2)*d.seatPitch
+}
+function stadiumPass(){
+ let canvas,images,renderer,occupancy,build=0,unsupported=false;
+ function reset(){
+    if(unsupported)return false;
+    renderer?.dispose();
+    occupancy=Look.cfg.centenaryCrowd;
+    images??=stadiumImages();
+    canvas=document.createElement('canvas');
+    const scene=centenaryScene();
+    if(typeof stadiumLineup==='function')stadiumLineup(scene,images);
+    renderer=stadiumRenderer(canvas,scene,images);
+    if(!renderer){unsupported=true;return false}
+    canvas.onwebglcontextlost=e=>e.preventDefault();
+    canvas.onwebglcontextrestored=()=>{if(renderer)occupancy=-1};
+    build++;
+    return true
+ }
+ return function(ctx,w,h,pixels,g,view,opts){
+    if((!renderer||occupancy!==Look.cfg.centenaryCrowd)&&!reset())return false;
+    const factor=Math.min(pixels,Math.sqrt([510000,945000,1860000,2600000][Look.q]/(w*h)));
+    const width=Math.round(w*factor),height=Math.round(h*factor);
+    if(canvas.width!==width)canvas.width=width;
+    if(canvas.height!==height)canvas.height=height;
+    renderer.render(view,g,opts);
+    const report=renderer.record;
+    if(typeof capture!=='undefined')capture.venueRender=report;
+    return {canvas,id:[build,report.frames]}
+ }
+}
+
+;
 // Touchline camera. Coordinates in metres, with the touchline at z = -1.
 function pitch() {
   const canvas = document.createElement("canvas"),
@@ -4373,7 +4875,23 @@ function pitch() {
   const lens = Lens(),
     venueArt = Arena(load);
   let highCamera = false;
-  const bench = load("bench.jpg");
+  let bench;
+  const centenary=stadiumPass();
+  function architecture(g, view, opts={}) {
+    const frame=centenary(c,W,H,ratio,g,view,opts);
+    if(!frame)return false;
+    plate(["centenary",...frame.id],()=>c.drawImage(frame.canvas,0,0,W,H));
+    return true
+  }
+  function walkingCamera(x,z) {
+    const s=CentenarySpec, p=s.pitch;
+    const edge=(side%2?p.length:p.width)*.5+1+z;
+    const u=stadiumAlong(x,side);
+    const [X,Z]=[[-u,-edge],[-edge,u],[u,edge],[edge,-u]][side];
+    const bearing=side*Math.PI/2+yaw;
+    const eye=[X-dist*Math.sin(bearing),cy,Z-dist*Math.cos(bearing)];
+    return stadiumCamera(eye,[X,cy,Z],Math.atan(.5*H/F)*360/Math.PI,W/H,1-2*horizon/H);
+  }
   let tunnel;
   function afterCard() {
     if (tunnel) return;
@@ -4836,7 +5354,10 @@ function pitch() {
   }
   function scene(g, dt, speed, angle) {
     let { t, watch, action } = g;
-    skies[g.venue] ??= load("ground" + g.venue + ".jpg");
+    if(g.venue) {
+      skies[g.venue] ??= load("ground" + g.venue + ".jpg");
+      bench ??= load("bench.jpg");
+    }
     const sc = g.scene;
     if (g.cards > 0 || sc) afterCard();
     if (sc?.id === "exit" && sc.t >= tunnelStart) {
@@ -4886,8 +5407,10 @@ function pitch() {
     }
     const tx = x + delta(g.tx, g.x),
       tz = g.tz;
+    let surveyed=false;
     if (!seatedHere || orbit) {
-      plate(
+      if(!g.venue)surveyed=architecture(g,walkingCamera(x,z),{cut:high?0:dist-.44,omit:high?"perimeterNet":""});
+      if(!surveyed)plate(
         [
           "field",
           g.venue,
@@ -4906,7 +5429,7 @@ function pitch() {
           Math.floor(t * [5, 7, 9, 12][Look.q]),
         ],
         () => {
-          let bg = skies[g.venue],
+          let bg = skies[g.venue] ??= load("ground" + g.venue + ".jpg"),
             edge = horizon + (cy * F) / (cz + 66),
             w = Math.max(W * 1.16, H * 1.78),
             bh = w / 3;
@@ -5026,6 +5549,11 @@ function pitch() {
           [-u, -v - 34],
           [v, -u - 53],
         ][side];
+        if(surveyed){
+          xx+=cx-stadiumAlong(cx,side);
+          xx-= (side%2 ? .5/33 : 2/52)*(xx-cx+stadiumAlong(cx,side));
+          zz=-1+(zz+1)*(side%2?100/104:65/66);
+        }
         actors.push({
           x: xx,
           z: zz,
@@ -5164,13 +5692,15 @@ function pitch() {
           angle: seatedHere ? Math.PI : action ? 2.38 : angle,
         });
       actors.sort((a, b) => depth(b.x, b.z) - depth(a.x, a.z)).forEach(actor);
-      if (half === 33) goal(0, -1, 0);
+      if (!surveyed && half === 33) goal(0, -1, 0);
+      if(!surveyed){
       let shade = c.createLinearGradient(0, 0, W, H);
       shade.addColorStop(0, "#ffd88020");
       shade.addColorStop(0.54, "#00000000");
       shade.addColorStop(1, "#00172949");
       c.fillStyle = shade;
       c.fillRect(0, 0, W, H);
+    }
     }
     function floorUnderSeats() {
       let floor = c.createLinearGradient(0, 0, 0, H);
@@ -5201,7 +5731,21 @@ function pitch() {
         k *= 1 + 0.021 * (1 - Math.exp(-g.sceneTime * 0.9));
         base += k * 0.009 * Math.sin(g.sceneTime * 1.6);
       }
-      if (seatedHere) {
+      let index=stadiumSeat(g), row=stadiumBench(index);
+      if (seatedHere && !g.venue) {
+        const d=CentenarySpec.dugout;
+        const x=stadiumSeatX(1,index)+(chatting?.5*d.seatPitch:0);
+        const radius=4.9,y=1.21;
+        // A fixed plate during dialogue lets the conversation camera breathe
+        // without rebuilding the entire stadium every animation tick.
+        const size=chatting?Math.min(closeF/7.2,H*.453,W*.51):k;
+        const foot=chatting?H*((narrow?.625:.88)-.018):base;
+        const cam=stadiumCamera([x,y,d.seatZ+radius],[x,y,d.seatZ],Math.atan(.5*H/(size*radius))*360/Math.PI,W/H,1-2*(foot-y*size)/H);
+        surveyed=architecture(g,cam);
+      }
+      if (seatedHere && !surveyed) {
+        skies[g.venue]??=load("ground"+g.venue+".jpg");
+        bench??=load("bench.jpg");
         plate(["bench", g.venue, g.x, k, base, chatting], () => {
           floorUnderSeats();
           let width = 6.96 * k,
@@ -5257,7 +5801,7 @@ function pitch() {
           for (let j = 0; j < group.length; j++) {
             let a = castList[group[j]],
               right = j % 2;
-            let px = W / 2 + (right ? 1 : -1) * (1.275 + (j >> 1) * 0.85) * k;
+            let px = W / 2 + (right ? 1 : -1) * ((1.5 + (j >> 1)) * (surveyed?CentenarySpec.dugout.seatPitch:.85)) * k;
             if (px < -0.38 * k || px > W + 0.38 * k) continue;
             Cast.draw(
               c,
@@ -5275,7 +5819,7 @@ function pitch() {
         }
         lens.background(c, W, H, 1.34);
         let p = castList[g.chat],
-          space = seatedHere ? k * 0.425 : Math.min(W * 0.219, k * 0.63);
+          space = seatedHere ? k * (surveyed?CentenarySpec.dugout.seatPitch/2:.425) : Math.min(W * 0.219, k * 0.63);
         Cast.draw(
           c,
           W / 2 - space,
@@ -5325,10 +5869,11 @@ function pitch() {
       } else {
         for (let i of benchCrew) {
           let p = castList[i];
-          if (Math.abs((p[1] - g.x) * k) > W / 2 + 0.51 * k) continue;
+          const offset=surveyed?(row.indexOf(i)-index)*CentenarySpec.dugout.seatPitch:p[1]-g.x;
+          if (Math.abs(offset * k) > W / 2 + 0.41 * k) continue;
           Cast.draw(
             c,
-            W / 2 + (p[1] - g.x) * k,
+            W / 2 + offset * k,
             base,
             k,
             p[3],
@@ -5372,7 +5917,7 @@ function pitch() {
   return (g, dt, speed, angle) => {
     if (Look.adapt(dt * 1000)) resize();
     scene(g, dt, speed, angle);
-    Look.tint(c, W, H, g.t);
+    if(g.venue)Look.tint(c, W, H, g.t);
     lens.outdoors(
       c,
       W,
@@ -6037,9 +6582,9 @@ const lap = 340,
 function sideAt(x) {
   let s = wrap(x);
   if (s < 52) return [0, s, 52, "Main touchline"];
-  if (s < 118) return [1, s - 85, 33, "East goal"];
+  if (s < 118) return [1, s - 85, 33, g?.venue===0?"West goal":"East goal"];
   if (s < 222) return [2, s - 170, 52, "Far touchline"];
-  return [3, s - 255, 33, "West goal"];
+  return [3, s - 255, 33, g?.venue===0?"East goal":"West goal"];
 }
 const castList = [
   ["Club chairman", -7.65, 4.65, 2, 0, "sit"],
@@ -6452,9 +6997,9 @@ function travel() {
   );
   for (let [label, x] of [
     ["Away bench", 11],
-    ["East goal", 85],
+    ["East goal", g.venue===0?255:85],
     ["Far side", 170],
-    ["West goal", 255],
+    ["West goal", g.venue===0?85:255],
     ["Stay here", null],
   ]) {
     let b = document.createElement("button");
