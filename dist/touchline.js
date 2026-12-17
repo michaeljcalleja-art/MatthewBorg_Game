@@ -15,12 +15,12 @@ const castList = [
   ["Swieqi substitute", 2.55, 4.65, 0, 1, "sit"],
   ["Fourth official", -3.6, 1.3, 4, 3, "idle"],
   ["Swieqi captain", 3.8, 0.25, 0, 1, "idle"],
-  ["Opposition coach", 11, 2.2, 3, 0, "idle"],
+  ["Opposition coach", 12.35, 1.65, 3, 0, "idle"],
   ["Opposition striker", 8, 0.2, 4, 2, "idle"],
   ["Assistant referee", -12, 0.15, 0, 3, "idle"],
-  ["Swieqi keeper", 85, 1.2, 0, 1, "idle"],
-  ["Club treasurer", 170, 2, 2, 0, "idle"],
-  ["Opposition keeper", 255, 1.3, 4, 2, "idle"],
+  ["Swieqi keeper", 86.45, 1.2, 0, 1, "idle"],
+  ["Club treasurer", 171.45, 2, 2, 0, "idle"],
+  ["Opposition keeper", 256.45, 1.3, 4, 2, "idle"],
   ["Referee", 0, -1.6, 0, 3, "idle"],
 ];
 const seats = [-2.55, 0, 1.7];
@@ -266,9 +266,9 @@ function travel() {
     $("panel").append(b);
   }
   function go(x) {
-    if (g.sitting) {
+    if (g.sitting && x !== null) {
       g.sitting = false;
-      g.z = 3.4;
+      g.z = 2.65;
     }
     g.route = x;
     resume();

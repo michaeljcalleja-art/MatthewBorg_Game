@@ -41,6 +41,8 @@ const Cast = (() => {
   }
   function pose(id, clip, frame, angle, scale, kit, tilt) {
     const { vertices: v, indices: tri, tex } = people[id];
+    const seatedGesture = clip.startsWith("sit-");
+    if (seatedGesture) clip = clip.slice(4);
     const stride = info.count * 12,
       offset = info.clips[clip][0] + frame * stride;
     const co = Math.cos(angle),
@@ -51,6 +53,24 @@ const Cast = (() => {
       oy = scale * 2.04;
     let xyz = new Float32Array((v.length / 11) * 3),
       m = motion;
+    // Anchor the animated upper body to the seated pelvis. Bones 72–79 are legs.
+    if (seatedGesture) {
+      let seated = info.clips.sit[0],
+        hip = 0.89518;
+      m = motion.slice(offset, offset + stride);
+      for (let row = 0; row < 12; row += 4) {
+        const difference =
+          motion[seated + row + 3] +
+          hip * motion[seated + row + 2] -
+          m[row + 3] -
+          hip * m[row + 2];
+        for (let bone = 1; bone < 72; bone++)
+          m[bone * 12 + row + 3] += difference;
+      }
+      m.set(motion.subarray(seated, seated + 12), 0);
+      m.set(motion.subarray(seated + 72 * 12, seated + stride), 72 * 12);
+    }
+    let start = seatedGesture ? 0 : offset;
     for (let j = 0, p = 0; j < v.length; j += 11, p += 3) {
       let a = v[j],
         b = v[j + 1],
@@ -59,7 +79,7 @@ const Cast = (() => {
         Y = 0,
         Z = 0;
       for (let l = j + 5; l < j + 11 && v[l + 1]; l += 2) {
-        let k = offset + v[l] * 12,
+        let k = start + v[l] * 12,
           s = v[l + 1];
         X += (m[k] * a + m[k + 1] * b + m[k + 2] * d + m[k + 3]) * s;
         Y += (m[k + 4] * a + m[k + 5] * b + m[k + 6] * d + m[k + 7]) * s;
@@ -164,7 +184,7 @@ const Cast = (() => {
     ctx.putImageData(image, 0, 0);
     // Frames attached to the head bone, with temples visible in profile.
     if (id === 1) {
-      let k = offset + info.head * 12;
+      let k = start + info.head * 12;
       function pt(a, b, d) {
         let X = m[k] * a + m[k + 1] * b + m[k + 2] * d + m[k + 3],
           Y = m[k + 4] * a + m[k + 5] * b + m[k + 6] * d + m[k + 7],
@@ -207,11 +227,14 @@ const Cast = (() => {
     return { surface, ox, oy, scale };
   }
   function draw(ctx, x, y, k, id, clip, time, angle, kit = 0, tilt = 0.22) {
-    let far = k < 88,
+    let far = k < 66,
       step = far ? 3 : clip === "idle" || clip === "sit" ? 4 : 2;
-    let f = Math.floor(((time * 30) % info.clips[clip][1]) / step) * step;
+    let f =
+      Math.floor(
+        ((time * 30) % info.clips[clip.replace("sit-", "")][1]) / step,
+      ) * step;
     let a = Math.round((angle * (far ? 4 : 12)) / Math.PI),
-      scale = far ? 58 : k < 155 ? 148 : 248;
+      scale = far ? 62 : k < 155 ? 150 : 280;
     let key = [id, clip, f, a, scale, kit, tilt].join("/");
     let o = cache.get(key);
     if (!o) {

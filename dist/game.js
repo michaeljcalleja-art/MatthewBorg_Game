@@ -233,7 +233,7 @@ function pauseGame() {
   modal(
     "Match paused",
     grounds[venue] +
-      "<br><br>Move into the rings to lower rage. Walk around the perimeter or sit with the team. Clap when the ref looks away. Berating always raises suspicion.",
+      "<br><br>Move into the rings to lower rage. Walk around the perimeter or sit with the team. Hold Shift to run. Clap when the ref looks away. Berating always raises suspicion.",
     "Resume",
     resume,
     true,
@@ -416,7 +416,8 @@ function step(dt) {
       d = dx = dz = 0;
     }
   }
-  let v = (dt * (g.route !== null ? 5.5 : 3.55)) / Math.max(1, d);
+  let v =
+    (dt * (g.route !== null ? 5.5 : keys.shift ? 4.5 : 2.2)) / Math.max(1, d);
   if (!g.sitting) {
     g.x = wrap(g.x + dx * v);
     g.z = clamp(g.z + dz * v, -1.6, Math.abs(g.x) < 4 ? 3.75 : 5.25);

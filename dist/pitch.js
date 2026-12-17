@@ -232,9 +232,9 @@ function pitch() {
     }
     segment(pt(-3.66, 2.44, 0), pt(3.66, 2.44, 0), "#fff", width);
   }
-  function dugout(front) {
+  function dugout(front, center = 0) {
     for (let i = -4; i <= 4; i++) {
-      let x = i * 0.85,
+      let x = center + i * 0.85,
         z = 4.65,
         u = x - 0.36,
         v = x + 0.36;
@@ -348,131 +348,162 @@ function pitch() {
     cz = z + (narrow ? 5.6 : 5.16);
     horizon = H * (narrow ? 0.362 : 0.306);
     cy = narrow ? 2.95 : 2.67;
-    let bg = skies[g.venue],
-      edge = project(0, 0, -66)[1],
-      w = Math.max(W * 1.16, H * 1.78),
-      bh = w / 3;
-    c.fillStyle = "#89bbe3";
-    c.fillRect(0, 0, W, H);
-    if (bg.complete && bg.naturalWidth) {
-      let shift = (-cx * w) / 140;
-      for (let i = -1; i <= 1; i++) {
-        c.save();
-        c.translate(
-          W / 2 + shift + i * w,
-          edge - bh * (g.venue ? 0.815 : 0.868),
-        );
-        if (i) c.scale(-1, 1);
-        c.drawImage(bg, -w / 2, 0, w, bh);
-        c.restore();
-      }
-    }
-    turf();
-    if (half === 52) {
-      goal(-52, -34, -1);
-      goal(52, -34, 1);
-    }
-    if (side === 0 && z > 2.2 && !close) dugout(false);
-    for (let s of [-1, 1]) {
-      let a = half * s;
-      segment([a, 0, -1], [a, 1.55, -1], "#fbfbec", 2);
-      poly(
-        [
-          [a, 1.55, -1],
-          [a + 0.36, 1.45, -1],
-          [a, 1.29, -1],
-        ],
-        "#ff6a1a",
-      );
-    }
     const tx = x + delta(g.tx, g.x),
       tz = g.tz;
-    if (!close && Math.abs(x - tx) < 20) {
-      circle(tx, tz, 0.84, "#08cbba40");
-      circle(tx, tz, 0.85, "#80ffdb", 2.6);
-      circle(tx, tz, 0.7 + 0.06 * Math.sin(t * 4), "#c5fff2aa", 1);
-    }
-    let actors = [];
-    function match(u, v, id, kit, i) {
-      let [xx, zz] = [
-        [u, v - 34],
-        [-v, u - 53],
-        [-u, -v - 34],
-        [v, -u - 53],
-      ][side];
-      actors.push({
-        x: xx,
-        z: zz,
-        id,
-        kit,
-        clip: id === -1 ? "idle" : "run",
-        time: t + (i % 4) * 0.15,
-        angle:
-          ((Math.cos(0.39 * t + i * 0.15) > 0 ? 1 : -1) * Math.PI) / 2 +
-          (side * Math.PI) / 2,
-        lift: id === -1 ? 0.12 + 0.38 * Math.abs(Math.sin(t * 3)) : 0,
+    if (!g.sitting) {
+      let bg = skies[g.venue],
+        edge = project(0, 0, -66)[1],
+        w = Math.max(W * 1.16, H * 1.78),
+        bh = w / 3;
+      c.fillStyle = "#89bbe3";
+      c.fillRect(0, 0, W, H);
+      if (bg.complete && bg.naturalWidth) {
+        let shift = (-cx * w) / 140;
+        for (let i = -1; i <= 1; i++) {
+          c.save();
+          c.translate(
+            W / 2 + shift + i * w,
+            edge - bh * (g.venue ? 0.815 : 0.868),
+          );
+          if (i) c.scale(-1, 1);
+          c.drawImage(bg, -w / 2, 0, w, bh);
+          c.restore();
+        }
+      }
+      turf();
+      if (half === 52) {
+        goal(-52, -34, -1);
+        goal(52, -34, 1);
+      }
+      if (side === 0 && z > 2.2 && !close) {
+        dugout(false);
+        dugout(false, 11);
+      }
+      for (let s of [-1, 1]) {
+        let a = half * s;
+        segment([a, 0, -1], [a, 1.55, -1], "#fbfbec", 2);
+        poly(
+          [
+            [a, 1.55, -1],
+            [a + 0.36, 1.45, -1],
+            [a, 1.29, -1],
+          ],
+          "#ff6a1a",
+        );
+      }
+
+      if (!close && Math.abs(x - tx) < 20) {
+        circle(tx, tz, 0.84, "#08cbba40");
+        circle(tx, tz, 0.85, "#80ffdb", 2.6);
+        circle(tx, tz, 0.7 + 0.06 * Math.sin(t * 4), "#c5fff2aa", 1);
+      }
+      let actors = [];
+      function match(u, v, id, kit, i) {
+        let [xx, zz] = [
+          [u, v - 34],
+          [-v, u - 53],
+          [-u, -v - 34],
+          [v, -u - 53],
+        ][side];
+        actors.push({
+          x: xx,
+          z: zz,
+          id,
+          kit,
+          clip: id === -1 ? "idle" : "run",
+          time: t + (i % 4) * 0.15,
+          angle:
+            ((Math.cos(0.39 * t + i * 0.15) > 0 ? 1 : -1) * Math.PI) / 2 +
+            (side * Math.PI) / 2,
+          lift: id === -1 ? 0.12 + 0.38 * Math.abs(Math.sin(t * 3)) : 0,
+        });
+      }
+      let bx = 20 * Math.sin(t * 0.39),
+        bz = 11 + 14 * Math.sin(t * 0.32);
+      match(bx, bz, -1, 0, 0);
+      for (let i = 0; i < 20; i++) {
+        let u =
+          i < 2
+            ? bx + (i ? 1 : -1) * 0.97
+            : ((i % 6) - 2.5) * 12 + bx * 0.45 + 2 * Math.sin(t + i);
+        let v =
+          i < 2
+            ? bz - 0.62
+            : 21 - Math.floor((i - 2) / 6) * 20 + Math.cos(t * 0.8 + i) * 5;
+        match(u, v, i % 2 ? 4 : 0, 1 + (i % 2), i);
+      }
+      castList.forEach(([name, u, v, id, kit, clip], i) => {
+        if (
+          sideAt(u)[0] !== side ||
+          (close && (clip === "sit" || i === g.chat)) ||
+          (clip === "sit" && z < 2.2)
+        )
+          return;
+        let a = i === 11 ? 1.7 + Math.sin(t * 0.8) * 1.35 : sideAt(u)[1];
+        actors.push({
+          x: a,
+          z: v,
+          id,
+          kit,
+          clip: i === 11 && g.booking > 0 ? "rant" : clip,
+          time: t + i * 0.41,
+          angle:
+            clip === "sit" || (i === 11 && !watch)
+              ? Math.PI
+              : Math.atan2(x - a, z - v),
+          card: i === 11 && g.booking > 0,
+        });
       });
+      if (!close && side === 0 && z > 2.2) {
+        for (let j of [-2, 0, 2])
+          actors.push({
+            x: 11 + j * 0.85,
+            z: 4.65,
+            id: 4,
+            clip: "sit",
+            kit: 2,
+            angle: Math.PI,
+            time: t + j + 2,
+          });
+      }
+      if (!close)
+        actors.push({
+          x,
+          z,
+          id: 1,
+          clip:
+            action ||
+            (speed > 0.1
+              ? g.route !== null || keys.shift
+                ? "run"
+                : "walk"
+              : "idle"),
+          time: action ? 2.4 - g.cool + 0.37 : speed > 0.1 ? phase * 1.42 : t,
+          angle: action ? 2.38 : angle,
+        });
+      actors.sort((a, b) => a.z - b.z).forEach(actor);
+      if (half === 33) goal(0, -1, 0);
+      let shade = c.createLinearGradient(0, 0, W, H);
+      shade.addColorStop(0, "#ffd88020");
+      shade.addColorStop(0.54, "#00000000");
+      shade.addColorStop(1, "#00172949");
+      c.fillStyle = shade;
+      c.fillRect(0, 0, W, H);
+    } else {
+      let floor = c.createLinearGradient(0, 0, 0, H);
+      floor.addColorStop(0, "#193356");
+      floor.addColorStop(0.65, "#193356");
+      floor.addColorStop(0.66, "#53752b");
+      floor.addColorStop(1, "#203a17");
+      c.fillStyle = floor;
+      c.fillRect(0, 0, W, H);
     }
-    let bx = 20 * Math.sin(t * 0.39),
-      bz = 11 + 14 * Math.sin(t * 0.32);
-    match(bx, bz, -1, 0, 0);
-    for (let i = 0; i < 20; i++) {
-      let u =
-        i < 2
-          ? bx + (i ? 1 : -1) * 0.97
-          : ((i % 6) - 2.5) * 12 + bx * 0.45 + 2 * Math.sin(t + i);
-      let v =
-        i < 2
-          ? bz - 0.62
-          : 21 - Math.floor((i - 2) / 6) * 20 + Math.cos(t * 0.8 + i) * 5;
-      match(u, v, i % 2 ? 4 : 0, 1 + (i % 2), i);
-    }
-    castList.forEach(([name, u, v, id, kit, clip], i) => {
-      if (
-        sideAt(u)[0] !== side ||
-        (close && (clip === "sit" || i === g.chat)) ||
-        (clip === "sit" && z < 2.2)
-      )
-        return;
-      let a = i === 11 ? 1.7 + Math.sin(t * 0.8) * 1.35 : sideAt(u)[1];
-      actors.push({
-        x: a,
-        z: v,
-        id,
-        kit,
-        clip: i === 11 && g.booking > 0 ? "rant" : clip,
-        time: t + i * 0.41,
-        angle:
-          clip === "sit" || (i === 11 && !watch)
-            ? Math.PI
-            : Math.atan2(x - a, z - v),
-        card: i === 11 && g.booking > 0,
-      });
-    });
-    if (!close)
-      actors.push({
-        x,
-        z,
-        id: 1,
-        clip:
-          action || (speed > 0.1 ? (speed > 0.72 ? "run" : "walk") : "idle"),
-        time: action ? 2.4 - g.cool + 0.37 : speed > 0.1 ? phase : t,
-        angle: action ? 2.38 : angle,
-      });
-    actors.sort((a, b) => a.z - b.z).forEach(actor);
-    if (half === 33) goal(0, -1, 0);
-    let shade = c.createLinearGradient(0, 0, W, H);
-    shade.addColorStop(0, "#ffd88020");
-    shade.addColorStop(0.54, "#00000000");
-    shade.addColorStop(1, "#00172949");
-    c.fillStyle = shade;
-    c.fillRect(0, 0, W, H);
     if (close) {
       // Reverse angle facing the bench, with a closer lens for conversations.
       let chatting = g.chat !== null;
       let k = Math.min(
           H * (chatting ? 0.4 : 0.39),
-          W * (chatting ? 0.49 : 0.51),
+          W * (chatting ? 0.49 : 0.56),
         ),
         base = H * (chatting ? 0.88 : 0.84);
       if (narrow) base = H * (chatting ? 0.625 : 0.775);
@@ -484,6 +515,9 @@ function pitch() {
         let top = base - k * 0.47 - height * 0.685;
         c.fillStyle = "#112035";
         c.fillRect(0, 0, W, base);
+        if (top > 0 && skies[g.venue].naturalWidth) {
+          c.drawImage(skies[g.venue], 0, 0, 1536, 330, 0, 0, W, top + 1);
+        }
         if (bench.complete && bench.naturalWidth) {
           for (let i = -1; i <= 1; i++)
             c.drawImage(
@@ -546,8 +580,8 @@ function pitch() {
           base,
           k,
           1,
-          action ? "shrug" : "sit",
-          t,
+          action ? "sit-" + action : "sit",
+          action ? 2.4 - g.cool + 0.36 : t,
           0,
           0,
           0.03,
