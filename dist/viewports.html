@@ -1,5 +1,40 @@
-<!doctype html><meta charset="utf-8"><title>Match screen tests</title>
-<style>body{margin:0;background:#19263a;color:white;font:16px Arial}iframe{border:none;display:block;transform-origin:top left}nav{height:40px;display:flex;align-items:center;gap:12px}button{padding:6px}</style>
-<nav><button onclick="show(390,844)">390 × 844</button><button onclick="show(844,390)">844 × 390</button><button onclick="show(320,568)">320 × 568</button><a style="color:white" href="./">Full game</a></nav>
+<!doctype html><meta charset="utf-8" /><title>Match screen tests</title>
+<style>
+  body {
+    margin: 0;
+    background: #19263a;
+    color: white;
+    font: 16px Arial;
+  }
+  iframe {
+    border: none;
+    display: block;
+    transform-origin: top left;
+  }
+  nav {
+    height: 40px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  button {
+    padding: 6px;
+  }
+</style>
+<nav>
+  <button onclick="show(390,844)">390 × 844</button
+  ><button onclick="show(844,390)">844 × 390</button
+  ><button onclick="show(320,568)">320 × 568</button
+  ><a style="color: white" href="./">Full game</a>
+</nav>
 <iframe src="./" allow="fullscreen" title="Live match"></iframe>
-<script>let f=document.querySelector('iframe');function show(w,h){f.width=w;f.height=h;f.style.transform='scale('+Math.min(1,innerWidth/w,(innerHeight-41)/h)+')'}show(390,844)</script>
+<script>
+  let f = document.querySelector("iframe");
+  function show(w, h) {
+    f.width = w;
+    f.height = h;
+    f.style.transform =
+      "scale(" + Math.min(1, innerWidth / w, (innerHeight - 41) / h) + ")";
+  }
+  show(390, 844);
+</script>
