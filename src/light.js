@@ -240,6 +240,27 @@ const Look = (() => {
     ctx.fillStyle = contact;
     ctx.fillRect(-0.45, -0.45, 0.9, 0.9);
     ctx.restore();
+    if (k > 95) {
+      // Occlusion at the bucket pan, back, and soles. The shadow's
+      // vertical position follows the projected sole, even in a close shot.
+      const spot = (u, v, w, h, dark) => {
+        ctx.save();
+        ctx.translate(u, v);
+        ctx.scale(w, h);
+        let shade = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+        shade.addColorStop(0, dark);
+        shade.addColorStop(1, "rgba(12,9,16,0)");
+        ctx.fillStyle = shade;
+        ctx.fillRect(-1, -1, 2, 2);
+        ctx.restore();
+      };
+      for (const foot of o.feet)
+        spot(foot[0], foot[1] - 0.004, 0.149, 0.032, "#06060ae6");
+      if (seated) {
+        spot(0.015, -0.447, 0.333, 0.096, "#13060df2");
+        spot(0.012, -0.57, 0.289, 0.264, "#0f0b18ce");
+      }
+    }
     if (seated || k < [46, 32, 18, 10][q]) {
       ctx.restore();
       return;

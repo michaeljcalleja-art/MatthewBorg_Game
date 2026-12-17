@@ -5,6 +5,9 @@ const path = "dist/index.html";
 let js = [
   "probe",
   "light",
+  "benchPose",
+  "matchKit",
+  "portrait",
   "avatars",
   "grass",
   "arena",

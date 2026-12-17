@@ -2,7 +2,7 @@
 // the same rig and colour space as the touchline actors. Atlas pixels are
 // sourced from the already decoded kit, not from reference photography.
 function stadiumLineup(scene, images) {
-  const { people, info, motion, jersey } = Cast.venueRig();
+  const { people, dressed, info, motion, jersey } = Cast.venueRig();
   const d = CentenarySpec.dugout,
     half = d.seats >> 1;
   const atlas = document.createElement("canvas"),
@@ -41,20 +41,6 @@ function stadiumLineup(scene, images) {
             v = j / cell,
             center = u > 0.302 && u < 0.698,
             o = (j * cell + i) * 4;
-          if (kit >= 16) {
-            const r = a[o],
-              g = a[o + 1];
-            if (r > g * 1.81 && g < 108) {
-              const tone = kit === 16 ? [23, 28, 32] : [14, 97, 181];
-              const mark =
-                v > 0.577 &&
-                v < 0.615 &&
-                Math.abs(u - 0.547) < Math.min(0.012, (0.616 - v) * 0.72);
-              for (let k = 0; k < 3; k++)
-                a[o + k] = mark ? [242, 156, 75][k] : (tone[k] * r) / 158;
-            }
-            continue;
-          }
           if (kit === 6) {
             const G = a[o + 1];
             if ((u < 0.33 || u > 0.67) && v < 0.44) {
@@ -99,9 +85,10 @@ function stadiumLineup(scene, images) {
       head,
       tex,
     } = far ? people[id].far : people[id];
-    if (!bodySlots.has(tex)) bodySlots.set(tex, bodySlots.size);
-    if (!kit) kit = id >= 16 ? id : id >= 5 && id <= 7 ? 6 : 0;
-    const body = put(tex, "body" + bodySlots.get(tex) + "-" + kit, kit);
+    const fabric = id >= 16 ? dressed[id].tex : tex;
+    if (!bodySlots.has(fabric)) bodySlots.set(fabric, bodySlots.size);
+    if (!kit) kit = id >= 5 && id <= 7 ? 6 : 0;
+    const body = put(fabric, "body" + bodySlots.get(fabric) + "-" + kit, kit);
     const face = lap ? body : put(head, "face" + id);
     const [base, count] = info.clips[clip],
       start = base + 12 * info.count * (phase % count);
@@ -123,6 +110,7 @@ function stadiumLineup(scene, images) {
               motion[n + 3]);
         }
       }
+      data[p + 1] -= 0.044 * Math.min(1, Math.max(0, data[p + 1] * 2.35));
       const isHead = v[j + 4] >= 1,
         tile = isHead ? face : body;
       data[p + 6] = ((tile % 8) + clamp(v[j + 3], 0.003, 0.997)) / 8;

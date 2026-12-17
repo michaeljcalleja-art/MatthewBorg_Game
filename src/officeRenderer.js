@@ -77,11 +77,11 @@ function officeGPU(canvas, meshes, textures) {
    return v/9.;
  }
  vec3 surface(){
-   if(kind==1)return texture(justin,uv).rgb;
-   if(kind==2)return texture(polo,uv).rgb;
-   if(kind==3)return texture(matt,uv).rgb;
-   if(kind==4)return texture(suit,uv).rgb;
-   if(kind==5||kind==11)return texture(art,uv).rgb;
+   if(kind==1)return texture(justin,uv,-.62).rgb;
+   if(kind==2)return texture(polo,uv,-.44).rgb;
+   if(kind==3)return texture(matt,uv,-.62).rgb;
+   if(kind==4)return texture(suit,uv,-.44).rgb;
+   if(kind==5||kind==11)return texture(art,uv,-.38).rgb;
    if(kind==6||kind==10){
      vec2 q=vec2(P.x+.7*P.z,.86*P.z+P.y*1.91);
      if(kind==10){
@@ -117,30 +117,47 @@ function officeGPU(canvas, meshes, textures) {
    }
    float diffuse=cosine*shadow;
    bool skin=kind==1||kind==3;
-   if(skin)diffuse=(.18+.82*cosine)*(.5+.5*vis);
+   bool eyes=skin&&uv.y>.84&&uv.x>.202;
+   if(skin)diffuse=max(.0,dot(n,L)*.78+.22)*(.36+.64*vis);
+   if(eyes)albedo*=vec3(.86,.85,.82);
    vec3 lamp=vec3(.823,1.22,-1.91)-P;
-   float tungsten=.2*max(.1,dot(n,normalize(lamp)))/(.08+dot(lamp,lamp));
-   float daylight=1.07;
+   float tungsten=.168*max(.1,dot(n,normalize(lamp)))/(.08+dot(lamp,lamp));
+   float daylight=smoothstep(-2.2,-.36,P.z)*.35+.79;
    if(kind==0||kind==6||kind==10){
     float band=P.y+P.x*.45+P.z*.22;
-    daylight+=.24*smoothstep(.075,.084,abs(fract(band*6.1)-.5))*smoothstep(-1.2,.3,P.x);
+    daylight+=.27*smoothstep(.078,.132,abs(fract(band*6.1)-.5))*smoothstep(-1.2,.3,P.x);
    }
-   vec3 lights=vec3(.318,.345,.386)+vec3(.105,.12,.145)*n.y+
-       vec3(1.018,.928,.821)*diffuse*daylight+
-       vec3(.99,.49,.16)*tungsten+
-       vec3(.24,.15,.1)*max(0.,dot(n,D));
-   if(skin)lights+=vec3(.02,.012,.012);
+   vec3 lights=vec3(.23,.248,.278)+vec3(.11,.12,.15)*n.y+
+       vec3(1.14,1.10,1.02)*diffuse*daylight+
+       vec3(1.12,.51,.21)*tungsten+
+       vec3(.22,.15,.106)*max(0.,dot(n,D));
+   if(skin)lights+=vec3(.058,.024,.021);
+   if(kind==2||kind==4) {
+     // Broad occlusion across the lower shirt, inside the sleeves and
+     // beneath the chin, independent of the key-light shadow map.
+     occlusion*=.59+.41*smoothstep(.61,.991,P.y);
+     if(kind==2)occlusion*=1.-.49*exp(-34.*abs(P.y-1.159)-11.*abs(P.x));
+   }
+   if(skin&&kind==1&&uv.y<.82) occlusion*=.39+.61*smoothstep(1.12,1.237,P.y);
    vec3 rgb=albedo*albedo*max(lights,.02)*occlusion;
-   float gloss=kind==7?.55:kind==6?.078:skin?.038:kind==9?.015:.022;
+   float gloss=kind==7?.47:kind==6?.041:skin?.044:kind==9?.014:kind==2?.017:.016;
    float f=pow(1.-max(dot(n,V),0.),3.);
    vec3 H=normalize(L+V);
    rgb+=vec3(.94,.88,.75)*gloss*pow(max(dot(n,H),0.),kind==7?54.:31.)*shadow;
    rgb+=vec3(.91,.56,.29)*f*max(0.,dot(n,D))*(kind==7?.67:skin?.102:.044);
+   if(eyes)rgb+=vec3(.94,.97,1.)*.4*pow(max(0.,dot(n,H)),128.);
    if(kind==7){
-     float r=reflect(-V,n).y;
-     rgb+=albedo*(.1+.36*pow(abs(r),6.)+.35*smoothstep(.67,.99,sin(12.*r)));
+     vec3 r=reflect(-V,n);
+     float window=smoothstep(.63,.98,-r.x);
+     float ceiling=.34*pow(abs(r.y),9.);
+     float blind=.034+.049*cos(31.*r.y);
+     rgb=rgb*.7+albedo*(.041+ceiling+window*(.72+blind));
    }
-   if(kind==8)rgb=albedo*vec3(1.65,1.155,.87);
+   if(kind==8){
+     float cloth=1.-.065*pow(abs(sin(72.*atan(n.z,n.x))),4.);
+     float rim=1.-.19*smoothstep(.034,.12,abs(P.y-1.29));
+     rgb=albedo*vec3(1.88,1.24,.81)*(.71+.4*max(0.,dot(n,V)))*rim*cloth;
+   }
    if(kind==0||kind==6||kind==10){
      if(P.z< -1.51&&P.y>.84){
        float shelfDistance=abs(P.x)-1.17;
@@ -148,15 +165,28 @@ function officeGPU(canvas, meshes, textures) {
        rgb*=1.-alcove*smoothstep(-.13,.05,shelfDistance);
        rgb+=vec3(.097,.049,.012)*exp(-6.*length(lamp));
      }
-     rgb*=.976+.048*hash(floor((P.xy+P.zy)*530.));
+     rgb*=.96+.08*hash(floor((P.xy+P.zy)*530.));
    }
    if(kind==11)rgb=albedo*vec3(1.18,1.31,1.46)+.19;
    if(kind==9)rgb+=.003*hash(floor(P.xy*640.));
+   if(kind==2||kind==4) {
+     vec3 thread=vec3(.048,.06,.085);
+     rgb+=thread*f*(.12+.66*max(0.,dot(n,L)))*smoothstep(.66,1.14,P.y);
+   }
+   if(kind==6&&P.y>.743&&P.y<.757){
+     // The tabletop catches a broad, rough reflection of the window.
+     vec3 r=reflect(-V,n);
+     float gleam=smoothstep(.35,.91,-r.x)*smoothstep(.0,.44,r.y);
+     rgb+=vec3(.079,.081,.094)*gleam;
+   }
    if(kind==2||kind==4)rgb*=.95+.098*hash(floor(uv*1200.));
    vec2 screen=gl_FragCoord.xy/viewport-.5;
    float vignette=1.-.53*dot(screen,screen);
    vec3 display=sqrt(max(rgb,0.))*vignette;
-   display= (display-.41)*1.052+.41;
+   display= (display-.41)*1.042+.41;
+   // Soft shoulder retains gradients in lamps and bright skin.
+   vec3 high=max(display-.79,0.);
+   display=display-high+high/(1.+high*3.86);
    display+=.013*(hash(gl_FragCoord.xy)-.5);
    pixel=vec4(display,1.);
  }`,
@@ -201,11 +231,23 @@ function officeGPU(canvas, meshes, textures) {
     throw Error("Office depth target unavailable");
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   gl.useProgram(main);
+  const anisotropic = gl.getExtension("EXT_texture_filter_anisotropic");
   const upload = textures.map((pic, i) => {
     const tex = own(gl.createTexture(), "deleteTexture");
     gl.activeTexture(gl.TEXTURE0 + i);
     gl.bindTexture(gl.TEXTURE_2D, tex);
     param(gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    if (anisotropic && Look.q > 0 && i === 4) {
+      const samples = Math.min(
+        4,
+        gl.getParameter(anisotropic.MAX_TEXTURE_MAX_ANISOTROPY_EXT),
+      );
+      gl.texParameterf(
+        gl.TEXTURE_2D,
+        anisotropic.TEXTURE_MAX_ANISOTROPY_EXT,
+        samples,
+      );
+    }
     param(gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     param(gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     param(gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);

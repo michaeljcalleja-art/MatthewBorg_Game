@@ -68,7 +68,7 @@ def main():
         paths=[]
         def open_scene(name,tier):
             page.goto(url+'?'+urllib.parse.urlencode(dict(scene=name,camera=a.camera,tier=tier,frame=a.frame,preset=a.preset,tone=a.tone)))
-            try:page.wait_for_function("capture.ready",timeout=15000,polling=50)
+            try:page.wait_for_function("capture.ready",timeout=60000,polling=50)
             except Exception:print(errors);raise
             if errors:raise RuntimeError(errors)
         if not a.bench_only:

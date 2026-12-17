@@ -36,28 +36,8 @@ function buildCentenary(v) {
     sideline = p.width / 2;
   G("field");
   F(0, 0, 0, e.fenceX * 2, a.front * 2, 0x3f833b, M.turf);
-  const paint = (x, z, w, l) => F(x, 0.009, z, w, l, 0xf5f4e8, M.lines);
-  function ring(x, z, rad, start = 0, end = pi * 2, width = p.line) {
-    const n = Math.max(12, Math.ceil((end - start) * rad * 2.5)),
-      step = (end - start) / n;
-    for (let j = 0; j < n; j++) {
-      let angle = start + (j + 0.5) * step;
-      Q(
-        [x + rad * Math.cos(angle), 0.01, z + rad * Math.sin(angle)],
-        [
-          -Math.sin(angle) * rad * step * 1.013,
-          0,
-          Math.cos(angle) * rad * step * 1.013,
-        ],
-        [width * Math.cos(angle), 0, width * Math.sin(angle)],
-        0xf5f5ed,
-        M.lines,
-      );
-    }
-  }
-  paint(0, 0, p.line, p.width);
-  ring(0, 0, p.circle);
-  ring(0, 0, p.spot / 2, 0, 2 * pi, p.spot);
+  // Paint is integrated into the pitch shader so lines narrower than one
+  // pixel at seated height remain continuous across the field.
   function goal(x, z, dir, scale = 1) {
     let [mouth, h, depth, thick] = p.goal;
     mouth *= scale;
@@ -84,24 +64,10 @@ function buildCentenary(v) {
     F((x + rear) * 0.5, h, z, depth, mouth, W, M.net, 1);
   }
   for (let j of sides) {
-    paint(0, j * sideline, p.length, p.line);
-    paint(j * half, 0, p.line, p.width);
-    for (let [length, width] of [p.box, p.six]) {
-      paint(j * (half - length), 0, p.line, width);
-      for (let i of sides)
-        paint(j * (half - length * 0.5), (i * width) / 2, length, p.line);
-    }
-    const cx = j * (half - p.penalty),
-      arc = Math.acos((p.box[0] - p.penalty) / p.circle),
-      arg = j > 0 ? pi : 0;
-    ring(cx, 0, p.circle, arg - arc, arg + arc);
-    ring(cx, 0, p.spot / 2, 0, 2 * pi, p.spot);
     goal(j * half, 0, j);
     for (let i of sides) {
       const X = j * half,
-        Z = i * sideline,
-        u = j < 0 ? (i < 0 ? 0 : -r) : i < 0 ? r : pi;
-      ring(X, Z, p.corner, u, u + r);
+        Z = i * sideline;
       T(X, 0, Z, p.flag, 0.022, 0xf8f8f5);
       quad(
         [X, p.flag, Z],
@@ -139,38 +105,81 @@ function buildCentenary(v) {
       for (let i = p.zone[2]; i < p.zone[3]; i += 0.81)
         F(j * x, 0.03, -i, 0.081, 0.44, W, M.lines);
   }
-  // Hollow bucket backs curve forward at the edges. Lip, pan and pedestal
-  // share one instance transform. The coarse mesh omits return edges.
-  function bucket(m, fine) {
+  // The distant stand stays inexpensive. Each dugout chair has a continuous
+  // moulded pan and lumbar curve with returned edges and a rolled front.
+  template("bucket", (m) => {
     m.box(0, 0.64, 0.03, 0.98, 0.123, 0.78, W);
     m.box(0, 0.34, 0.13, 0.17, 0.63, 0.39, W);
-    const cnt = fine ? 8 : 2;
-    function edge(i, b) {
-      const u = (2 * i) / cnt - 1;
+    function edge(u, b) {
       return [
         u * 0.496,
         0.69 + b * (0.74 - 0.102 * u ** 4),
         0.36 + 0.125 * b - 0.22 * u * u,
       ];
     }
-    for (let i = 0; i < cnt; i++) {
-      let pa = edge(i, 0),
-        pb = edge(i + 1, 0),
-        pc = edge(i + 1, 1),
-        pd = edge(i, 1);
-      m.quad(pa, pb, pc, pd, W);
-      if (fine)
-        m.quad(
-          pd,
-          pc,
-          [pc[0], pc[1] - 0.021, pc[2] - 0.082],
-          [pd[0], pd[1] - 0.021, pd[2] - 0.082],
-          W,
-        );
-    }
-  }
-  template("bucket", (m) => bucket(m, false));
-  template("chair", (m) => bucket(m, true));
+    for (let i of [-1, 0])
+      m.quad(edge(i, 0), edge(i + 1, 0), edge(i + 1, 1), edge(i, 1), W);
+  });
+  template("chair", (m) => {
+    const { sub, unit, cross } = OfficeMath;
+    const profile = [
+      // height, depth, half width, side rise, back wrap
+      [0.61, -0.37, 0.43, 0.045, 0.041],
+      [0.638, -0.413, 0.456, 0.044, 0.049],
+      [0.688, -0.399, 0.478, 0.051, 0.044],
+      [0.716, -0.32, 0.488, 0.063, 0.028],
+      [0.69, -0.045, 0.49, 0.093, 0.025],
+      [0.683, 0.191, 0.491, 0.11, -0.069],
+      [0.713, 0.306, 0.49, 0.094, -0.146],
+      [0.798, 0.359, 0.484, 0.045, -0.178],
+      [0.962, 0.352, 0.477, 0.017, -0.158],
+      [1.223, 0.441, 0.459, -0.024, -0.157],
+      [1.385, 0.46, 0.45, -0.083, -0.155],
+      [1.418, 0.469, 0.412, -0.084, -0.126],
+      [1.418, 0.506, 0.41, -0.083, -0.124],
+      [1.393, 0.524, 0.41, -0.083, -0.124],
+    ];
+    const segments = 14,
+      stride = segments + 1,
+      edges = [];
+    const at = (i, j) => {
+      const [y, z, w, rise, wrap] = profile[j];
+      const u = (i / segments) * 2 - 1;
+      return [
+        u * w,
+        y + rise * (0.52 * u ** 2 + 0.48 * u ** 6),
+        z + wrap * u ** 2,
+      ];
+    };
+    for (let j = 0; j < profile.length; j++)
+      for (let i = 0; i <= segments; i++) {
+        const a = at(i, j),
+          du = sub(at(i + 1, j), at(i - 1, j)),
+          dv = sub(
+            at(i, Math.min(j + 1, profile.length - 1)),
+            at(i, Math.max(j - 1, 0)),
+          ),
+          n = unit(cross(dv, du));
+        const v = m.vertex(a, n, W);
+        if (i && j)
+          m.indices.push(
+            v - stride - 1,
+            v - 1,
+            v,
+            v - stride - 1,
+            v,
+            v - stride,
+          );
+        if (!j || (i && i !== segments)) continue;
+        const b = at(i, j - 1);
+        const reverse = ([x, y, z]) => [x * 0.964, y - 0.018, z + 0.028];
+        edges.push([a, b, reverse(b), reverse(a)]);
+        // Keep a regular vertex grid for indexed strips. Return faces
+        // are appended once the main shell is complete.
+      }
+    for (const edge of edges) m.quad(...edge, W);
+    m.box(0, 0.619, 0.002, 0.724, 0.105, 0.459, W);
+  });
   // South stand, in ascending height.
   const wall = a.front,
     deck = a.podium,
@@ -489,7 +498,7 @@ function buildCentenary(v) {
         bw - joint,
         bh - joint,
         thick + rand() * 0.018,
-        tint(0xdec899, 0.94 + 0.113 * rand()),
+        tint(0xdac096, 0.917 + 0.151 * rand()),
         M.stone,
       );
     }
@@ -737,7 +746,20 @@ function buildCentenary(v) {
       );
       for (let y of [0.25, 0.85, cy]) {
         B(x, y, back + 0.018, 0.088, 0.115, 0.029, S, M.steel);
-        L([x, y, back + 0.021], [x, y, back + 0.056], d.bolt, D);
+        for (const dy of [-0.033, 0.033]) {
+          L(
+            [x, y + dy, back + 0.031],
+            [x, y + dy, back + 0.041],
+            d.bolt * 1.4,
+            D,
+          );
+          L(
+            [x, y + dy, back + 0.038],
+            [x, y + dy, back + 0.048],
+            d.bolt,
+            light,
+          );
+        }
       }
       B(x, 0.04, back, 0.171, 0.05, 0.213, S, M.steel);
     }
@@ -748,7 +770,9 @@ function buildCentenary(v) {
       [d.height, d.front],
       [d.height, back + d.curveRadius],
     ]) {
-      B(center, y, z, d.length + 0.043, 0.057, 0.058, 0xc6c9c7, M.steel);
+      B(center, y, z, d.length + 0.043, 0.044, 0.053, 0xc6c9c7, M.steel);
+      B(center, y - 0.026, z, d.length, 0.008, 0.045, D, M.rubber);
+      B(center, y + 0.019, z + 0.027, d.length, 0.006, 0.003, W, M.steel);
     }
     B(center, 0.306, d.seatZ, d.length - 0.19, 0.112, 0.203, D, M.steel);
     B(center, 0.155, d.seatZ - 0.456, d.length - 0.16, 0.23, 0.036, 0x8a4353);
@@ -759,69 +783,92 @@ function buildCentenary(v) {
         0.052,
         d.seatZ,
         ...d.seat,
-        tint(0xb65e75, 0.77 + rand() * 0.32),
+        tint(0xbd4d62, 0.8 + rand() * 0.27),
         M.seat,
         pi,
         "chair",
       );
       B(x, 0.164, d.seatZ, 0.094, 0.314, 0.178, D, M.steel);
-      F(x, 0.035, d.seatZ, 0.552, 0.557, 0x411925, M.shade);
-      if (j % 2 === 0) {
+      B(x, 0.034, d.seatZ, 0.148, 0.036, 0.245, black, M.steel);
+      F(x, 0.018, d.seatZ, 0.431, 0.534, 0x411925, M.shade);
+      // Leave space for the knees and feet of each animated player.
+      const aisle = x + d.seatPitch * 0.5;
+      if (j % 3 === 2 && j % 4 !== 1 && j < d.seats - 1) {
         const [rad, h] = d.bottle,
-          bz = d.seatZ + 0.684;
-        B(
-          x + 0.206,
-          0.04 + h / 2,
-          bz,
-          rad,
-          h,
-          rad,
-          0x99b6c4,
-          M.steel,
-          0,
-          "drum",
-        );
-        B(
-          x + 0.206,
-          0.04 + h * 0.55,
-          bz,
-          rad + 0.001,
-          0.097,
-          rad + 0.001,
-          0x237895,
-          M.paint,
-          0,
-          "drum",
-        );
-        B(
-          x + 0.206,
-          0.054 + h,
-          bz,
-          rad * 0.61,
-          0.031,
-          rad * 0.61,
-          0x1b5b94,
-          M.paint,
-          0,
-          "drum",
-        );
+          bz = d.seatZ + 0.118;
+        const bottle = (lo, hi, r, color, surface = M.paint) =>
+          B(
+            aisle,
+            0.017 + 0.5 * (lo + hi) * h,
+            bz,
+            rad * r,
+            (hi - lo) * h,
+            rad * r,
+            color,
+            surface,
+            0,
+            "drum",
+          );
+        bottle(0, 0.82, 1, 0xc0dfeb, M.steel);
+        bottle(0.055, 0.096, 1.05, 0x6da6b6);
+        bottle(0.217, 0.594, 1.029, 0x1e6b9b);
+        bottle(0.52, 0.569, 1.035, W);
+        bottle(0.79, 0.856, 0.91, 0x88afba, M.steel);
+        bottle(0.85, 0.895, 0.73, 0xa9d2df);
+        bottle(0.89, 0.959, 0.68, 0x003e62);
+        bottle(0.95, 1, 0.419, 0xf17327);
+        F(aisle, 0.02, bz, 0.17, 0.18, black, M.shade);
       }
-      if (j % 4 === 0) {
+      if (j % 4 === 1) {
         const [w, h, l] = d.bag,
-          Z = d.seatZ + 0.414;
-        B(x - 0.05, 0.049 + h / 2, Z, w, h, l, 0x202b3a, M.rubber);
+          Z = d.seatZ + 0.006;
+        const width = w * 0.93,
+          depth = l * 0.48;
         B(
-          x - 0.05,
-          0.049 + h / 2,
-          Z + l / 2,
-          w * 0.89,
-          h * 0.64,
-          0.027,
-          0x313e51,
+          aisle,
+          0.018 + h * 0.45,
+          Z,
+          width,
+          h * 0.9,
+          depth * 2,
+          0x22334c,
+          M.rubber,
         );
-        for (let u of [-0.148, 0.048])
-          B(x + u, 0.171, Z, 0.044, h + 0.04, l + 0.037, 0x121820);
-        B(x - 0.051, 0.321, Z, 0.218, 0.025, 0.027, black);
+        B(
+          aisle,
+          0.021 + h * 0.39,
+          Z + depth,
+          width * 0.89,
+          h * 0.55,
+          0.027,
+          0x374963,
+          M.rubber,
+        );
+        B(
+          aisle,
+          0.021 + h * 0.649,
+          Z + depth + 0.014,
+          width * 0.834,
+          0.008,
+          0.004,
+          0x80969b,
+          M.steel,
+        );
+        for (const sign of sides) {
+          const X = aisle + sign * 0.117;
+          B(
+            X,
+            0.129,
+            Z,
+            0.034,
+            h * 0.916,
+            depth * 2 + 0.038,
+            0x101623,
+            M.rubber,
+          );
+        }
+        B(aisle, 0.233, Z + depth + 0.028, 0.256, 0.02, 0.021, black);
+        F(aisle, 0.019, Z, 0.79, 0.506, black, M.shade);
       }
     }
   }
