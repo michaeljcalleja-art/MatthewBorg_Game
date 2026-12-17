@@ -3063,6 +3063,88 @@ function officeCard() {
 }
 
 ;
+// Coordinates in the original Rocketbox bind pose, in mm. Each row pins a
+// landmark and its displacement. Depth is estimated from the frontal view.
+// Shared by skin, eyeballs, oral cavity and every subsequent expression.
+function fitPresident(bind, v) {
+  const anchors = [
+    // Bridge, nose tip, outer nostrils, lips, mouth corners
+    [0, -133, 1677, 0, 0, 0],
+    [0, -149, 1654, 0, -1, -1],
+    [16, -133, 1642, 1.3, -1, 0],
+    [0, -133, 1615, 0, -2, -1.5],
+    [27, -120, 1614, -1.1, -3, 1.4],
+    // Orbit, brows, cheeks and ear
+    [34, -111, 1686, -1, -2, 0],
+    [36, -111, 1708, 0, -0.8, 1],
+    [58, -92, 1635, 8, -9, 2],
+    [64, -65, 1662, 7, -4, 0],
+    [89, -4, 1676, -3, 0, 0],
+    [67, -33, 1620, 6, -3, -3],
+    // Jaw, mandibular angle, chin, throat
+    [49, -85, 1599, 9, -9, -8],
+    [56, -60, 1596, 9, -6, -10],
+    [33, -103, 1582, 8, -12, -15],
+    [0, -127, 1582, 0, -8, -19],
+    [0, -107, 1568, 0, -9, -23],
+    [0, -75, 1563, 0, -6, -12],
+    [58, -23, 1550, 5, -2, 0],
+    // Forehead, cranium
+    [0, -116, 1734, 0, 0, -1],
+    [66, -45, 1741, 3, -2, -1],
+    [0, -70, 1804, 0, 1, -1],
+    [0, 70, 1700, 0, 1, 0],
+  ].flatMap(([x, y, z, dx, dy, dz]) =>
+    x
+      ? [
+          [x, y, z, dx, dy, dz],
+          [-x, y, z, -dx, dy, dz],
+        ]
+      : [[x, y, z, dx, dy, dz]],
+  );
+  // Compactly supported Wendland RBF. Solve the three displacements together.
+  function basis(x, y, z, a) {
+    const r =
+      Math.sqrt((x - a[0]) ** 2 + (y - a[1]) ** 2 + (z - a[2]) ** 2) / 107;
+    return r < 1 ? (1 - r) ** 4 * (4 * r + 1) : 0;
+  }
+  const n = anchors.length;
+  const rows = anchors.map(([x, y, z, ...delta]) => [
+    ...anchors.map((a) => basis(x, y, z, a)),
+    ...delta,
+  ]);
+  for (let i = 0; i < n; i++) {
+    const row = rows[i],
+      m = row[i];
+    for (let k = i; k < n + 3; k++) row[k] /= m;
+    for (let j = 0; j < n; j++)
+      if (i !== j) {
+        const f = rows[j][i];
+        for (let k = i; k < n + 3; k++) rows[j][k] -= f * row[k];
+      }
+  }
+  for (let j = 0; j < v.length; j += 11) {
+    if (v[j + 4] < 1) continue;
+    const x = v[j] * 1000,
+      y = v[j + 1] * 1000,
+      z = v[j + 2] * 1000;
+    let dx = 0,
+      dy = 0,
+      dz = 0;
+    for (let i = 0; i < n; i++) {
+      const w = basis(x, y, z, anchors[i]);
+      dx += w * rows[i][n];
+      dy += w * rows[i][n + 1];
+      dz += w * rows[i][n + 2];
+    }
+    const neck = Math.min(1, Math.max(0, (1564 - z) / 34));
+    bind[j] += (dx * (1 - neck) + x * 0.08 * neck) / 1000;
+    bind[j + 1] += (dy * (1 - neck) + y * 0.08 * neck) / 1000;
+    bind[j + 2] += (dz * (1 - neck)) / 1000;
+  }
+}
+
+;
 // Use the same rig, skin weights, UVs and 30 Hz clips as the touchline.
 // Attach geometry in head space so the spectacles follow gaze and nods.
 function headDetails(president) {
@@ -3190,43 +3272,8 @@ function officeCharacter(rig, president) {
       const amount = saturate((a - 0.22) * 10) * saturate((0.605 - a) * 8);
       bind[j + 1] += (b + 0.011) * 0.21 * amount;
     }
-    if (president && head) {
-      // Shape the beard on the existing animated jaw so the surface is
-      // continuous at the lip, ears and under the chin. Preserve the neck.
-      const front = saturate((-b + 0.012) * 19);
-      const jaw =
-        saturate((1.658 - z) * 18) * saturate((z - 1.51) * 19) * front;
-      const chin =
-        saturate((1.611 - z) * 31) * saturate((z - 1.5) * 16) * front;
-      const neck = saturate((1.557 - z) * 31);
-      bind[j] *= 1 + 0.271 * jaw + 0.081 * chin - 0.15 * neck;
-      bind[j + 1] -= 0.009 * jaw + 0.009 * chin;
-      bind[j + 2] -= 0.006 * jaw + 0.025 * chin;
-      const hair = saturate((z - 1.729) * 17);
-      bind[j + 2] +=
-        hair *
-        (0.016 +
-          0.004 * Math.sin(a * 45 + 1.4) +
-          0.0015 * Math.sin(a * 206 + z * 79));
-      bind[j] *= 1 + 0.202 * hair;
-      bind[j + 1] -= hair * 0.005;
-      // Keep the eye and tooth UV islands intact.
-      const U = data[p + 6],
-        V = data[p + 7];
-      if (V < 0.73) {
-        data[p + 7] +=
-          (0.017 * saturate((V - 0.32) * 12) +
-            0.088 * saturate((V - 0.425) * 17)) *
-            saturate((0.709 - V) * 8) -
-          0.026 * saturate((0.252 - V) * 11) * saturate(V * 13);
-        data[p + 6] +=
-          Math.sign(U - 0.5) *
-          saturate(Math.abs(U - 0.5) * 8) *
-          saturate((0.255 - V) * 12) *
-          0.028;
-      }
-    }
   }
+  if (president) fitPresident(bind, v);
   const smoothJoints = jointFilter(v, tri, 12, president);
   function animate(t, beat, phase, cheeky, talking) {
     const speaking = president ? phase !== 1 : phase === 1;
@@ -3316,7 +3363,7 @@ function officeCharacter(rig, president) {
         z += headWeight * (yy * v2 + Z * v1 - Z);
       }
       // Tuck the chin towards the collar and allow the shoulders to settle.
-      if (president) z -= 0.026 * saturate((z - 1.1) * 9);
+      if (president) z -= 0.033 * saturate((z - 1.1) * 9);
       let bend =
         Math.max(0, z - 0.65) * (lean + gesture * 0.007 * Math.sin(t * 2.55));
       y -= bend;
@@ -3582,7 +3629,7 @@ function officeGPU(canvas, meshes, textures) {
     `
  precision highp float;
  precision highp sampler2DShadow;
- uniform sampler2D justin,polo,matt,suit,art;
+ uniform sampler2D justin,polo,matt,suit,art,relief;
  uniform sampler2DShadow occluders;
  uniform vec3 eye,key;
  uniform vec2 viewport;
@@ -3626,6 +3673,17 @@ function officeGPU(canvas, meshes, textures) {
    vec3 V=normalize(eye-P),n=normalize(N);
    if(dot(n,V)<0.)n=-n;
    vec3 albedo=surface();
+   float rough=.64;
+   if(kind==1 && uv.y<.68 && textureSize(relief,0).x>=2048){
+     // Use actual deformed surface derivatives, including mirrored UVs.
+     vec3 dx=dFdx(P),dy=dFdy(P);
+     vec2 a=dFdx(uv),b=dFdy(uv);
+     vec3 t=dx*b.y-dy*a.y, bt=dy*a.x-dx*b.x;
+     float inv=inversesqrt(max(max(dot(t,t),dot(bt,bt)),1.e-24))*sign(a.x*b.y-b.x*a.y);
+     vec3 map=texture(relief,uv).rgb;
+     rough=map.b;
+     n=normalize(n+inv*((map.r-.502)*t+(map.g-.502)*bt));
+   }
    vec3 L=normalize(key-P),D=normalize(vec3(1.29,1.3,-1.58)-P);
    float cosine=max(dot(n,L),0.);
    float vis=visibility(cosine);
@@ -3668,7 +3726,7 @@ function officeGPU(canvas, meshes, textures) {
    }
    if(skin&&kind==1&&uv.y<.82) occlusion*=.39+.61*smoothstep(1.12,1.237,P.y);
    vec3 rgb=albedo*albedo*max(lights,.02)*occlusion;
-   float gloss=kind==7?.47:kind==6?.041:skin?.044:kind==9?.014:kind==2?.017:.016;
+   float gloss=kind==7?.47:kind==6?.041:skin?.105*(1.-rough):kind==9?.014:kind==2?.017:.016;
    float f=pow(1.-max(dot(n,V),0.),3.);
    vec3 H=normalize(L+V);
    rgb+=vec3(.94,.88,.75)*gloss*pow(max(dot(n,H),0.),kind==7?54.:31.)*shadow;
@@ -3724,7 +3782,7 @@ function officeGPU(canvas, meshes, textures) {
     key = [-3.25, 3.76, 1.94],
     light = OfficeMath.view(key, [0, 0.87, 0], 0, 1, 0, 2.55);
   const blocker = own(gl.createTexture(), "deleteTexture");
-  gl.activeTexture(gl.TEXTURE5);
+  gl.activeTexture(gl.TEXTURE6);
   gl.bindTexture(gl.TEXTURE_2D, blocker);
   gl.texImage2D(
     gl.TEXTURE_2D,
@@ -3765,9 +3823,9 @@ function officeGPU(canvas, meshes, textures) {
     gl.activeTexture(gl.TEXTURE0 + i);
     gl.bindTexture(gl.TEXTURE_2D, tex);
     param(gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    if (anisotropic && Look.q > 0 && i === 4) {
+    if (anisotropic && (i === 0 || i === 5 || i === 1 || i === 4)) {
       const samples = Math.min(
-        4,
+        8,
         gl.getParameter(anisotropic.MAX_TEXTURE_MAX_ANISOTROPY_EXT),
       );
       gl.texParameterf(
@@ -3779,7 +3837,10 @@ function officeGPU(canvas, meshes, textures) {
     param(gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     param(gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     param(gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.uniform1i(loc(main, ["justin", "polo", "matt", "suit", "art"][i]), i);
+    gl.uniform1i(
+      loc(main, ["justin", "polo", "matt", "suit", "art", "relief"][i]),
+      i,
+    );
     function write(source) {
       gl.activeTexture(gl.TEXTURE0 + i);
       gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -3796,7 +3857,7 @@ function officeGPU(canvas, meshes, textures) {
     write(pic);
     return write;
   });
-  gl.uniform1i(loc(main, "occluders"), 5);
+  gl.uniform1i(loc(main, "occluders"), 6);
   gl.uniform3fv(loc(main, "key"), key);
   gl.uniformMatrix4fv(loc(main, "light"), false, light);
   gl.useProgram(depth);
@@ -4116,6 +4177,7 @@ const Hearing = (() => {
     }
     return (images = {
       justin: load("cast/president.webp"),
+      relief: load("cast/president-relief.webp"),
       ground: load("ground0.jpg"),
       window: load("ground1.jpg"),
     });
@@ -4142,6 +4204,9 @@ const Hearing = (() => {
       shirts.face,
       shirts.blue,
       officePrints(match, pictures),
+      pictures.relief.naturalWidth
+        ? pictures.relief
+        : document.createElement("canvas"),
     ];
     const listeners = new AbortController(),
       on = (target, type, fn) =>
@@ -4579,9 +4644,9 @@ const Hearing = (() => {
     for (let [name, img] of Object.entries(pictures)) {
       if (!img.naturalWidth)
         on(img, "load", () => {
-          let i = name === "justin" ? 0 : 4;
+          let i = name === "justin" ? 0 : name === "relief" ? 5 : 4;
           if (i === 0 && textures[0] === img) return;
-          textures[i] = i === 0 ? img : officePrints(match, pictures);
+          textures[i] = i !== 4 ? img : officePrints(match, pictures);
           renderer.upload[i](textures[i]);
           render();
         });

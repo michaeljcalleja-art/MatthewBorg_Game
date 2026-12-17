@@ -125,43 +125,8 @@ function officeCharacter(rig, president) {
       const amount = saturate((a - 0.22) * 10) * saturate((0.605 - a) * 8);
       bind[j + 1] += (b + 0.011) * 0.21 * amount;
     }
-    if (president && head) {
-      // Shape the beard on the existing animated jaw so the surface is
-      // continuous at the lip, ears and under the chin. Preserve the neck.
-      const front = saturate((-b + 0.012) * 19);
-      const jaw =
-        saturate((1.658 - z) * 18) * saturate((z - 1.51) * 19) * front;
-      const chin =
-        saturate((1.611 - z) * 31) * saturate((z - 1.5) * 16) * front;
-      const neck = saturate((1.557 - z) * 31);
-      bind[j] *= 1 + 0.271 * jaw + 0.081 * chin - 0.15 * neck;
-      bind[j + 1] -= 0.009 * jaw + 0.009 * chin;
-      bind[j + 2] -= 0.006 * jaw + 0.025 * chin;
-      const hair = saturate((z - 1.729) * 17);
-      bind[j + 2] +=
-        hair *
-        (0.016 +
-          0.004 * Math.sin(a * 45 + 1.4) +
-          0.0015 * Math.sin(a * 206 + z * 79));
-      bind[j] *= 1 + 0.202 * hair;
-      bind[j + 1] -= hair * 0.005;
-      // Keep the eye and tooth UV islands intact.
-      const U = data[p + 6],
-        V = data[p + 7];
-      if (V < 0.73) {
-        data[p + 7] +=
-          (0.017 * saturate((V - 0.32) * 12) +
-            0.088 * saturate((V - 0.425) * 17)) *
-            saturate((0.709 - V) * 8) -
-          0.026 * saturate((0.252 - V) * 11) * saturate(V * 13);
-        data[p + 6] +=
-          Math.sign(U - 0.5) *
-          saturate(Math.abs(U - 0.5) * 8) *
-          saturate((0.255 - V) * 12) *
-          0.028;
-      }
-    }
   }
+  if (president) fitPresident(bind, v);
   const smoothJoints = jointFilter(v, tri, 12, president);
   function animate(t, beat, phase, cheeky, talking) {
     const speaking = president ? phase !== 1 : phase === 1;
@@ -251,7 +216,7 @@ function officeCharacter(rig, president) {
         z += headWeight * (yy * v2 + Z * v1 - Z);
       }
       // Tuck the chin towards the collar and allow the shoulders to settle.
-      if (president) z -= 0.026 * saturate((z - 1.1) * 9);
+      if (president) z -= 0.033 * saturate((z - 1.1) * 9);
       let bend =
         Math.max(0, z - 0.65) * (lean + gesture * 0.007 * Math.sin(t * 2.55));
       y -= bend;

@@ -54,7 +54,7 @@ function officeGPU(canvas, meshes, textures) {
     `
  precision highp float;
  precision highp sampler2DShadow;
- uniform sampler2D justin,polo,matt,suit,art;
+ uniform sampler2D justin,polo,matt,suit,art,relief;
  uniform sampler2DShadow occluders;
  uniform vec3 eye,key;
  uniform vec2 viewport;
@@ -98,6 +98,17 @@ function officeGPU(canvas, meshes, textures) {
    vec3 V=normalize(eye-P),n=normalize(N);
    if(dot(n,V)<0.)n=-n;
    vec3 albedo=surface();
+   float rough=.64;
+   if(kind==1 && uv.y<.68 && textureSize(relief,0).x>=2048){
+     // Use actual deformed surface derivatives, including mirrored UVs.
+     vec3 dx=dFdx(P),dy=dFdy(P);
+     vec2 a=dFdx(uv),b=dFdy(uv);
+     vec3 t=dx*b.y-dy*a.y, bt=dy*a.x-dx*b.x;
+     float inv=inversesqrt(max(max(dot(t,t),dot(bt,bt)),1.e-24))*sign(a.x*b.y-b.x*a.y);
+     vec3 map=texture(relief,uv).rgb;
+     rough=map.b;
+     n=normalize(n+inv*((map.r-.502)*t+(map.g-.502)*bt));
+   }
    vec3 L=normalize(key-P),D=normalize(vec3(1.29,1.3,-1.58)-P);
    float cosine=max(dot(n,L),0.);
    float vis=visibility(cosine);
@@ -140,7 +151,7 @@ function officeGPU(canvas, meshes, textures) {
    }
    if(skin&&kind==1&&uv.y<.82) occlusion*=.39+.61*smoothstep(1.12,1.237,P.y);
    vec3 rgb=albedo*albedo*max(lights,.02)*occlusion;
-   float gloss=kind==7?.47:kind==6?.041:skin?.044:kind==9?.014:kind==2?.017:.016;
+   float gloss=kind==7?.47:kind==6?.041:skin?.105*(1.-rough):kind==9?.014:kind==2?.017:.016;
    float f=pow(1.-max(dot(n,V),0.),3.);
    vec3 H=normalize(L+V);
    rgb+=vec3(.94,.88,.75)*gloss*pow(max(dot(n,H),0.),kind==7?54.:31.)*shadow;
@@ -196,7 +207,7 @@ function officeGPU(canvas, meshes, textures) {
     key = [-3.25, 3.76, 1.94],
     light = OfficeMath.view(key, [0, 0.87, 0], 0, 1, 0, 2.55);
   const blocker = own(gl.createTexture(), "deleteTexture");
-  gl.activeTexture(gl.TEXTURE5);
+  gl.activeTexture(gl.TEXTURE6);
   gl.bindTexture(gl.TEXTURE_2D, blocker);
   gl.texImage2D(
     gl.TEXTURE_2D,
@@ -237,9 +248,9 @@ function officeGPU(canvas, meshes, textures) {
     gl.activeTexture(gl.TEXTURE0 + i);
     gl.bindTexture(gl.TEXTURE_2D, tex);
     param(gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    if (anisotropic && Look.q > 0 && i === 4) {
+    if (anisotropic && (i === 0 || i === 5 || i === 1 || i === 4)) {
       const samples = Math.min(
-        4,
+        8,
         gl.getParameter(anisotropic.MAX_TEXTURE_MAX_ANISOTROPY_EXT),
       );
       gl.texParameterf(
@@ -251,7 +262,10 @@ function officeGPU(canvas, meshes, textures) {
     param(gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     param(gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     param(gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.uniform1i(loc(main, ["justin", "polo", "matt", "suit", "art"][i]), i);
+    gl.uniform1i(
+      loc(main, ["justin", "polo", "matt", "suit", "art", "relief"][i]),
+      i,
+    );
     function write(source) {
       gl.activeTexture(gl.TEXTURE0 + i);
       gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -268,7 +282,7 @@ function officeGPU(canvas, meshes, textures) {
     write(pic);
     return write;
   });
-  gl.uniform1i(loc(main, "occluders"), 5);
+  gl.uniform1i(loc(main, "occluders"), 6);
   gl.uniform3fv(loc(main, "key"), key);
   gl.uniformMatrix4fv(loc(main, "light"), false, light);
   gl.useProgram(depth);

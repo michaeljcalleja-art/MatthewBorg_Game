@@ -13,6 +13,7 @@ let js = [
   "arena",
   "lens",
   "officeSet",
+  "presidentHead",
   "officeActors",
   "officeRenderer",
   "hearing",

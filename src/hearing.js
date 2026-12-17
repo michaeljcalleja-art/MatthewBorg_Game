@@ -12,6 +12,7 @@ const Hearing = (() => {
     }
     return (images = {
       justin: load("cast/president.webp"),
+      relief: load("cast/president-relief.webp"),
       ground: load("ground0.jpg"),
       window: load("ground1.jpg"),
     });
@@ -38,6 +39,9 @@ const Hearing = (() => {
       shirts.face,
       shirts.blue,
       officePrints(match, pictures),
+      pictures.relief.naturalWidth
+        ? pictures.relief
+        : document.createElement("canvas"),
     ];
     const listeners = new AbortController(),
       on = (target, type, fn) =>
@@ -475,9 +479,9 @@ const Hearing = (() => {
     for (let [name, img] of Object.entries(pictures)) {
       if (!img.naturalWidth)
         on(img, "load", () => {
-          let i = name === "justin" ? 0 : 4;
+          let i = name === "justin" ? 0 : name === "relief" ? 5 : 4;
           if (i === 0 && textures[0] === img) return;
-          textures[i] = i === 0 ? img : officePrints(match, pictures);
+          textures[i] = i !== 4 ? img : officePrints(match, pictures);
           renderer.upload[i](textures[i]);
           render();
         });

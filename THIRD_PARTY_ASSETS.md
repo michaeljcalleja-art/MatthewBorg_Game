@@ -34,3 +34,5 @@ Retrieved 17 December 2026 for local testing only. No detector, model weights, o
 - Google MediaPipe team, [MediaPipe 0.10.32](https://pypi.org/project/mediapipe/0.10.32/), [Apache 2.0](https://github.com/google-ai-edge/mediapipe/blob/master/LICENSE), unchanged Python package.
 - Google MediaPipe team, [Face Landmarker float16 v1](https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task), [Apache 2.0 model card](https://huggingface.co/litert-community/MediaPipe-FaceLandmarker), unmodified. SHA-256 `64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff`.
 - OpenCV team, [OpenCV 4.12.0](https://opencv.org/license/), Apache 2.0, imported by MediaPipe using the [headless Python wrapper](https://pypi.org/project/opencv-python-headless/4.12.0.88/) 4.12.0.88, MIT wrapper, unchanged.
+
+The President update reworks the existing game atlas and MIT rig documented above. Face colour and relief are local material bakes from the previous president.webp and procedural grain. No reference photo or additional third-party character asset is distributed.
