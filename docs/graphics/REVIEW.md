@@ -16,3 +16,10 @@ Groups in every pass
 - Drama — overbright whites, dense edge to shadows, flat ground.
 - Exit — dark floor, unchanged seat rows, painted light.
 - Kept the ACES fit for better separation in suit folds and skin than the softer AgX fit. Reduced warm exposure, increased contact size, softened silhouette masks and reduced the bottom vignette. Other issues continue into the field, ground and camera passes.
+
+## 2 · Field
+- Bench — the strip under the photographic seat is baked, the wide foreground is busy, and the reflection is still static.
+- Field — the runoff reads brown, close detail is noisy, and the near grass gets dark.
+- Drama — the same wear, dark blades and heavy dust behind the cast compete with the action.
+- Exit — contact, ambient light and the fixed strip of turf still come from different sources.
+- Lightened the leaf colour, eased detail contrast and dust, softened the stripe differential and brought technical marks closer to the weight of match lines.

@@ -4,7 +4,7 @@ const fs = require("node:fs"),
 const path = "dist/index.html";
 let js = [
   "probe","light", "avatars",
-  "pitch",
+  "grass", "pitch",
   "game",
   "touchline",
   "incidents",

@@ -18,10 +18,10 @@ function pitch() {
     dist = 5,
     lastYaw;
   const skies = [0, 1].map((i) => load("ground" + i + ".jpg")),
-    grass = load("turf.jpg");
+    grass = load("leaf.webp"), soil=load("field.webp");
   let side = 0,
     half = 52;
-  let layer, buffer, pixels, lastX, lastZ, map;
+  let layer, buffer, pixels, lastX, lastZ, map, painted;
   let W,
     H,
     F,
@@ -86,7 +86,7 @@ function pitch() {
     c.fillStyle = color;
     c.fill();
   }
-  function line(x, z, u, v, w = 0.085, col = "#ffffffe6") {
+  function line(x, z, u, v, w = 0.085, col = painted||"#ffffffdf") {
     let len = Math.hypot(u - x, v - z),
       a = ((v - z) * w) / (2 * len),
       b = ((x - u) * w) / (2 * len);
@@ -140,81 +140,26 @@ function pitch() {
     grad.addColorStop(1, "#314c20");
     c.fillStyle = grad;
     c.fillRect(0, edge - 1, W, H);
-    // Sample a tiled turf mip at the camera's ground intersection. Cache idle frames.
-    if (grass.complete && grass.naturalWidth) {
-      if (!map) {
-        let tex = document.createElement("canvas");
-        tex.width = tex.height = 512;
-        let tx = tex.getContext("2d");
-        tx.drawImage(grass, 0, 0, 512, 512);
-        const data = tx.getImageData(0, 0, 512, 512).data;
-        if (data[3] === 255) map = data;
-        else return;
-      }
-      if (!layer) {
-        layer = document.createElement("canvas");
-        layer.width = Math.min(1050, W);
-        layer.height = Math.min(590, Math.ceil(H - horizon));
-        ground = layer.getContext("2d");
-        buffer = ground.createImageData(layer.width, layer.height);
-        pixels = buffer.data;
-        lastX = NaN;
-      }
-      if (lastX !== cx || lastZ !== cz || lastYaw !== yaw) {
-        let w = layer.width,
-          h = layer.height;
-        for (let row = 0, j = 0; row < h; row++) {
-          let k = (row + 0.5) / h,
-            depth = (cy * F) / (k * (H - horizon)),
-            scale = (depth / F) * 48,
-            originX = (cx + (dist - depth) * si) * 48 - W * 0.5 * scale * co,
-            originZ =
-              (cz - dist + (dist - depth) * co) * 48 + W * 0.5 * scale * si,
-            stepX = (W * scale * co) / w,
-            stepZ = (-W * scale * si) / w;
-          let red = 127 - 84 * k,
-            green = 148 - 72 * k,
-            blue = 54 - 28 * k;
-          for (let i = 0; i < w; i++, j += 4) {
-            let index =
-              4 *
-              (((originZ + i * stepZ) & 511) * 512 +
-                ((originX + i * stepX) & 511));
-            let v = (map[index + 1] - 81) * (0.42 + 0.75 * k);
-            pixels[j] = red + v;
-            pixels[j + 1] = green + v;
-            pixels[j + 2] = blue + v * 0.65;
-            pixels[j + 3] = 255;
-          }
-        }
-        ground.putImageData(buffer, 0, 0);
-        lastX = cx;
-        lastZ = cz;
-        lastYaw = yaw;
-      }
-      c.drawImage(
-        layer,
-        0,
-        Math.floor(((edge - horizon) / (H - horizon)) * layer.height),
-        layer.width,
-        Math.ceil(((H - edge) / (H - horizon)) * layer.height),
-        0,
-        edge - 1,
-        W,
-        H - edge + 1,
-      );
+    if (grass.naturalWidth && soil.naturalWidth){
+     if(!map || map.version!==Look.serial){
+      map=Sward(ground,grass,soil,side);
+      painted=c.createPattern(map.paint,"repeat")
+     }
+     if(!layer){
+       layer=document.createElement("canvas");
+       layer.width=Math.min([620,800,1240,1710][Look.q],W);
+       layer.height=Math.min([340,450,660,900][Look.q],Math.ceil(H-horizon));
+       ground=layer.getContext("2d");
+       buffer=ground.createImageData(layer.width,layer.height);
+       lastX=NaN
+     }
+     if(lastX!==cx||lastZ!==cz||lastYaw!==yaw||map.side!==side){
+       map.draw(buffer,cx,cz,cy,dist,F,W,H,horizon,co,si,side);
+       ground.putImageData(buffer,0,0);
+       lastX=cx;lastZ=cz;lastYaw=yaw
+     }
+     let y=layer.height*(edge-horizon)/(H-horizon);c.drawImage(layer,0,y,layer.width,layer.height-y,0,edge-1,W,H-edge+1);
     }
-    for (let x = -56; x < 56; x += 10)
-      poly(
-        [
-          [x, 0, -66],
-          [x + 5, 0, -66],
-          [x + 5, 0, yaw ? -1 : cz - 0.2],
-          [x, 0, yaw ? -1 : cz - 0.2],
-        ],
-        "#fff99c12",
-      );
-
     let far = half === 52 ? -67 : -105;
     line(-half, -1, half, -1, 0.11);
     line(-half, far, half, far);
@@ -249,10 +194,17 @@ function pitch() {
       circle(0, -53, 9.15, "#fff9", 1.4);
     }
     if (side === 0) {
-      for (let i = -7.5; i < 8.2; i += 0.65)
-        for (let z of [0, 5]) line(i, z, i + 0.38, z, 0.065);
+      for (let i = -8.25; i < 9.1; i += 0.65)
+        for (let z of [0, 5]) line(i, z, i + 0.38, z, 0.081);
       for (let i = 0; i < 5; i += 0.65)
-        for (let x of [-7.5, 8.2]) line(x, i, x, i + 0.38, 0.065);
+        for (let x of [-8.25, 9.1]) line(x, i, x, i + 0.38, 0.081);
+    }
+   if(Look.cfg.detail){
+     for(let z of [5.36,5.49])line(-half,z,half,z,.065,"#394839");
+     for(let x=-half;x<half;x+=.22)if(depth(x,5.43)>.35)line(x,5.35,x,5.5,.055,"#c5c6b7b9");
+     for(let i=-half+3;i<half;i+=16){
+       circle(i,-.18,.087,"#142619aa");circle(i,-.18,.062,"#63783d");circle(i,-.18,.029,"#192119");
+     }
     }
   }
   function segment(a, b, color, width) {
@@ -408,12 +360,12 @@ function pitch() {
     if(id===-1){c.fillStyle="#0716165a";c.beginPath();c.ellipse(.01,0,.155,.042,0,0,7);c.fill()}
     c.translate(0, -lift);
     if (id === -1) {
-      let grad = c.createRadialGradient(-0.04, -0.05, 0, 0, 0, 0.117);
+      let grad = c.createRadialGradient(-0.04, -0.05, 0, 0, 0, 0.11);
       grad.addColorStop(0, "white");
       grad.addColorStop(1, "#888");
       c.fillStyle = grad;
       c.beginPath();
-      c.arc(0, 0, 0.117, 0, 7);
+      c.arc(0, 0, 0.11, 0, 7);
       c.fill();
       c.rotate(lift * 26);
       c.fillStyle = "#162239";
@@ -475,7 +427,7 @@ function pitch() {
         edge = horizon + (cy * F) / (cz + 66),
         w = Math.max(W * 1.16, H * 1.78),
         bh = w / 3;
-      c.fillStyle = "#89bbe3";
+      c.fillStyle = Look.light.sky;
       c.fillRect(0, 0, W, H);
       if (bg.complete && bg.naturalWidth) {
         let shift = (-cx * w) / 140 + (yaw * w) / Math.PI;

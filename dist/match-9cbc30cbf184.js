@@ -586,6 +586,85 @@ const Cast = (() => {
 })();
 
 ;
+// 128 x 128 m wear and mowing atlas. Texture coordinates stay fixed in pitch
+// space while the apparent brightness of the bent blades varies with azimuth.
+function Sward(_,blade,rough,side){
+ const state={draw,version:Look.serial,side},size=1024;
+ function cell(img,n){
+  let el=document.createElement('canvas');el.width=el.height=n;
+  const a=el.getContext('2d');a.drawImage(img,0,0,n,n);
+  return a.getImageData(0,0,n,n).data
+ }
+ const leaf=cell(blade,size),soil=cell(rough,512),detail=new Int8Array(1<<20);
+ const light=Look.light,wet=light.wet,mode=Look.cfg.stripes;
+ const paint=state.paint=document.createElement("canvas");
+ paint.width=paint.height=128;
+ const c=paint.getContext("2d"),paintData=c.createImageData(128,128);
+ for(let i=0;i<detail.length;i++){
+   let t=i*4,m=((i>>11)*512+((i&1023)>>1))*4;
+   const ao=(soil[m+1]-203)*.21,spec=(255-soil[m])*(wet?.85:.22);
+   detail[i]=Math.min(95,Math.max(-86,(leaf[t]-96)*1.36+(leaf[t+1]-128)*.72-(leaf[t+2]-128)*.51+ao+spec-4));
+   if(i<16384){
+     let l=i*4;paintData.data[l]=251;paintData.data[l+1]=255;paintData.data[l+2]=228;
+     paintData.data[l+3]=Math.max(80,205+detail[i]*2)
+   }
+ }
+ c.putImageData(paintData,0,0);
+ const mips=[detail];
+ for(let s=size;s>64;s>>=1){
+   let prev=mips.at(-1),d=new Int8Array(s*s/4);
+   for(let j=0,i=0;j<s;j+=2)for(let x=0;x<s;x+=2){
+    const p=j*s+x;d[i++]=(prev[p]+prev[p+1]+prev[p+s]+prev[p+s+1])>>2
+   }
+   mips.push(d)
+ }
+ const wear=new Uint8Array(512*512),mow=new Int8Array(wear.length);
+ for(let y=0,j=0;y<512;y++)for(let x=0;x<512;x++,j++){
+   let u=(x-256)/4,v=(y-256)/4,dx=Math.abs(u),dy=Math.abs(v);
+   let dirt=Math.max(0,1-((dx-51)**2+v*v*.36)/21,.76-(u*u+v*v)*.04,1-(dy-34.3)**2*.26-Math.max(0,dx-14)*.27, .29-(dy-33)**2*.4);
+   wear[j]=Math.max(0,Math.min(255,16+161*dirt+18*Math.sin(u*.9+Math.sin(v*2))*Math.cos(v*.74)+detail[(j*7)&1048575]*.43));
+   let a=Math.sin(u*Math.PI/5.2),b=Math.cos(v*Math.PI/6);
+   mow[j]=mode==="off"||dx>52||dy>33?0:Math.sign(mode==="checks"?a*b:mode==="circles"?Math.cos(Math.hypot(u,v)*.74):a)
+ }
+ function draw(buf,cx,cz,cy,dist,F,W,H,h,co,si,side){
+  state.side=side;
+  const w=buf.width,rows=buf.height,p=buf.data;
+  const lean=6+5*Math.cos(Look.view+.73),fine=Look.cfg.detail,fade=light.lamps?.72:1;
+  const sg=side>1?-1:1;
+  for(let y=0,j=0;y<rows;y++){
+    let k=(y+.5)/rows,d=cy*F/(k*(H-h)),pixel=d*W/F/w;
+    let x=cx+(dist-d)*si-w*.5*pixel*co,z=cz-dist+(dist-d)*co+w*.5*pixel*si;
+    let u=sg*(side%2?z+53:x),v=sg*(side%2?-x:z+34);
+    const du=pixel*sg*(side%2?-si:co),dv=pixel*sg*(side%2?-co:-si);
+    const lod=Math.max(0,Math.min(4,Math.floor(Math.log2(pixel*106)))), tex=mips[lod],s=size>>lod,mask=s-1,f=130>>lod;
+    const strength=fine?Math.min(1,Math.max(0,(22-d)*.073)):0;
+    const r=117-56*k,g=162-39*k,b=73-31*k;
+    for(let i=0;i<w;i++,j+=4,u+=du,v+=dv){
+      let a=((((v+64)*4)&511)<<9)+(((u+64)*4)&511);
+      let e=tex[((v*f)&mask)*s+((u*f)&mask)];
+      const patch=detail[(((v*17)&1023)<<10)+((u*17)&1023)];
+      const dust=wear[a]*.119;
+      let val=mow[a]*lean+e*(.30+strength*.41)+patch*.22;
+      if(wet)val+=Math.max(0,patch-4)*.56+8*(1-k);
+      p[j]=(r+val+dust*1.1)*fade;
+      p[j+1]=(g+val-dust*.58)*fade;
+      p[j+2]=(b+val*.58+dust*.24)+(wet?20:0);
+      // Short tufts lean into their neighbours in the near field.
+      if(strength>0&&e>32&&patch>10&&y>7){
+        const length=(strength*(2+(patch&3)))|0;
+        for(let t=1;t<=length;t++){
+          let l=j-4*(t*w-(t>>2));
+          p[l]=r+val;p[l+1]=g+val+6;p[l+2]=b+val*.54;
+        }
+      }
+      p[j+3]=255
+    }
+  }
+ }
+ return state;
+}
+
+;
 // Touchline camera. Coordinates in metres, with the touchline at z = -1.
 function pitch() {
   const canvas = document.createElement("canvas"),
@@ -606,10 +685,10 @@ function pitch() {
     dist = 5,
     lastYaw;
   const skies = [0, 1].map((i) => load("ground" + i + ".jpg")),
-    grass = load("turf.jpg");
+    grass = load("leaf.webp"), soil=load("field.webp");
   let side = 0,
     half = 52;
-  let layer, buffer, pixels, lastX, lastZ, map;
+  let layer, buffer, pixels, lastX, lastZ, map, painted;
   let W,
     H,
     F,
@@ -674,7 +753,7 @@ function pitch() {
     c.fillStyle = color;
     c.fill();
   }
-  function line(x, z, u, v, w = 0.085, col = "#ffffffe6") {
+  function line(x, z, u, v, w = 0.085, col = painted||"#ffffffdf") {
     let len = Math.hypot(u - x, v - z),
       a = ((v - z) * w) / (2 * len),
       b = ((x - u) * w) / (2 * len);
@@ -728,81 +807,26 @@ function pitch() {
     grad.addColorStop(1, "#314c20");
     c.fillStyle = grad;
     c.fillRect(0, edge - 1, W, H);
-    // Sample a tiled turf mip at the camera's ground intersection. Cache idle frames.
-    if (grass.complete && grass.naturalWidth) {
-      if (!map) {
-        let tex = document.createElement("canvas");
-        tex.width = tex.height = 512;
-        let tx = tex.getContext("2d");
-        tx.drawImage(grass, 0, 0, 512, 512);
-        const data = tx.getImageData(0, 0, 512, 512).data;
-        if (data[3] === 255) map = data;
-        else return;
-      }
-      if (!layer) {
-        layer = document.createElement("canvas");
-        layer.width = Math.min(1050, W);
-        layer.height = Math.min(590, Math.ceil(H - horizon));
-        ground = layer.getContext("2d");
-        buffer = ground.createImageData(layer.width, layer.height);
-        pixels = buffer.data;
-        lastX = NaN;
-      }
-      if (lastX !== cx || lastZ !== cz || lastYaw !== yaw) {
-        let w = layer.width,
-          h = layer.height;
-        for (let row = 0, j = 0; row < h; row++) {
-          let k = (row + 0.5) / h,
-            depth = (cy * F) / (k * (H - horizon)),
-            scale = (depth / F) * 48,
-            originX = (cx + (dist - depth) * si) * 48 - W * 0.5 * scale * co,
-            originZ =
-              (cz - dist + (dist - depth) * co) * 48 + W * 0.5 * scale * si,
-            stepX = (W * scale * co) / w,
-            stepZ = (-W * scale * si) / w;
-          let red = 127 - 84 * k,
-            green = 148 - 72 * k,
-            blue = 54 - 28 * k;
-          for (let i = 0; i < w; i++, j += 4) {
-            let index =
-              4 *
-              (((originZ + i * stepZ) & 511) * 512 +
-                ((originX + i * stepX) & 511));
-            let v = (map[index + 1] - 81) * (0.42 + 0.75 * k);
-            pixels[j] = red + v;
-            pixels[j + 1] = green + v;
-            pixels[j + 2] = blue + v * 0.65;
-            pixels[j + 3] = 255;
-          }
-        }
-        ground.putImageData(buffer, 0, 0);
-        lastX = cx;
-        lastZ = cz;
-        lastYaw = yaw;
-      }
-      c.drawImage(
-        layer,
-        0,
-        Math.floor(((edge - horizon) / (H - horizon)) * layer.height),
-        layer.width,
-        Math.ceil(((H - edge) / (H - horizon)) * layer.height),
-        0,
-        edge - 1,
-        W,
-        H - edge + 1,
-      );
+    if (grass.naturalWidth && soil.naturalWidth){
+     if(!map || map.version!==Look.serial){
+      map=Sward(ground,grass,soil,side);
+      painted=c.createPattern(map.paint,"repeat")
+     }
+     if(!layer){
+       layer=document.createElement("canvas");
+       layer.width=Math.min([620,800,1240,1710][Look.q],W);
+       layer.height=Math.min([340,450,660,900][Look.q],Math.ceil(H-horizon));
+       ground=layer.getContext("2d");
+       buffer=ground.createImageData(layer.width,layer.height);
+       lastX=NaN
+     }
+     if(lastX!==cx||lastZ!==cz||lastYaw!==yaw||map.side!==side){
+       map.draw(buffer,cx,cz,cy,dist,F,W,H,horizon,co,si,side);
+       ground.putImageData(buffer,0,0);
+       lastX=cx;lastZ=cz;lastYaw=yaw
+     }
+     let y=layer.height*(edge-horizon)/(H-horizon);c.drawImage(layer,0,y,layer.width,layer.height-y,0,edge-1,W,H-edge+1);
     }
-    for (let x = -56; x < 56; x += 10)
-      poly(
-        [
-          [x, 0, -66],
-          [x + 5, 0, -66],
-          [x + 5, 0, yaw ? -1 : cz - 0.2],
-          [x, 0, yaw ? -1 : cz - 0.2],
-        ],
-        "#fff99c12",
-      );
-
     let far = half === 52 ? -67 : -105;
     line(-half, -1, half, -1, 0.11);
     line(-half, far, half, far);
@@ -837,10 +861,17 @@ function pitch() {
       circle(0, -53, 9.15, "#fff9", 1.4);
     }
     if (side === 0) {
-      for (let i = -7.5; i < 8.2; i += 0.65)
-        for (let z of [0, 5]) line(i, z, i + 0.38, z, 0.065);
+      for (let i = -8.25; i < 9.1; i += 0.65)
+        for (let z of [0, 5]) line(i, z, i + 0.38, z, 0.081);
       for (let i = 0; i < 5; i += 0.65)
-        for (let x of [-7.5, 8.2]) line(x, i, x, i + 0.38, 0.065);
+        for (let x of [-8.25, 9.1]) line(x, i, x, i + 0.38, 0.081);
+    }
+   if(Look.cfg.detail){
+     for(let z of [5.36,5.49])line(-half,z,half,z,.065,"#394839");
+     for(let x=-half;x<half;x+=.22)if(depth(x,5.43)>.35)line(x,5.35,x,5.5,.055,"#c5c6b7b9");
+     for(let i=-half+3;i<half;i+=16){
+       circle(i,-.18,.087,"#142619aa");circle(i,-.18,.062,"#63783d");circle(i,-.18,.029,"#192119");
+     }
     }
   }
   function segment(a, b, color, width) {
@@ -996,12 +1027,12 @@ function pitch() {
     if(id===-1){c.fillStyle="#0716165a";c.beginPath();c.ellipse(.01,0,.155,.042,0,0,7);c.fill()}
     c.translate(0, -lift);
     if (id === -1) {
-      let grad = c.createRadialGradient(-0.04, -0.05, 0, 0, 0, 0.117);
+      let grad = c.createRadialGradient(-0.04, -0.05, 0, 0, 0, 0.11);
       grad.addColorStop(0, "white");
       grad.addColorStop(1, "#888");
       c.fillStyle = grad;
       c.beginPath();
-      c.arc(0, 0, 0.117, 0, 7);
+      c.arc(0, 0, 0.11, 0, 7);
       c.fill();
       c.rotate(lift * 26);
       c.fillStyle = "#162239";
@@ -1063,7 +1094,7 @@ function pitch() {
         edge = horizon + (cy * F) / (cz + 66),
         w = Math.max(W * 1.16, H * 1.78),
         bh = w / 3;
-      c.fillStyle = "#89bbe3";
+      c.fillStyle = Look.light.sky;
       c.fillRect(0, 0, W, H);
       if (bg.complete && bg.naturalWidth) {
         let shift = (-cx * w) / 140 + (yaw * w) / Math.PI;
