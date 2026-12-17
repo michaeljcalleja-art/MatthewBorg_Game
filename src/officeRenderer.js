@@ -387,7 +387,7 @@ function officeGPU(canvas, meshes, textures) {
     gl.activeTexture(gl.TEXTURE0 + i);
     gl.bindTexture(gl.TEXTURE_2D, tex);
     param(gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    if (anisotropic && (i === 6 || i === 0 || i === 5 || i === 1 || i === 4)) {
+    if (anisotropic) {
       const samples = Math.min(
         Look.q === 0 ? 2 : 8,
         gl.getParameter(anisotropic.MAX_TEXTURE_MAX_ANISOTROPY_EXT),

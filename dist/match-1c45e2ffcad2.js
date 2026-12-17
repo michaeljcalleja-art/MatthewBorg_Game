@@ -1357,7 +1357,9 @@ void main(){
 const Cast = (() => {
   let renderClose,
     dressed,
-    mainBase, mainMid, plain,
+    mainBase,
+    mainMid,
+    plain,
     info,
     motion,
     people,
@@ -1374,7 +1376,7 @@ const Cast = (() => {
       which = [];
     for (let i = 0; i < v.length; i += 11) {
       const head = v[i + 4] >= 1;
-      const neck=v[i+2]>1.45 && v[i+2]<1.59 && Math.abs(v[i])<.115;
+      const neck = v[i + 2] > 1.45 && v[i + 2] < 1.59 && Math.abs(v[i]) < 0.115;
       const f = neck ? 10000 : head ? 24 : 20;
       const key = [
         Math.round(v[i] * f),
@@ -1427,26 +1429,35 @@ const Cast = (() => {
       });
     };
     let file, bodies, heads, extra, nicky, liam, matt, relief, suit;
-    [info, motion, file, bodies, heads, extra, nicky, liam, matt, relief, suit] =
-      await Promise.all(
-        [
-          get("plays.json").then((r) => r.json()),
-          get("plays.bin")
-            .then((r) => r.arrayBuffer())
-            .then((b) =>
-              Float32Array.from(new Int16Array(b), (v) => v / 10000),
-            ),
-          get("squad.bin").then((r) => r.arrayBuffer()),
-          atlas("uniforms", 1024, 7, 3),
-          atlas("faces", 512, 16, 4),
-          get("officials.bin").then((r) => r.arrayBuffer()),
-          atlas("nicky", 1024, 1, 1),
-          atlas("liam", 1024, 1, 1),
-          atlas("main-face.webp", 2048, 1, 1),
-          atlas("main-relief.webp",2048,1,1),
-          atlas("main-suit.webp",2048,1,1),
-        ].map((job) => Promise.resolve(job).then(progress)),
-      );
+    [
+      info,
+      motion,
+      file,
+      bodies,
+      heads,
+      extra,
+      nicky,
+      liam,
+      matt,
+      relief,
+      suit,
+    ] = await Promise.all(
+      [
+        get("plays.json").then((r) => r.json()),
+        get("plays.bin")
+          .then((r) => r.arrayBuffer())
+          .then((b) => Float32Array.from(new Int16Array(b), (v) => v / 10000)),
+        get("squad.bin").then((r) => r.arrayBuffer()),
+        atlas("uniforms", 1024, 7, 3),
+        atlas("faces", 512, 16, 4),
+        get("officials.bin").then((r) => r.arrayBuffer()),
+        atlas("nicky", 1024, 1, 1),
+        atlas("liam", 1024, 1, 1),
+        atlas("main-face.webp", 2048, 1, 1),
+        atlas("main-relief.webp", 2048, 1, 1),
+        atlas("main-suit.webp", 2048, 1, 1),
+      ].map((job) => Promise.resolve(job).then(progress)),
+    );
     heads.push(nicky[0], liam[0]);
     if (matt) heads[1] = matt[0];
     let offset = 0;
@@ -1465,19 +1476,19 @@ const Cast = (() => {
       },
     );
     people[1] = fitMainHead(people[1]);
-    people[1].relief=relief[0];
-    people[1].tex=suit[0];
+    people[1].relief = relief[0];
+    people[1].tex = suit[0];
     dressed = people.map(fitNeck);
     for (let i of [16, 17])
       dressed[i].tex = officialKit(people[i].tex, i === 17, bodies[0]);
     for (let i = 0; i < people.length; i++) people[i].far = lod(dressed[i]);
     mainBase = fitMainSuit(dressed[1]);
-    dressed[1] = addMainHair(mainBase,info.head);
-    mainMid = addMainHair(mainBase,info.head,true,1);
+    dressed[1] = addMainHair(mainBase, info.head);
+    mainMid = addMainHair(mainBase, info.head, true, 1);
     // Keep distinct seam vertices and the frame silhouette in the lowest LOD.
-    people[1].far=addMainHair(lod(mainBase),info.head,true,0);
-    mainMid.smooth=jointFilter(mainMid.vertices,mainMid.indices,3);
-    for (let id=0;id<dressed.length;id++) {
+    people[1].far = addMainHair(lod(mainBase), info.head, true, 0);
+    mainMid.smooth = jointFilter(mainMid.vertices, mainMid.indices, 3);
+    for (let id = 0; id < dressed.length; id++) {
       const rig = dressed[id];
       rig.smooth = jointFilter(rig.vertices, rig.indices, 3);
     }
@@ -1522,14 +1533,25 @@ const Cast = (() => {
     badges.set(number, data);
     return data;
   }
-  function pose(id, clip, frame, angle, scale, kit, tilt, shirt, direct, performance) {
-    const rig = scale <= 62 ? people[id].far : id===1 && scale<232 ? mainMid : dressed[id];
-    let {
-      vertices: v,
-      indices: tri,
-      tex,
-      head,
-    } = rig;
+  function pose(
+    id,
+    clip,
+    frame,
+    angle,
+    scale,
+    kit,
+    tilt,
+    shirt,
+    direct,
+    performance,
+  ) {
+    const rig =
+      scale <= 62
+        ? people[id].far
+        : id === 1 && scale < 232
+          ? mainMid
+          : dressed[id];
+    let { vertices: v, indices: tri, tex, head } = rig;
     const texWidth = Math.sqrt(tex.length / 4);
     const print = jersey(id, kit, shirt);
     const wet = Look.light.wet,
@@ -1538,6 +1560,8 @@ const Cast = (() => {
       lutB = Look.luts[2];
     const fine = Look.cfg.actors && scale >= 135,
       hsize = Math.sqrt(head.length * 0.25);
+    const distance = typeof tilt === "string" ? portraitDistance(tilt) : 0;
+    if (distance) tilt = 0;
     const seated =
       ["sit", "scan", "relaxed", "nervous", "scratch"].includes(clip) ||
       clip.startsWith("sit-");
@@ -1687,9 +1711,11 @@ const Cast = (() => {
         // The narrow seat is lower than the motion capture chair.
         Z -= 0.044 * Math.min(1, Math.max(0, Z * 2.35));
         if (Z < 1.19 && Math.abs(X) > 0.24) {
-          const sleeve = Math.sign(X) * (0.24 + 0.062 * Math.tanh((Math.abs(X) - 0.24) / 0.062));
+          const sleeve =
+            Math.sign(X) *
+            (0.24 + 0.062 * Math.tanh((Math.abs(X) - 0.24) / 0.062));
           // Feather the seated arm-rest correction into the upper sleeve.
-          X += (sleeve-X)*Math.min(1,(1.19-Z)/.18);
+          X += (sleeve - X) * Math.min(1, (1.19 - Z) / 0.18);
         }
       }
       Y *= 1 + (width - 1) * 0.77 * fit;
@@ -1747,12 +1773,15 @@ const Cast = (() => {
         normals[i + 2] += dz;
       }
     }
-    if (scale>62) rig.blendNormals(normals);
+    if (scale > 62) rig.blendNormals(normals);
+    if (distance) projectPortrait(xyz, ox, oy, scale, distance);
     // Hand attachment for the referee’s card and Matthew’s bottle.
     const k = start + 56 * 12;
     let x = m[k] * -0.615 - m[k + 1] * 0.087 + m[k + 2] * 1.012 + m[k + 3],
       y = m[k + 4] * -0.615 - m[k + 5] * 0.087 + m[k + 6] * 1.012 + m[k + 7],
       z = m[k + 8] * -0.615 - m[k + 9] * 0.087 + m[k + 10] * 1.012 + m[k + 11];
+    // A held prop must track the wrist under the same perspective.
+    const palm = distance ? distance / (distance + y * co + x * si) : 1;
     const feet = [];
     if (scale >= 96) {
       for (const s of [-1, 1]) {
@@ -1876,13 +1905,15 @@ const Cast = (() => {
               index =
                 V >= 1
                   ? ((((V - 1) * hsize) | 0) * hsize + ((U * hsize) | 0)) * 4
-                  : (((V * texWidth) | 0) * texWidth + ((U * texWidth) | 0)) * 4;
+                  : (((V * texWidth) | 0) * texWidth + ((U * texWidth) | 0)) *
+                    4;
             let cloth = V >= 1 ? head : tex,
               R = cloth[index],
               G = cloth[index + 1],
               L = cloth[index + 2];
             if (U < 0 && id === 1) {
-              const hair=U < -3.5, hinge=U===-2;
+              const hair = U < -3.5,
+                hinge = U === -2;
               R = hair ? 46 : hinge ? 155 : 16;
               G = hair ? 37 : hinge ? 162 : 22;
               L = hair ? 32 : hinge ? 163 : 32;
@@ -2013,8 +2044,10 @@ const Cast = (() => {
       ox: ox - left,
       oy: oy - top,
       scale,
-      hx: x * co - y * si,
-      hy: -(z + (y * co + x * si) * tilt),
+      hx: (x * co - y * si) * palm,
+      hy: distance
+        ? (matchLens.eye - z) * palm - matchLens.eye
+        : -(z + (y * co + x * si) * tilt),
     };
   }
   function draw(
@@ -2059,9 +2092,12 @@ const Cast = (() => {
     const density = ctx.getTransform().a;
     const screen = k * Math.max(1, Math.abs(density));
     const lead = id === 1 || id === 16 || id === 17;
-    const limit = lead
-      ? [405, 708, 840, 1000][Look.q]
-      : [304, 491, 620, 778][Look.q];
+    const limit =
+      id === 1
+        ? [610, 924, 1104, 1260][Look.q]
+        : lead
+          ? [455, 745, 875, 1000][Look.q]
+          : [304, 491, 620, 778][Look.q];
     // Thumbnail cards and distant runners need no offscreen GL readback.
     let scale = far
       ? k < 38
@@ -2087,10 +2123,13 @@ const Cast = (() => {
       g &&
       ((g.view && g.chat === null) || (g.scene && g.scene.id !== "exit"))
     );
-    if (direct && !far) scale = Math.min(scale, [190, 225, 288, 340][Look.q]);
-    const performance = id === 1 && !far
-      ? mainMatchPose(clip, f, angle, g)
-      : null;
+    if (direct && !far)
+      scale = Math.min(
+        scale,
+        id === 1 ? [265, 372, 465, 515][Look.q] : [190, 225, 288, 340][Look.q],
+      );
+    const performance =
+      id === 1 && !far ? mainMatchPose(clip, f, angle, g) : null;
     let key = [
       performance?.key,
       direct,
@@ -2165,9 +2204,13 @@ const Cast = (() => {
     get closeRenderer() {
       return renderClose ? "webgl2" : "cpu";
     },
-    officeRig: (glasses=true) => ({
-      matt: glasses ? dressed[1] : (plain ??= addMainHair(mainBase,info.head,false)),
-      polo: people[16], info, motion
+    officeRig: (glasses = true) => ({
+      matt: glasses
+        ? dressed[1]
+        : (plain ??= addMainHair(mainBase, info.head, false)),
+      polo: people[16],
+      info,
+      motion,
     }),
     draw,
   };
@@ -2582,6 +2625,31 @@ function Arena(load) {
 function focal(mm, w, h) {
   return (mm * Math.max(w, h)) / 36;
 }
+// Framing in metres across a 24 mm gate at each subject plane. These
+// distances stay fixed when the phone turns. The sensor crop and the
+// subject's placement within the composition may change, never its shape.
+const matchLens = {
+  focal: 85,
+  gate: 24,
+  eye: 1.21,
+  span: { bench: 1.98, portrait: 1.3, dialogue: 2.08, coach: 1.44 },
+};
+function portraitDistance(shot) {
+  return (matchLens.focal / matchLens.gate) * matchLens.span[shot];
+}
+
+// The two rasterisers share these projected vertices. Keep the original
+// depths for visibility and compute the lighting normals before projection.
+function projectPortrait(points, ox, oy, scale, distance) {
+  const centre = oy - scale * matchLens.eye,
+    d = scale * distance;
+  for (let i = 0; i < points.length; i += 3) {
+    const perspective = d / (d - points[i + 2]);
+    points[i] = ox + (points[i] - ox) * perspective;
+    points[i + 1] = centre + (points[i + 1] - centre) * perspective;
+  }
+}
+
 function Lens() {
   const scratch = document.createElement("canvas"),
     buffer = scratch.getContext("2d", { alpha: false });
@@ -3875,8 +3943,10 @@ function addMainHair(source, bone, glasses = true, quality = 2) {
     // Saddle bridge, with a return from the rim to the nose.
     const corners = [
       [0, -133, 1696.5, 2.4],
-      [5, -132.9, 1696.8, 2.8],
-      [11, -132.6, 1697.1, 3.2],
+      [3, -132.9, 1696.7, 2.48],
+      [6, -132.8, 1697.2, 2.7],
+      [8.6, -132.6, 1698.2, 2.23],
+      [11, -132.4, 1699.4, 1.65],
     ];
     let last;
     for (const [x, y, z, h] of corners) {
@@ -3891,11 +3961,13 @@ function addMainHair(source, bone, glasses = true, quality = 2) {
     }
     if (quality)
       strip(side, [
-        [6.2, -133, 1685, 1.3, 5.1],
-        [8, -124.7, 1682, 1.55, 5.4],
+        [5.1, -132.8, 1685.6, 0.96, 3.5],
+        [5.55, -129.7, 1684, 1.06, 3.9],
+        [6.55, -126.2, 1682.2, 1.05, 2.8],
+        [6.9, -124.5, 1681.5, 0.8, 1.4],
       ]);
     strip(side, [
-      [61.1, -124.4, 1694, 2.25, 4.2],
+      [62, -124.4, 1694, 1.55, 2.45],
       [65, -121.4, 1694, 2.9, 4.2],
       [67, -114, 1694.7, 2, 3.6],
       [75, -85, 1696, 1.9, 3.05],
@@ -6148,7 +6220,7 @@ function officeGPU(canvas, meshes, textures) {
     gl.activeTexture(gl.TEXTURE0 + i);
     gl.bindTexture(gl.TEXTURE_2D, tex);
     param(gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    if (anisotropic && (i === 6 || i === 0 || i === 5 || i === 1 || i === 4)) {
+    if (anisotropic) {
       const samples = Math.min(
         Look.q === 0 ? 2 : 8,
         gl.getParameter(anisotropic.MAX_TEXTURE_MAX_ANISOTROPY_EXT),
@@ -9400,7 +9472,8 @@ function stadiumRenderer(canvas, scene, images) {
     return { fits, widen, save, show };
   }
 
-  let turning, suitReady = false;
+  let turning,
+    suitReady = false;
   function render(cam, match, opts = {}) {
     if (opts.people && !suitReady && images.lapSuit) {
       up[slots.indexOf("lapSuit")](images.lapSuit);
@@ -9920,7 +9993,7 @@ function pitch() {
   // Rebuild static architecture only if the lens, scene or source changes.
   // Scrolling, wind and reactions advance independently of skeletal animation.
   function plate(key, paint) {
-    key = key.join("/") + "/" + loaded;
+    key = key.join("/") + "/" + loaded + "/" + Look.serial;
     if (previousPlate !== key) {
       c = grounding;
       try {
@@ -9952,13 +10025,10 @@ function pitch() {
   function architecture(g, view, opts = {}, cast) {
     const frame = centenary(c, W, H, ratio, g, view, opts);
     if (!frame) return false;
-    plate(
-      ["centenary", ...frame.id, !!cast, g.chat, g.seatIndex, Look.serial],
-      () => {
-        c.drawImage(frame.canvas, 0, 0, W, H);
-        if (cast) cast(true, 0, true);
-      },
-    );
+    plate(["centenary", ...frame.id, !!cast, g.chat, g.seatIndex], () => {
+      c.drawImage(frame.canvas, 0, 0, W, H);
+      if (cast) cast(true, 0, true);
+    });
     return true;
   }
   function walkingCamera(x, z) {
@@ -10011,36 +10081,51 @@ function pitch() {
     phase = 0,
     ratio,
     ground;
+  const container = $("game");
+  canvas.style.position = "absolute";
+  let pixelRatio;
   function resize() {
-    layer = null;
-    W = innerWidth;
-    H = innerHeight;
-    // Render type, eyes and fine outlines at phone pixel density. The
-    // moving stadium pass has its own budget independent of this layer.
-    const density = Math.min(devicePixelRatio, [1.75, 2.4, 2.75, 3][Look.q]);
-    const maxPixels = [980000, 1750000, 2600000, 3600000][Look.q];
-    ratio = Math.min(
-      Math.sqrt(maxPixels / (W * H)),
-      density *
-        Math.max(
-          devicePixelRatio > 1.3 ? 0.89 : 0.78,
-          Look.ratio / (Look.q === 1 ? 0.88 : 1),
-        ),
+    // At kick-off #game is still hidden. The observer below also catches
+    // controls shifting the parent, mobile browser chrome and rotation.
+    const width = container.clientWidth || innerWidth,
+      height = container.clientHeight || innerHeight;
+    if (!width || !height) return;
+    pixelRatio = devicePixelRatio || 1;
+    const density = Math.min(
+      pixelRatio,
+      Look.q === 0 ? 2 : 3,
+      Math.sqrt(8294400 / (width * height)),
     );
-    canvas.width = Math.round(W * ratio);
-    canvas.height = Math.round(H * ratio);
+    // Dynamic resolution applies to the expensive 3D stadium pass only.
+    // The final composite and the actors stay at their native density.
+    ratio = Math.min(density, density * Look.ratio);
+    if (
+      W === width &&
+      H === height &&
+      canvas.width === Math.round(width * density) &&
+      canvas.height === Math.round(height * density)
+    )
+      return;
+    W = width;
+    H = height;
+    layer = null;
+    canvas.width = Math.round(W * density);
+    canvas.height = Math.round(H * density);
     previousPlate = "";
     still.width = canvas.width;
     still.height = canvas.height;
-    grounding.setTransform(ratio, 0, 0, ratio, 0, 0);
-    c.setTransform(ratio, 0, 0, ratio, 0, 0);
-    c.imageSmoothingQuality = Look.q === 3 ? "medium" : "low";
+    for (const context of [screen, grounding]) {
+      context.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+      context.imageSmoothingQuality = "medium";
+    }
     F = H * (W < H ? 0.78 : 1.02);
     cy = W < H ? 3.25 : 2.94;
     horizon = H * (W < H ? 0.353 : 0.322);
   }
   resize();
   addEventListener("resize", resize);
+  addEventListener("orientationchange", resize);
+  new ResizeObserver(resize).observe(container);
   // Off-axis perspective frustum keeps the architecture vertical.
   let seatCamera;
   function depth(x, z) {
@@ -10916,9 +11001,13 @@ function pitch() {
               ? Math.sign(partner[1] - g.x)
               : Math.sign(row.indexOf(g.chat) - index)) || 1
           : 1;
-      const closeF = focal(61, W, H);
-      let k = Math.min(closeF / 5.75, H * 0.403, W * 0.502),
-        base = H * (narrow ? 0.81 : 0.843);
+      const shot = !chatting ? "bench" : seatedHere ? "portrait" : "dialogue";
+      let k = Math.min(H * 0.403, W * 0.502),
+        // On tall phones keep the feet clear of the controls. Leave enough
+        // headroom above the coach for the header on squarer devices.
+        base = narrow
+          ? Math.min(H * 0.81, Math.max(H * 0.713, H * 0.237 + 1.56 * k))
+          : H * 0.843;
       if (chatting) {
         const portraitLimit = seatedHere ? 0.76 : 0.48;
         k = Math.min(
@@ -10967,7 +11056,7 @@ function pitch() {
                     ? 0.22
                     : 0,
             p[4],
-            0.03,
+            shot,
           );
         }
       }
@@ -10975,8 +11064,8 @@ function pitch() {
         const d = CentenarySpec.dugout;
         const x =
           stadiumSeatX(1, index) + (chatting ? side * 0.5 * d.seatPitch : 0);
-        const radius = 4.9,
-          y = 1.21;
+        const radius = portraitDistance(shot),
+          y = matchLens.eye;
         // A fixed plate during dialogue lets the conversation camera breathe
         // without rebuilding the entire stadium every animation tick.
         const size = k;
@@ -11070,7 +11159,7 @@ function pitch() {
           g.sceneTime,
           seatedHere ? side * 0.98 : 0.93,
           0,
-          0.03,
+          shot,
         );
         Cast.draw(
           c,
@@ -11088,7 +11177,7 @@ function pitch() {
           g.sceneTime,
           seatedHere ? -side * 0.98 : -0.93,
           p[4],
-          0.03,
+          shot,
           p[6],
         );
         if (!seatedHere)
@@ -11112,7 +11201,7 @@ function pitch() {
           action ? 2.4 - g.cool + 0.36 : t,
           0,
           0,
-          0.03,
+          shot,
         );
       }
     }
@@ -11125,7 +11214,8 @@ function pitch() {
     }
   }
   return (g, dt, speed, angle) => {
-    if (Look.adapt(dt * 1000)) resize();
+    if (Look.adapt(dt * 1000) || (devicePixelRatio || 1) !== pixelRatio)
+      resize();
     scene(g, dt, speed, angle);
     if (g.venue) Look.tint(c, W, H, g.t);
     lens.outdoors(
@@ -13629,7 +13719,7 @@ function incidentShot(c, W, H, scene) {
           t - 1.78,
           0.76 * a,
           0,
-          0.032,
+          "coach",
         );
         Cast.draw(
           c,
@@ -13641,7 +13731,7 @@ function incidentShot(c, W, H, scene) {
           t,
           -2.43 * a,
           0,
-          0.032,
+          "coach",
         );
       } else {
         person(1, 0, -0.58, 0.04, 1.19, matt ? "argue" : "glare", t - 1.78);

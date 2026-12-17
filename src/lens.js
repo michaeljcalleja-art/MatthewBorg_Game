@@ -2,6 +2,31 @@
 function focal(mm, w, h) {
   return (mm * Math.max(w, h)) / 36;
 }
+// Framing in metres across a 24 mm gate at each subject plane. These
+// distances stay fixed when the phone turns. The sensor crop and the
+// subject's placement within the composition may change, never its shape.
+const matchLens = {
+  focal: 85,
+  gate: 24,
+  eye: 1.21,
+  span: { bench: 1.98, portrait: 1.3, dialogue: 2.08, coach: 1.44 },
+};
+function portraitDistance(shot) {
+  return (matchLens.focal / matchLens.gate) * matchLens.span[shot];
+}
+
+// The two rasterisers share these projected vertices. Keep the original
+// depths for visibility and compute the lighting normals before projection.
+function projectPortrait(points, ox, oy, scale, distance) {
+  const centre = oy - scale * matchLens.eye,
+    d = scale * distance;
+  for (let i = 0; i < points.length; i += 3) {
+    const perspective = d / (d - points[i + 2]);
+    points[i] = ox + (points[i] - ox) * perspective;
+    points[i + 1] = centre + (points[i + 1] - centre) * perspective;
+  }
+}
+
 function Lens() {
   const scratch = document.createElement("canvas"),
     buffer = scratch.getContext("2d", { alpha: false });

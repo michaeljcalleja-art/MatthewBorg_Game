@@ -440,7 +440,8 @@ function stadiumRenderer(canvas, scene, images) {
     return { fits, widen, save, show };
   }
 
-  let turning, suitReady = false;
+  let turning,
+    suitReady = false;
   function render(cam, match, opts = {}) {
     if (opts.people && !suitReady && images.lapSuit) {
       up[slots.indexOf("lapSuit")](images.lapSuit);

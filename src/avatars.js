@@ -4,7 +4,9 @@
 const Cast = (() => {
   let renderClose,
     dressed,
-    mainBase, mainMid, plain,
+    mainBase,
+    mainMid,
+    plain,
     info,
     motion,
     people,
@@ -21,7 +23,7 @@ const Cast = (() => {
       which = [];
     for (let i = 0; i < v.length; i += 11) {
       const head = v[i + 4] >= 1;
-      const neck=v[i+2]>1.45 && v[i+2]<1.59 && Math.abs(v[i])<.115;
+      const neck = v[i + 2] > 1.45 && v[i + 2] < 1.59 && Math.abs(v[i]) < 0.115;
       const f = neck ? 10000 : head ? 24 : 20;
       const key = [
         Math.round(v[i] * f),
@@ -74,26 +76,35 @@ const Cast = (() => {
       });
     };
     let file, bodies, heads, extra, nicky, liam, matt, relief, suit;
-    [info, motion, file, bodies, heads, extra, nicky, liam, matt, relief, suit] =
-      await Promise.all(
-        [
-          get("plays.json").then((r) => r.json()),
-          get("plays.bin")
-            .then((r) => r.arrayBuffer())
-            .then((b) =>
-              Float32Array.from(new Int16Array(b), (v) => v / 10000),
-            ),
-          get("squad.bin").then((r) => r.arrayBuffer()),
-          atlas("uniforms", 1024, 7, 3),
-          atlas("faces", 512, 16, 4),
-          get("officials.bin").then((r) => r.arrayBuffer()),
-          atlas("nicky", 1024, 1, 1),
-          atlas("liam", 1024, 1, 1),
-          atlas("main-face.webp", 2048, 1, 1),
-          atlas("main-relief.webp",2048,1,1),
-          atlas("main-suit.webp",2048,1,1),
-        ].map((job) => Promise.resolve(job).then(progress)),
-      );
+    [
+      info,
+      motion,
+      file,
+      bodies,
+      heads,
+      extra,
+      nicky,
+      liam,
+      matt,
+      relief,
+      suit,
+    ] = await Promise.all(
+      [
+        get("plays.json").then((r) => r.json()),
+        get("plays.bin")
+          .then((r) => r.arrayBuffer())
+          .then((b) => Float32Array.from(new Int16Array(b), (v) => v / 10000)),
+        get("squad.bin").then((r) => r.arrayBuffer()),
+        atlas("uniforms", 1024, 7, 3),
+        atlas("faces", 512, 16, 4),
+        get("officials.bin").then((r) => r.arrayBuffer()),
+        atlas("nicky", 1024, 1, 1),
+        atlas("liam", 1024, 1, 1),
+        atlas("main-face.webp", 2048, 1, 1),
+        atlas("main-relief.webp", 2048, 1, 1),
+        atlas("main-suit.webp", 2048, 1, 1),
+      ].map((job) => Promise.resolve(job).then(progress)),
+    );
     heads.push(nicky[0], liam[0]);
     if (matt) heads[1] = matt[0];
     let offset = 0;
@@ -112,19 +123,19 @@ const Cast = (() => {
       },
     );
     people[1] = fitMainHead(people[1]);
-    people[1].relief=relief[0];
-    people[1].tex=suit[0];
+    people[1].relief = relief[0];
+    people[1].tex = suit[0];
     dressed = people.map(fitNeck);
     for (let i of [16, 17])
       dressed[i].tex = officialKit(people[i].tex, i === 17, bodies[0]);
     for (let i = 0; i < people.length; i++) people[i].far = lod(dressed[i]);
     mainBase = fitMainSuit(dressed[1]);
-    dressed[1] = addMainHair(mainBase,info.head);
-    mainMid = addMainHair(mainBase,info.head,true,1);
+    dressed[1] = addMainHair(mainBase, info.head);
+    mainMid = addMainHair(mainBase, info.head, true, 1);
     // Keep distinct seam vertices and the frame silhouette in the lowest LOD.
-    people[1].far=addMainHair(lod(mainBase),info.head,true,0);
-    mainMid.smooth=jointFilter(mainMid.vertices,mainMid.indices,3);
-    for (let id=0;id<dressed.length;id++) {
+    people[1].far = addMainHair(lod(mainBase), info.head, true, 0);
+    mainMid.smooth = jointFilter(mainMid.vertices, mainMid.indices, 3);
+    for (let id = 0; id < dressed.length; id++) {
       const rig = dressed[id];
       rig.smooth = jointFilter(rig.vertices, rig.indices, 3);
     }
@@ -169,14 +180,25 @@ const Cast = (() => {
     badges.set(number, data);
     return data;
   }
-  function pose(id, clip, frame, angle, scale, kit, tilt, shirt, direct, performance) {
-    const rig = scale <= 62 ? people[id].far : id===1 && scale<232 ? mainMid : dressed[id];
-    let {
-      vertices: v,
-      indices: tri,
-      tex,
-      head,
-    } = rig;
+  function pose(
+    id,
+    clip,
+    frame,
+    angle,
+    scale,
+    kit,
+    tilt,
+    shirt,
+    direct,
+    performance,
+  ) {
+    const rig =
+      scale <= 62
+        ? people[id].far
+        : id === 1 && scale < 232
+          ? mainMid
+          : dressed[id];
+    let { vertices: v, indices: tri, tex, head } = rig;
     const texWidth = Math.sqrt(tex.length / 4);
     const print = jersey(id, kit, shirt);
     const wet = Look.light.wet,
@@ -185,6 +207,8 @@ const Cast = (() => {
       lutB = Look.luts[2];
     const fine = Look.cfg.actors && scale >= 135,
       hsize = Math.sqrt(head.length * 0.25);
+    const distance = typeof tilt === "string" ? portraitDistance(tilt) : 0;
+    if (distance) tilt = 0;
     const seated =
       ["sit", "scan", "relaxed", "nervous", "scratch"].includes(clip) ||
       clip.startsWith("sit-");
@@ -334,9 +358,11 @@ const Cast = (() => {
         // The narrow seat is lower than the motion capture chair.
         Z -= 0.044 * Math.min(1, Math.max(0, Z * 2.35));
         if (Z < 1.19 && Math.abs(X) > 0.24) {
-          const sleeve = Math.sign(X) * (0.24 + 0.062 * Math.tanh((Math.abs(X) - 0.24) / 0.062));
+          const sleeve =
+            Math.sign(X) *
+            (0.24 + 0.062 * Math.tanh((Math.abs(X) - 0.24) / 0.062));
           // Feather the seated arm-rest correction into the upper sleeve.
-          X += (sleeve-X)*Math.min(1,(1.19-Z)/.18);
+          X += (sleeve - X) * Math.min(1, (1.19 - Z) / 0.18);
         }
       }
       Y *= 1 + (width - 1) * 0.77 * fit;
@@ -394,12 +420,15 @@ const Cast = (() => {
         normals[i + 2] += dz;
       }
     }
-    if (scale>62) rig.blendNormals(normals);
+    if (scale > 62) rig.blendNormals(normals);
+    if (distance) projectPortrait(xyz, ox, oy, scale, distance);
     // Hand attachment for the referee’s card and Matthew’s bottle.
     const k = start + 56 * 12;
     let x = m[k] * -0.615 - m[k + 1] * 0.087 + m[k + 2] * 1.012 + m[k + 3],
       y = m[k + 4] * -0.615 - m[k + 5] * 0.087 + m[k + 6] * 1.012 + m[k + 7],
       z = m[k + 8] * -0.615 - m[k + 9] * 0.087 + m[k + 10] * 1.012 + m[k + 11];
+    // A held prop must track the wrist under the same perspective.
+    const palm = distance ? distance / (distance + y * co + x * si) : 1;
     const feet = [];
     if (scale >= 96) {
       for (const s of [-1, 1]) {
@@ -523,13 +552,15 @@ const Cast = (() => {
               index =
                 V >= 1
                   ? ((((V - 1) * hsize) | 0) * hsize + ((U * hsize) | 0)) * 4
-                  : (((V * texWidth) | 0) * texWidth + ((U * texWidth) | 0)) * 4;
+                  : (((V * texWidth) | 0) * texWidth + ((U * texWidth) | 0)) *
+                    4;
             let cloth = V >= 1 ? head : tex,
               R = cloth[index],
               G = cloth[index + 1],
               L = cloth[index + 2];
             if (U < 0 && id === 1) {
-              const hair=U < -3.5, hinge=U===-2;
+              const hair = U < -3.5,
+                hinge = U === -2;
               R = hair ? 46 : hinge ? 155 : 16;
               G = hair ? 37 : hinge ? 162 : 22;
               L = hair ? 32 : hinge ? 163 : 32;
@@ -660,8 +691,10 @@ const Cast = (() => {
       ox: ox - left,
       oy: oy - top,
       scale,
-      hx: x * co - y * si,
-      hy: -(z + (y * co + x * si) * tilt),
+      hx: (x * co - y * si) * palm,
+      hy: distance
+        ? (matchLens.eye - z) * palm - matchLens.eye
+        : -(z + (y * co + x * si) * tilt),
     };
   }
   function draw(
@@ -706,9 +739,12 @@ const Cast = (() => {
     const density = ctx.getTransform().a;
     const screen = k * Math.max(1, Math.abs(density));
     const lead = id === 1 || id === 16 || id === 17;
-    const limit = lead
-      ? [405, 708, 840, 1000][Look.q]
-      : [304, 491, 620, 778][Look.q];
+    const limit =
+      id === 1
+        ? [610, 924, 1104, 1260][Look.q]
+        : lead
+          ? [455, 745, 875, 1000][Look.q]
+          : [304, 491, 620, 778][Look.q];
     // Thumbnail cards and distant runners need no offscreen GL readback.
     let scale = far
       ? k < 38
@@ -734,10 +770,13 @@ const Cast = (() => {
       g &&
       ((g.view && g.chat === null) || (g.scene && g.scene.id !== "exit"))
     );
-    if (direct && !far) scale = Math.min(scale, [190, 225, 288, 340][Look.q]);
-    const performance = id === 1 && !far
-      ? mainMatchPose(clip, f, angle, g)
-      : null;
+    if (direct && !far)
+      scale = Math.min(
+        scale,
+        id === 1 ? [265, 372, 465, 515][Look.q] : [190, 225, 288, 340][Look.q],
+      );
+    const performance =
+      id === 1 && !far ? mainMatchPose(clip, f, angle, g) : null;
     let key = [
       performance?.key,
       direct,
@@ -812,9 +851,13 @@ const Cast = (() => {
     get closeRenderer() {
       return renderClose ? "webgl2" : "cpu";
     },
-    officeRig: (glasses=true) => ({
-      matt: glasses ? dressed[1] : (plain ??= addMainHair(mainBase,info.head,false)),
-      polo: people[16], info, motion
+    officeRig: (glasses = true) => ({
+      matt: glasses
+        ? dressed[1]
+        : (plain ??= addMainHair(mainBase, info.head, false)),
+      polo: people[16],
+      info,
+      motion,
     }),
     draw,
   };

@@ -27,11 +27,11 @@ function check(vertices, indices, suit) {
   assert.deepEqual(vertices, source);
   if (suit) {
     const prepare = Function(
-      ["matchKit","headField","mainHead","mainSuit"]
-        .map(n=>fs.readFileSync("src/"+n+".js","utf8")).join("\n") +
-        ";return rig=>fitMainSuit(fitNeck(fitMainHead(rig)))"
+      ["matchKit", "headField", "mainHead", "mainSuit"]
+        .map((n) => fs.readFileSync("src/" + n + ".js", "utf8"))
+        .join("\n") + ";return rig=>fitMainSuit(fitNeck(fitMainHead(rig)))",
     )();
-    const fitted = prepare({vertices:source,indices}).vertices;
+    const fitted = prepare({ vertices: source, indices }).vertices;
     checkNeckMotion(source, indices, fitted);
     // The compressed m021 throat used to fold back on itself above the tie
     // even with the two rim loops coincident. Follow its central meridian.
@@ -44,12 +44,19 @@ function check(vertices, indices, suit) {
       assert(v[j + 2] > v[throat[i - 1] * 11 + 2] + 0.0005, "Folded throat");
       assert(v[j + 1] < -0.046, "Hollow throat");
       const weights = [v[j + 6], v[j + 8], v[j + 10]];
-      assert(weights.every((w) => w >= 0), "Negative neck weight");
+      assert(
+        weights.every((w) => w >= 0),
+        "Negative neck weight",
+      );
       assert(Math.abs(weights.reduce((a, b) => a + b) - 1) < 1e-6);
     }
     // At the nape, the folded white collar sits above the shared seam.
     // These are paired skin and inner shirt landmarks on the m021 suit.
-    for (const [skin, shirt] of [[2838, 535], [2848, 537], [2849, 539]]) {
+    for (const [skin, shirt] of [
+      [2838, 535],
+      [2848, 537],
+      [2849, 539],
+    ]) {
       const radius = (i) => Math.hypot(v[11 * i], v[11 * i + 1]);
       assert(radius(skin) + 0.002 < radius(shirt), "Nape pierces the collar");
     }

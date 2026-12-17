@@ -135,7 +135,7 @@ function incidentShot(c, W, H, scene) {
           t - 1.78,
           0.76 * a,
           0,
-          0.032,
+          "coach",
         );
         Cast.draw(
           c,
@@ -147,7 +147,7 @@ function incidentShot(c, W, H, scene) {
           t,
           -2.43 * a,
           0,
-          0.032,
+          "coach",
         );
       } else {
         person(1, 0, -0.58, 0.04, 1.19, matt ? "argue" : "glare", t - 1.78);

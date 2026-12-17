@@ -10,7 +10,7 @@ function pitch() {
   // Rebuild static architecture only if the lens, scene or source changes.
   // Scrolling, wind and reactions advance independently of skeletal animation.
   function plate(key, paint) {
-    key = key.join("/") + "/" + loaded;
+    key = key.join("/") + "/" + loaded + "/" + Look.serial;
     if (previousPlate !== key) {
       c = grounding;
       try {
@@ -42,13 +42,10 @@ function pitch() {
   function architecture(g, view, opts = {}, cast) {
     const frame = centenary(c, W, H, ratio, g, view, opts);
     if (!frame) return false;
-    plate(
-      ["centenary", ...frame.id, !!cast, g.chat, g.seatIndex, Look.serial],
-      () => {
-        c.drawImage(frame.canvas, 0, 0, W, H);
-        if (cast) cast(true, 0, true);
-      },
-    );
+    plate(["centenary", ...frame.id, !!cast, g.chat, g.seatIndex], () => {
+      c.drawImage(frame.canvas, 0, 0, W, H);
+      if (cast) cast(true, 0, true);
+    });
     return true;
   }
   function walkingCamera(x, z) {
@@ -101,36 +98,51 @@ function pitch() {
     phase = 0,
     ratio,
     ground;
+  const container = $("game");
+  canvas.style.position = "absolute";
+  let pixelRatio;
   function resize() {
-    layer = null;
-    W = innerWidth;
-    H = innerHeight;
-    // Render type, eyes and fine outlines at phone pixel density. The
-    // moving stadium pass has its own budget independent of this layer.
-    const density = Math.min(devicePixelRatio, [1.75, 2.4, 2.75, 3][Look.q]);
-    const maxPixels = [980000, 1750000, 2600000, 3600000][Look.q];
-    ratio = Math.min(
-      Math.sqrt(maxPixels / (W * H)),
-      density *
-        Math.max(
-          devicePixelRatio > 1.3 ? 0.89 : 0.78,
-          Look.ratio / (Look.q === 1 ? 0.88 : 1),
-        ),
+    // At kick-off #game is still hidden. The observer below also catches
+    // controls shifting the parent, mobile browser chrome and rotation.
+    const width = container.clientWidth || innerWidth,
+      height = container.clientHeight || innerHeight;
+    if (!width || !height) return;
+    pixelRatio = devicePixelRatio || 1;
+    const density = Math.min(
+      pixelRatio,
+      Look.q === 0 ? 2 : 3,
+      Math.sqrt(8294400 / (width * height)),
     );
-    canvas.width = Math.round(W * ratio);
-    canvas.height = Math.round(H * ratio);
+    // Dynamic resolution applies to the expensive 3D stadium pass only.
+    // The final composite and the actors stay at their native density.
+    ratio = Math.min(density, density * Look.ratio);
+    if (
+      W === width &&
+      H === height &&
+      canvas.width === Math.round(width * density) &&
+      canvas.height === Math.round(height * density)
+    )
+      return;
+    W = width;
+    H = height;
+    layer = null;
+    canvas.width = Math.round(W * density);
+    canvas.height = Math.round(H * density);
     previousPlate = "";
     still.width = canvas.width;
     still.height = canvas.height;
-    grounding.setTransform(ratio, 0, 0, ratio, 0, 0);
-    c.setTransform(ratio, 0, 0, ratio, 0, 0);
-    c.imageSmoothingQuality = Look.q === 3 ? "medium" : "low";
+    for (const context of [screen, grounding]) {
+      context.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+      context.imageSmoothingQuality = "medium";
+    }
     F = H * (W < H ? 0.78 : 1.02);
     cy = W < H ? 3.25 : 2.94;
     horizon = H * (W < H ? 0.353 : 0.322);
   }
   resize();
   addEventListener("resize", resize);
+  addEventListener("orientationchange", resize);
+  new ResizeObserver(resize).observe(container);
   // Off-axis perspective frustum keeps the architecture vertical.
   let seatCamera;
   function depth(x, z) {
@@ -1006,9 +1018,13 @@ function pitch() {
               ? Math.sign(partner[1] - g.x)
               : Math.sign(row.indexOf(g.chat) - index)) || 1
           : 1;
-      const closeF = focal(61, W, H);
-      let k = Math.min(closeF / 5.75, H * 0.403, W * 0.502),
-        base = H * (narrow ? 0.81 : 0.843);
+      const shot = !chatting ? "bench" : seatedHere ? "portrait" : "dialogue";
+      let k = Math.min(H * 0.403, W * 0.502),
+        // On tall phones keep the feet clear of the controls. Leave enough
+        // headroom above the coach for the header on squarer devices.
+        base = narrow
+          ? Math.min(H * 0.81, Math.max(H * 0.713, H * 0.237 + 1.56 * k))
+          : H * 0.843;
       if (chatting) {
         const portraitLimit = seatedHere ? 0.76 : 0.48;
         k = Math.min(
@@ -1057,7 +1073,7 @@ function pitch() {
                     ? 0.22
                     : 0,
             p[4],
-            0.03,
+            shot,
           );
         }
       }
@@ -1065,8 +1081,8 @@ function pitch() {
         const d = CentenarySpec.dugout;
         const x =
           stadiumSeatX(1, index) + (chatting ? side * 0.5 * d.seatPitch : 0);
-        const radius = 4.9,
-          y = 1.21;
+        const radius = portraitDistance(shot),
+          y = matchLens.eye;
         // A fixed plate during dialogue lets the conversation camera breathe
         // without rebuilding the entire stadium every animation tick.
         const size = k;
@@ -1160,7 +1176,7 @@ function pitch() {
           g.sceneTime,
           seatedHere ? side * 0.98 : 0.93,
           0,
-          0.03,
+          shot,
         );
         Cast.draw(
           c,
@@ -1178,7 +1194,7 @@ function pitch() {
           g.sceneTime,
           seatedHere ? -side * 0.98 : -0.93,
           p[4],
-          0.03,
+          shot,
           p[6],
         );
         if (!seatedHere)
@@ -1202,7 +1218,7 @@ function pitch() {
           action ? 2.4 - g.cool + 0.36 : t,
           0,
           0,
-          0.03,
+          shot,
         );
       }
     }
@@ -1215,7 +1231,8 @@ function pitch() {
     }
   }
   return (g, dt, speed, angle) => {
-    if (Look.adapt(dt * 1000)) resize();
+    if (Look.adapt(dt * 1000) || (devicePixelRatio || 1) !== pixelRatio)
+      resize();
     scene(g, dt, speed, angle);
     if (g.venue) Look.tint(c, W, H, g.t);
     lens.outdoors(
