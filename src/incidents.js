@@ -336,6 +336,15 @@ function office() {
     apology =
       "I’m sorry, Justin. I let the club down. I’ll apologise in person.";
   let cheeky = false;
+  function caught() {
+    const words =
+      "Matthew. I can still see the corner. You can slide it under the file all you like. How do you propose to hide it from the other three hundred people who saw it?";
+    $("officeWords").textContent = words;
+    speak(words, true);
+    return words;
+  }
+  const hearing =
+    typeof Hearing !== "undefined" ? Hearing.begin(g, caught) : null;
   function page(n) {
     room.className = ["summons", "defence", "warningShot"][n];
     $("officeSpeaker").textContent =
@@ -362,12 +371,14 @@ function office() {
     $("officeNext").hidden = n === 0;
     $("officeNext").textContent =
       n === 1 ? "Hear Justin’s verdict" : "Yes, President · Match report";
+    hearing?.page(n, cheeky, words);
     $("officeNext").onclick = () => {
       if (n === 1) {
         page(2);
         return;
       }
       window.speechSynthesis?.cancel();
+      if (hearing) Hearing.stop();
       g.hearing = false;
       g.assignment = cheeky
         ? "Handwritten apology and nine sets of bibs to wash."

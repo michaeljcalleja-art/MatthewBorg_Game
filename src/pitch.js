@@ -42,7 +42,7 @@ function pitch() {
   function afterCard() {
     if (tunnel) return;
     tunnel = load("tunnel.webp");
-    for (const name of ["office", "reply", "warning"]) load(name + ".webp");
+    Hearing.preload();
   }
   let yaw = 0,
     co = 1,

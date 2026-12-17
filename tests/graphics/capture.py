@@ -49,6 +49,7 @@ def main():
     cli.add_argument('--bench-only',action='store_true')
     cli.add_argument('--tier',default="high")
     cli.add_argument('--preset',default="golden")
+    cli.add_argument('--camera',default='fixed')
     cli.add_argument('--tone',default="aces")
     cli.add_argument('--frame',default=0,type=int)
     cli.add_argument('--width',default=1920,type=int)
@@ -63,10 +64,10 @@ def main():
         b=browser(p)
         page=b.new_page(viewport={'width':a.width,'height':a.height},device_scale_factor=1)
         page.on('pageerror',lambda e:errors.append(str(e)))
-        page.on('console',lambda e:errors.append(e.text) if e.type in ('error','warning') else None)
+        page.on('console',lambda e:errors.append(e.text) if e.type in ('error','warning') and 'GPU stall due to ReadPixels' not in e.text else None)
         paths=[]
         def open_scene(name,tier):
-            page.goto(url+'?'+urllib.parse.urlencode(dict(scene=name,tier=tier,frame=a.frame,preset=a.preset,tone=a.tone)))
+            page.goto(url+'?'+urllib.parse.urlencode(dict(scene=name,camera=a.camera,tier=tier,frame=a.frame,preset=a.preset,tone=a.tone)))
             try:page.wait_for_function("capture.ready",timeout=15000,polling=50)
             except Exception:print(errors);raise
             if errors:raise RuntimeError(errors)

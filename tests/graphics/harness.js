@@ -95,6 +95,8 @@ async function setup(name = capture.scene) {
   if (name === "title") home();
   if (["verdict", "reply", "office"].includes(name)) {
     g.reason = "trip";
+    g.cause = pranks.trip.cause;
+    g.straight = true;
     office();
     if (name !== "office") $("excuse").click();
     if (name === "verdict") $("officeNext").click();
@@ -125,13 +127,17 @@ async function setup(name = capture.scene) {
   if (g.scene) sceneStep(0);
   await loadImages();
   capture.render = (d = 0) => {
+    if (g.hearing) {
+      Hearing.freeze(0.96 + offset, capture.camera);
+      return;
+    }
     if (!active) return;
     if (g.scene) g.scene.t += d;
     else if (g.chat !== null) g.sceneTime += d;
     else g.t += d;
     draw(g, d, 0, g.angle);
   };
-  capture.render();
+  if (!g.hearing) capture.render();
   await loadImages();
   capture.render();
   await nextPaint();

@@ -126,7 +126,7 @@ function home() {
 $("help").onclick = () =>
   modal(
     "How to play",
-    "Survive 90 match minutes in 90 seconds. Use <b>WASD, arrows or the joystick</b> to move Matthew. Keep off the playing surface. Follow the mint marker to cool down.<br><br><b>E · Sit or stand</b> at the dugout. <b>T · Talk</b> to the nearest person. Choose a reply with 1 or 2. <b>G · Walk</b> to a spot around the ground.<br><br><b>C · Clap</b> or <b>B · Berate</b> to vent. Wait until the ref looks away. He can still hear you shout!<br><br>Press <b>M · Mischief</b> for more ways to get into trouble. Two cautions or one red means a trip to the president’s office. Full rage triggers an outburst. Full suspicion earns a caution.<br><br>Drag the view or hold Q/R to orbit. Press V or tap 360° for a hands-free spin. Press again to reset. <b>F · Squad</b> lets you speak to both teams, the officials or anyone around the ground. Esc pauses play.",
+    "Survive 90 match minutes in 90 seconds. Use <b>WASD, arrows or the joystick</b> to move Matthew. Keep off the playing surface. Follow the mint marker to cool down.<br><br><b>E · Sit or stand</b> at the dugout. <b>T · Talk</b> to the nearest person. Choose a reply with 1 or 2. <b>G · Walk</b> to a spot around the ground.<br><br><b>C · Clap</b> or <b>B · Berate</b> to vent. Wait until the ref looks away. He can still hear you shout!<br><br>Press <b>M · Mischief</b> for more ways to get into trouble. Two cautions or one red means a trip to the president’s office. There, drag to look around, tap a speaker or use <b>V · Wide</b> and <b>F · Report</b>. Full rage triggers an outburst. Full suspicion earns a caution.<br><br>Drag the view or hold Q/R to orbit. Press V or tap 360° for a hands-free spin. Press again to reset. <b>F · Squad</b> lets you speak to both teams, the officials or anyone around the ground. Esc pauses play.",
     "Kick off",
     choose,
     true,
@@ -160,6 +160,7 @@ $("venue").onkeydown = (e) => {
 $("start").onclick = choose;
 $("venue").onclick = choose;
 function start() {
+  if (typeof Hearing !== "undefined") Hearing.stop();
   if (!draw) draw = pitch();
   $("game").classList.remove("chatting", "sequence", "hearing");
   $("office").hidden = $("strip").hidden = true;
@@ -285,6 +286,17 @@ document.onvisibilitychange = () => {
 };
 onkeydown = (e) => {
   let k = e.key.toLowerCase();
+  if (
+    g?.hearing &&
+    !e.ctrlKey &&
+    !e.metaKey &&
+    !e.altKey &&
+    typeof Hearing !== "undefined" &&
+    Hearing.key(k)
+  ) {
+    e.preventDefault();
+    return;
+  }
   if (e.repeat) return;
   if (g?.hearing) {
     if (!$("answerJustin").hidden && (k === "1" || k === "2")) {

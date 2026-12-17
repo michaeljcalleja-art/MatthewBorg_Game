@@ -1115,6 +1115,8 @@ const Cast = (() => {
         ready = null;
         throw e;
       })),
+    // Share the already decoded bind meshes and skeleton with the office.
+    officeRig: () => ({ matt: people[1], polo: people[16], info, motion }),
     draw,
   };
 })();
@@ -1629,6 +1631,2211 @@ function Lens() {
 }
 
 ;
+// The hearing uses metres and a right-handed, Y-up room. The table is the origin.
+// Mesh vertices contain world position, normal, UV, surface selector and tint.
+const OfficeMath = (() => {
+  const add = (a, b) => a.map((x, i) => x + b[i]),
+    sub = (a, b) => a.map((x, i) => x - b[i]),
+    mul = (a, s) => a.map((x) => x * s);
+  const cross = (a, b) => [
+    a[1] * b[2] - a[2] * b[1],
+    a[2] * b[0] - a[0] * b[2],
+    a[0] * b[1] - a[1] * b[0],
+  ];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+    unit = (a) => mul(a, 1 / (Math.hypot(...a) || 1));
+  const mix = (a, b, w) => a.map((x, i) => x + (b[i] - x) * w);
+  function view(eye, focus, fovy, aspect, shift = 0, span = 0) {
+    const z = unit(sub(eye, focus)),
+      x = unit(cross([0, 1, 0], z)),
+      y = cross(z, x);
+    const f = span ? 1 / span : 1 / Math.tan((fovy * Math.PI) / 360),
+      n = 0.042,
+      far = 11;
+    const rows = [
+      mul(x, f / aspect),
+      mul(y, f),
+      mul(z, span ? -2 / (far - n) : -(far + n) / (far - n)),
+      span ? [0, 0, 0] : mul(z, -1),
+    ];
+    for (let a of rows) a.push(-dot(a, eye));
+    rows[2][3] += span ? -(far + n) / (far - n) : (-2 * far * n) / (far - n);
+    if (span) rows[3][3] = 1;
+    for (let i = 0; i < 4; i++) rows[1][i] += rows[3][i] * shift;
+    return new Float32Array(
+      Array.from({ length: 16 }, (_, i) => rows[i % 4][i >> 2]),
+    );
+  }
+  return { add, sub, mul, cross, dot, unit, mix, view };
+})();
+function officeMesh() {
+  const { add, sub, mul, cross, unit } = OfficeMath;
+  const data = [],
+    indices = [];
+  // Surfaces 1–4 are the actors. 5 is the print atlas, 6 wood, 7 metal,
+  // 8 self-lit, 9 cloth, 10 timber flooring, 11 daylight.
+  const rgb = (color) => [
+    (color >> 16) / 255,
+    ((color >> 8) & 255) / 255,
+    (color & 255) / 255,
+  ];
+  function vertex(p, n, color, s = 0, u = 0, v = 0) {
+    data.push(...p, ...n, u, v, s, ...rgb(color));
+    return data.length / 12 - 1;
+  }
+  function quad(a, b, d, e, color, s = 0, tile = -1, normal = null) {
+    const n = normal || unit(cross(sub(b, a), sub(e, a)));
+    const u = tile < 0 ? 0 : (tile % 4) * 0.25 + 0.001,
+      v = tile < 0 ? 0 : (tile >> 2) * 0.25 + 0.001,
+      w = tile < 0 ? 1 : 0.248;
+    const i = vertex(a, n, color, s, u, v + w);
+    vertex(b, n, color, s, u + w, v + w);
+    vertex(d, n, color, s, u + w, v);
+    vertex(e, n, color, s, u, v);
+    indices.push(i, i + 1, i + 2, i, i + 2, i + 3);
+  }
+  function box(x, y, z, w, h, d, col, s = 0, theta = 0) {
+    let a = Math.cos(theta),
+      b = Math.sin(theta);
+    let at = (X, Y, Z) => [
+      x + (X * w * a + Z * d * b) * 0.5,
+      y + Y * h * 0.5,
+      z + (Z * d * a - X * w * b) * 0.5,
+    ];
+    for (let k of [-1, 1]) {
+      quad(at(-k, -1, k), at(k, -1, k), at(k, 1, k), at(-k, 1, k), col, s);
+      quad(at(k, -1, k), at(k, -1, -k), at(k, 1, -k), at(k, 1, k), col, s);
+      quad(at(-1, k, k), at(1, k, k), at(1, k, -k), at(-1, k, -k), col, s);
+    }
+  }
+  function pipe(a, b, ra, rb, col, s = 0, count = 12, caps = true) {
+    const dir = unit(sub(b, a)),
+      side = unit(cross(dir, Math.abs(dir[0]) > 0.92 ? [0, 1, 0] : [1, 0, 0])),
+      up = cross(side, dir);
+    let c0, c1;
+    if (caps) {
+      c0 = vertex(a, mul(dir, -1), col, s);
+      c1 = vertex(b, dir, col, s);
+    }
+    for (let i = 0; i <= count; i++) {
+      let t = (2 * Math.PI * i) / count,
+        r = add(mul(side, Math.cos(t)), mul(up, Math.sin(t)));
+      const n = unit(
+        add(r, mul(dir, (ra - rb) / (Math.hypot(...sub(b, a)) || 1))),
+      );
+      let p = add(a, mul(r, ra)),
+        q = add(b, mul(r, rb));
+      let j = vertex(p, n, col, s);
+      vertex(q, n, col, s);
+      const stride = caps ? 4 : 2;
+      if (i)
+        indices.push(j - stride, j, j + 1, j - stride, j + 1, j - stride + 1);
+      if (caps) {
+        vertex(p, mul(dir, -1), col, s);
+        vertex(q, dir, col, s);
+        if (i) indices.push(c0, j + 2, j - 2, c1, j - 1, j + 3);
+      }
+    }
+  }
+  function round(x, y, z, rx, ry, rz, col, s = 0, sides = 14) {
+    let r = Math.max(4, sides >> 1);
+    for (let j = 0; j <= r; j++)
+      for (let i = 0; i <= sides; i++) {
+        let a = (j * Math.PI) / r,
+          b = (i * 2 * Math.PI) / sides,
+          X = Math.sin(a) * Math.cos(b),
+          Y = Math.cos(a),
+          Z = Math.sin(a) * Math.sin(b);
+        let k = vertex(
+          [x + rx * X, y + ry * Y, z + rz * Z],
+          unit([X / rx, Y / ry, Z / rz]),
+          col,
+          s,
+        );
+        let step = sides + 1;
+        if (i && j)
+          indices.push(k - step - 1, k - step, k, k - step - 1, k, k - 1);
+      }
+  }
+  function tile(x, y, z, w, h, index, side = 1, type = 5) {
+    let at = (u, v) => [x + (w * side * u) / 2, y + (h * v) / 2, z];
+    quad(at(-1, -1), at(1, -1), at(1, 1), at(-1, 1), 0xffffff, type, index);
+  }
+  function onDesk(x, y, z, w, h, index, angle = 0) {
+    let p = (i, j) => [
+      x + i * w * 0.5 * Math.cos(angle) + j * h * 0.5 * Math.sin(angle),
+      y,
+      z + j * h * 0.5 * Math.cos(angle) - i * w * 0.5 * Math.sin(angle),
+    ];
+    quad(p(-1, 1), p(1, 1), p(1, -1), p(-1, -1), 0xffffff, 5, index);
+  }
+  return {
+    data,
+    indices,
+    vertex,
+    box,
+    quad,
+    round,
+    pipe,
+    tile,
+    onDesk,
+    pack: () => ({
+      data: new Float32Array(data),
+      indices: new Uint32Array(indices),
+    }),
+  };
+}
+
+function officePrints(match, images) {
+  const sheet = document.createElement("canvas");
+  sheet.width = sheet.height = 2048;
+  const c = sheet.getContext("2d");
+  const ink = "#17253e",
+    cream = "#fff4de",
+    orange = "#f67d2b";
+  function card(i, bg) {
+    c.setTransform(1, 0, 0, 1, 512 * (i % 4), 512 * (i >> 2));
+    c.fillStyle = bg;
+    c.fillRect(0, 0, 512, 512);
+  }
+  function text(s, x, y, px, col = ink, align = "left", w = 462) {
+    c.fillStyle = col;
+    c.font = "bold " + px + "px Arial";
+    c.textAlign = align;
+    c.fillText(s, x, y, w);
+  }
+  function crest(x, y, size) {
+    c.save();
+    c.translate(x, y);
+    c.scale(size / 228, size / 228);
+    c.beginPath();
+    c.moveTo(0, 116);
+    c.bezierCurveTo(-91, 67, -101, 14, -101, -99);
+    c.quadraticCurveTo(0, -128, 101, -99);
+    c.bezierCurveTo(101, 14, 91, 67, 0, 116);
+    c.fillStyle = cream;
+    c.fill();
+    c.lineWidth = 7;
+    c.strokeStyle = ink;
+    c.stroke();
+    text("SWIEQI", 0, -53, 36, ink, "center", 176);
+    text("UNITED  F.C.", 0, -30, 18, ink, "center", 158);
+    c.fillStyle = orange;
+    c.fillRect(-78, -17, 156, 5);
+    for (let sign of [-1, 1]) {
+      c.save();
+      c.scale(sign, 1);
+      c.beginPath();
+      c.moveTo(0, 13);
+      c.lineTo(74, 0);
+      c.lineTo(55, 20);
+      c.lineTo(68, 17);
+      c.lineTo(16, 59);
+      c.lineTo(0, 82);
+      c.fillStyle = ink;
+      c.fill();
+      c.fillStyle = orange;
+      c.beginPath();
+      c.ellipse(20, 27, 13, 8, -0.4, 0, 7);
+      c.fill();
+      c.restore();
+    }
+    c.restore();
+  }
+  card(0, "#eee8d9");
+  c.fillStyle = ink;
+  c.fillRect(0, 0, 512, 85);
+  crest(54, 42, 65);
+  text("SWIEQI UNITED FC", 104, 39, 30, cream);
+  text("SECRETARY’S OFFICE     /     MATCHDAY", 105, 62, 14, orange);
+  text("DISCIPLINARY REPORT", 25, 133, 34);
+  text(grounds[match.venue], 26, 164, 19);
+  c.fillStyle = ink;
+  c.fillRect(25, 179, 462, 3);
+  text("SWIEQI    " + match.goals + " – 0    VISITORS", 25, 216, 24);
+  text(Math.floor(match.t) + "′", 485, 219, 30, "#ae2821", "right");
+  text("OFFICIAL     Matthew    /    Club Secretary", 25, 256, 19);
+  text(
+    match.straight ? "STRAIGHT RED" : "SECOND YELLOW",
+    25,
+    296,
+    22,
+    "#ad261f",
+  );
+  let line = "",
+    Y = 333;
+  for (let word of (
+    match.cause || "Unsporting conduct in the technical area."
+  ).split(" ")) {
+    if ((line + word).length > 43) {
+      text(line, 25, Y, 19);
+      Y += 24;
+      line = "";
+    }
+    line += word + " ";
+  }
+  text(line, 25, Y, 19);
+  c.fillStyle = "#a19b8b";
+  c.fillRect(25, 456, 462, 2);
+  text("PRESIDENT  /  JUSTIN FENECH", 25, 481, 14);
+  text("SUFC   01", 486, 481, 15, ink, "right");
+  card(1, ink);
+  c.fillStyle = orange;
+  c.fillRect(0, 0, 512, 13);
+  crest(256, 213, 327);
+  text("SWIEQI UNITED", 256, 428, 48, cream, "center");
+  text("F O O T B A L L   C L U B", 256, 469, 21, orange, "center");
+  card(2, "#275346");
+  c.strokeStyle = "#dce7d8";
+  c.lineWidth = 3;
+  c.strokeRect(36, 34, 440, 444);
+  c.beginPath();
+  c.moveTo(36, 256);
+  c.lineTo(476, 256);
+  c.stroke();
+  c.beginPath();
+  c.arc(256, 256, 53, 0, 7);
+  c.stroke();
+  for (let y of [34, 392]) c.strokeRect(151, y, 210, 86);
+  for (let [x, y] of [
+    [256, 452],
+    [86, 366],
+    [204, 364],
+    [314, 364],
+    [413, 363],
+    [221, 283],
+    [301, 283],
+    [99, 211],
+    [255, 206],
+    [415, 211],
+    [256, 106],
+  ]) {
+    c.fillStyle = orange;
+    c.beginPath();
+    c.arc(x, y, 13, 0, 7);
+    c.fill();
+    c.stroke();
+  }
+  for (let x of [135, 316, 390, 214]) {
+    c.fillStyle = "white";
+    c.beginPath();
+    c.arc(x, 155, 9, 0, 7);
+    c.fill();
+  }
+  card(3, ink);
+  if (images.ground.naturalWidth) c.drawImage(images.ground, 0, 0, 512, 512);
+  card(4, "#171c21");
+  text("J. FENECH", 256, 262, 190, "#f9d496", "center", 450);
+  text("P R E S I D E N T", 256, 415, 75, cream, "center", 402);
+  card(5, "#dfd9ca");
+  for (let j = 0; j < 18; j++) {
+    c.fillStyle = j === 0 ? "#445672" : "#979ba1";
+    c.fillRect(40, 26 + j * 23, 385 - (j % 3) * 47, 5);
+  }
+  text("M. Borg", 290, 474, 35);
+  card(6, "#121e33");
+  text("HOME", 256, 75, 36, cream, "center");
+  c.fillStyle = orange;
+  c.beginPath();
+  for (let [x, y] of [
+    [179, 104],
+    [105, 123],
+    [38, 221],
+    [124, 264],
+    [150, 235],
+    [150, 431],
+    [362, 431],
+    [362, 235],
+    [388, 264],
+    [474, 221],
+    [407, 123],
+    [333, 104],
+  ])
+    c.lineTo(x, y);
+  c.fill();
+  text("SWIEQI", 256, 212, 30, ink, "center");
+  text("8", 256, 364, 171, cream, "center");
+  card(7, "#83a8c1");
+  if (images.window.naturalWidth)
+    c.drawImage(
+      images.window,
+      0,
+      0,
+      images.window.naturalWidth,
+      images.window.naturalHeight * 0.62,
+      0,
+      0,
+      512,
+      512,
+    );
+  card(8, "#aa6639");
+  let seed = 15;
+  const rand = () =>
+    (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
+  const noise = c.createImageData(512, 512);
+  for (let j = 0; j < 512; j++)
+    for (let i = 0; i < 512; i++) {
+      let y =
+        j +
+        3 * Math.sin(0.037 * j + 0.013 * i) +
+        Math.cos(i * 0.042 + j * 0.029);
+      let a =
+        175 +
+        9 * Math.sin(y * 0.49) +
+        6 * Math.sin(1.45 * y) +
+        4 * Math.sin(3.77 * y + 0.035 * i) +
+        5 * Math.cos(0.112 * y) +
+        18 * rand();
+      let k = 4 * (j * 512 + i);
+      noise.data[k] = a;
+      noise.data[k + 1] = a;
+      noise.data[k + 2] = a;
+      noise.data[k + 3] = 255;
+    }
+  c.putImageData(noise, 0, 1024);
+  card(9, cream);
+  c.fillStyle = ink;
+  c.fillRect(0, 0, 512, 90);
+  text("MATCH FILES", 256, 64, 53, cream, "center");
+  text("01", 256, 336, 228, ink, "center");
+  text("SEASON", 256, 446, 60, ink, "center");
+  card(10, "#fffafa");
+  text("SWIEQI", 256, 210, 123, ink, "center");
+  text("UNITED", 256, 343, 102, orange, "center");
+  return sheet;
+}
+function makeOffice() {
+  const mesh = officeMesh(),
+    { box, pipe, round, quad, tile, onDesk } = mesh;
+  const wood = 0x8b532f,
+    dark = 0x57321e,
+    oak = 0xa96f45,
+    leather = 0x1c2630,
+    cream = 0xeee1c7,
+    metal = 0x353b43,
+    brass = 0xcc9445,
+    blue = 0x15233c;
+  const cyl = (x, y, z, r, h, c, m = 0, segments = 24) =>
+    pipe([x, y, z], [x, y + h, z], r, r, c, m, segments);
+  box(0, -0.05, 0, 5.2, 0.1, 4.6, 0x9c6644, 10);
+  box(0, 2.83, 0, 5.2, 0.1, 4.6, cream);
+  box(0, 1.39, -2.27, 5.2, 2.8, 0.12, 0xc46533);
+  box(0, 1.39, 2.27, 5.2, 2.8, 0.12, 0x425362);
+  box(2.52, 1.39, 0, 0.12, 2.8, 4.54, 0xc9b798);
+  for (let dir of [-1, 1]) {
+    box(0, 0.05, 2.18 * dir, 5, 0.106, 0.054, dark, 6);
+    box(0, 2.7, 2.18 * dir, 5, 0.11, 0.062, cream);
+    box(2.435 * dir, 0.05, 0, 0.052, 0.105, 4.37, dark, 6);
+    box(2.435 * dir, 2.7, 0, 0.064, 0.11, 4.37, cream);
+    box(0, 2.742, dir * 0.83, 1.24, 0.048, 0.32, 0x353a3d, 7);
+    box(0, 2.714, dir * 0.83, 1.19, 0.016, 0.29, 0xffeaca, 8);
+  }
+  // Window looking over Ħamrun. Individual slats cast bars across the office.
+  box(-2.52, 0.415, 0, 0.12, 0.83, 4.52, cream);
+  box(-2.52, 2.58, 0, 0.12, 0.43, 4.52, cream);
+  for (let s of [-1, 1]) box(-2.52, 1.58, s * 1.79, 0.12, 1.57, 0.97, cream);
+  quad(
+    [-2.59, 0.8, 1.51],
+    [-2.59, 0.8, -1.51],
+    [-2.59, 2.38, -1.51],
+    [-2.59, 2.38, 1.51],
+    0xffffff,
+    11,
+    7,
+  );
+  for (let y of [0.85, 2.354]) box(-2.447, y, 0, 0.121, 0.075, 2.7, cream);
+  for (let z of [-1.29, 0, 1.29]) box(-2.45, 1.59, z, 0.09, 1.55, 0.057, cream);
+  for (let i = 0; i < 15; i++)
+    box(-2.37, 2.27 - i * 0.054, 0, 0.11, 0.017, 2.65, 0x9c8667, 6);
+  for (let z of [-1.12, 1.12])
+    box(-2.326, 1.91, z, 0.008, 0.808, 0.006, 0x625444);
+  box(-2.41, 0.815, 0, 0.26, 0.07, 2.74, oak, 6);
+  const startOfCasters = mesh.indices.length;
+  // A portrait rail and club displays fixed to opposite walls.
+  function frame(x, y, z, w, h, id, dir = 1) {
+    box(x, y, z, w + 0.065, h + 0.065, 0.044, 0x36251e, 6);
+    box(x, y, z + dir * 0.021, w + 0.024, h + 0.024, 0.012, 0xd3ac71, 7);
+    tile(x, y, z + 0.03 * dir, w, h, id, dir);
+  }
+  frame(-0.134, 1.514, -2.177, 0.613, 0.746, 1);
+  frame(-1.112, 1.49, -2.176, 0.94, 0.49, 3);
+  frame(1.123, 1.49, 2.177, 1.1, 0.9, 2, -1);
+  frame(-1.04, 1.62, 2.176, 0.74, 0.84, 6, -1);
+  frame(-0.1, 1.53, 2.176, 0.767, 0.445, 3, -1);
+  // Floor to ceiling files, engraved cups, metallic handles and book spines.
+  function cup(x, y, z, h) {
+    let r = h * 0.234;
+    cyl(x, y, z, r * 0.82, h * 0.137, 0x252227, 6);
+    box(x, y + h * 0.072, z + r * 0.813, r * 0.78, h * 0.069, 0.004, brass, 7);
+    cyl(x, y + 0.13 * h, z, r * 0.39, h * 0.068, brass, 7);
+    pipe(
+      [x, y + 0.19 * h, z],
+      [x, y + 0.521 * h, z],
+      r * 0.2,
+      r * 0.125,
+      brass,
+      7,
+    );
+    pipe(
+      [x, y + 0.45 * h, z],
+      [x, y + 0.61 * h, z],
+      r * 0.15,
+      r * 0.79,
+      brass,
+      7,
+      24,
+    );
+    pipe([x, y + 0.605 * h, z], [x, y + h, z], r * 0.79, r, brass, 7, 28);
+    cyl(x, y + h, z, r * 1.062, h * 0.03, 0xfdda85, 7);
+    cyl(x, y + 1.032 * h, z, r * 0.91, 0.001, 0x66401e);
+    for (let sign of [-1, 1]) {
+      let a = [x + sign * r * 0.62, y + 0.6 * h, z];
+      for (let i = 0; i <= 12; i++) {
+        let b = [
+          x + sign * r * (0.84 + 0.98 * Math.sin(i * 0.257)),
+          y + h * (0.76 - 0.18 * Math.cos(i * 0.2618)),
+          z,
+        ];
+        pipe(a, b, r * 0.065, r * 0.067, brass, 7, 7);
+        a = b;
+      }
+    }
+  }
+  const palette = [0x26324a, 0x1b3448, 0x963d29, 0xabb5b4, 0x402e2d];
+  function files(x, y, z, n) {
+    for (let i = 0; i < n; i++) {
+      let h = 0.308 + 0.013 * Math.sin(i * 21),
+        u = x + i * 0.074;
+      box(u, y + 0.5 * h, z, 0.067, h, 0.245, palette[(i * 11 + 1) % 5], 9);
+      tile(u, y + 0.188, z + 0.123, 0.04, 0.113, 9);
+      round(u, y + 0.067, z + 0.124, 0.014, 0.014, 0.003, 0x15151b, 7, 8);
+    }
+  }
+  for (let k of [-1, 1]) {
+    let x = k < 0 ? -1.97 : 1.69;
+    box(x, 1.19, -2.171, 0.98, 2.38, 0.06, 0x3d2114, 6);
+    for (let s of [-1, 1])
+      box(x + s * 0.5, 1.19, -1.98, 0.062, 2.38, 0.45, dark, 6);
+    for (let y of [0.066, 0.75, 1.16, 1.66, 2.12, 2.354])
+      box(x, y, -1.98, 1.04, 0.058, 0.45, wood, 6);
+    for (let sign of [-1, 1]) {
+      box(x + 0.235 * sign, 0.39, -1.79, 0.46, 0.63, 0.06, wood, 6);
+      box(x + 0.066 * sign, 0.523, -1.748, 0.014, 0.122, 0.026, brass, 7);
+    }
+    files(x - 0.416, 0.779, -1.94, 11);
+    files(x - 0.42, 1.19, -1.95, 5);
+    for (let i = 0; i < 3; i++)
+      cup(x - 0.29 + i * 0.29, 1.69, -1.94, [0.29, 0.379, 0.33][i]);
+    cup(x + 0.21, 1.19, -1.94, 0.34);
+    for (let j = 0; j < 4; j++)
+      box(
+        x + 0.191,
+        2.17 + 0.035 * j,
+        -1.974,
+        0.37,
+        0.032,
+        0.25,
+        palette[j],
+        9,
+      );
+    box(x, 2.089, -1.813, 0.82, 0.011, 0.022, 0xffd27f, 8);
+  }
+  box(-0.09, 0.417, -1.956, 2.28, 0.8, 0.45, dark, 6);
+  box(-0.09, 0.843, -1.956, 2.34, 0.063, 0.479, oak, 6);
+  for (let i = 0; i < 4; i++)
+    for (let j = 0; j < 2; j++) {
+      let x = -0.923 + 0.555 * i,
+        y = 0.258 + 0.367 * j;
+      box(x, y, -1.721, 0.54, 0.35, 0.033, wood, 6);
+      box(x, y + 0.054, -1.686, 0.114, 0.016, 0.041, brass, 7);
+    }
+  for (let n = 0; n < 4; n++)
+    box(
+      -0.05,
+      0.894 + n * 0.039,
+      -1.905,
+      0.32,
+      0.038,
+      0.236,
+      palette[n],
+      9,
+      n * 0.074,
+    );
+  // Warm desk lamp and potted plant.
+  cyl(0.823, 0.875, -1.91, 0.12, 0.035, brass, 7);
+  cyl(0.823, 0.9, -1.91, 0.015, 0.34, brass, 7);
+  pipe(
+    [0.823, 1.179, -1.91],
+    [0.823, 1.395, -1.91],
+    0.165,
+    0.102,
+    0xffd48c,
+    8,
+    32,
+  );
+  cyl(0.823, 1.17, -1.91, 0.17, 0.012, brass, 7);
+  pipe([-0.94, 0.875, -1.91], [-0.94, 1.076, -1.91], 0.092, 0.13, cream, 0, 20);
+  for (let i = 0; i < 25; i++) {
+    let a = i * 2.4,
+      r = 0.139 + 0.125 * Math.sin(3 * i),
+      h = 1.1 + 0.33 * (1 - r / 0.32);
+    let x = -0.94 + Math.cos(a) * r,
+      z = -1.91 + Math.sin(a) * r;
+    pipe([-0.94, 1.04, -1.91], [x, h, z], 0.004, 0.001, 0x394321, 0, 5);
+    round(
+      x,
+      h,
+      z,
+      0.024,
+      0.078,
+      0.034,
+      [0x405632, 0x718140, 0x263d21][i % 3],
+      0,
+      8,
+    );
+  }
+  // Door, jamb and lever, with a low radiator next to the window.
+  box(2.438, 1.055, 0.54, 0.054, 2.11, 0.96, dark, 6);
+  box(2.407, 1.05, 0.54, 0.018, 2.04, 0.865, wood, 6);
+  for (let z of [0.064, 1.016])
+    box(2.385, 1.055, z, 0.095, 2.11, 0.075, 0x482d1f, 6);
+  box(2.385, 2.112, 0.54, 0.095, 0.076, 1.03, dark, 6);
+  pipe([2.39, 1, 0.198], [2.328, 1, 0.198], 0.026, 0.02, brass, 7);
+  pipe([2.328, 1, 0.198], [2.328, 1, 0.32], 0.014, 0.013, brass, 7);
+  for (let j = 0; j < 24; j++)
+    box(-2.36, 0.413, -0.861 + j * 0.069, 0.139, 0.53, 0.062, 0xddd7c6);
+  // 1.08 m board-room table, black pedestal and restrained brass inlay.
+  cyl(0, 0.016, 0, 0.342, 0.037, metal, 7, 48);
+  cyl(0, 0.053, 0, 0.082, 0.64, metal, 7);
+  cyl(0, 0.667, 0, 0.246, 0.029, metal, 7);
+  cyl(0, 0.683, 0, 0.535, 0.062, dark, 6, 88);
+  cyl(0, 0.731, 0, 0.539, 0.006, brass, 7, 88);
+  cyl(0, 0.744, 0, 0.54, 0.012, oak, 6, 96);
+  for (let side of [-1, 1]) {
+    let z = 0.821 * side;
+    cyl(0, 0.074, z, 0.041, 0.36, metal, 7);
+    for (let i = 0; i < 5; i++) {
+      let x = 0.306 * Math.cos(i * 1.25664),
+        u = z + 0.306 * Math.sin(i * 1.25664);
+      pipe([0, 0.135, z], [x, 0.074, u], 0.026, 0.017, metal, 7, 8);
+      round(x, 0.041, u, 0.043, 0.044, 0.033, metal, 0, 8);
+    }
+    box(0, 0.45, z, 0.492, 0.086, 0.435, leather, 9);
+    round(0, 0.479, z, 0.31, 0.065, 0.28, leather, 9, 24);
+    for (let sign of [-1, 1])
+      pipe(
+        [sign * 0.182, 0.44, z + 0.195 * side],
+        [sign * 0.182, 1.05, z + 0.227 * side],
+        0.017,
+        0.016,
+        metal,
+        7,
+      );
+    round(0, 0.914, z + 0.211 * side, 0.298, 0.337, 0.078, leather, 9, 28);
+    for (let i = 0; i < 6; i++)
+      round(
+        0,
+        0.721 + 0.074 * i,
+        z + 0.166 * side,
+        0.26,
+        0.078,
+        0.046,
+        0x29333e,
+        9,
+        16,
+      );
+  }
+  // Items sit just above the veneer, separate objects at real size.
+  box(0.004, 0.771, 0.065, 0.285, 0.005, 0.36, 0x212e42, 9, -0.115);
+  box(0.004, 0.775, 0.065, 0.245, 0.0037, 0.329, cream, 0, -0.115);
+  onDesk(0.004, 0.7776, 0.065, 0.245, 0.329, 0, -0.115);
+  box(-0.183, 0.761, -0.099, 0.216, 0.007, 0.285, cream, 0, 0.28);
+  onDesk(-0.183, 0.765, -0.099, 0.216, 0.285, 5, 0.28);
+
+  pipe([0.187, 0.766, 0.136], [0.231, 0.766, -0.047], 0.006, 0.006, blue, 7);
+  pipe([0.218, 0.766, 0.005], [0.232, 0.766, -0.053], 0.007, 0.007, brass, 7);
+  cyl(0.325, 0.757, 0.079, 0.052, 0.111, 0xede7d7, 0, 40);
+  cyl(0.325, 0.868, 0.079, 0.046, 0.002, 0x301912, 0, 36);
+  let prev = [0.368, 0.853, 0.079];
+  for (let i = 1; i <= 12; i++) {
+    let p = [
+      0.367 + 0.043 * Math.sin(i * 0.2618),
+      0.815 + 0.038 * Math.cos(i * 0.2618),
+      0.079,
+    ];
+    pipe(prev, p, 0.0068, 0.0068, cream, 0, 9);
+    prev = p;
+  }
+  for (let i = 0; i < 10; i++) {
+    const p = (j, y) => [
+      0.325 + 0.0525 * Math.sin((j - 5) * 0.187),
+      y,
+      0.079 + 0.0525 * Math.cos((j - 5) * 0.187),
+    ];
+    let base = mesh.data.length / 12;
+    quad(
+      p(i, 0.783),
+      p(i + 1, 0.783),
+      p(i + 1, 0.841),
+      p(i, 0.841),
+      0xffffff,
+      5,
+      10,
+    );
+    for (let q = 0; q < 4; q++)
+      mesh.data[(base + q) * 12 + 6] =
+        0.501 + (i + (q === 1 || q === 2 ? 1 : 0)) * 0.0248;
+  }
+  box(0.216, 0.777, -0.297, 0.274, 0.037, 0.063, 0x2a231d, 6);
+  box(0.216, 0.818, -0.297, 0.256, 0.078, 0.012, brass, 7);
+  tile(0.216, 0.817, -0.289, 0.244, 0.068, 4);
+  return { ...mesh.pack(), startOfCasters };
+}
+
+// Independent piece of geometry so the card can slide beneath the folder.
+function officeCard() {
+  const mesh = officeMesh();
+  mesh.box(-0.178, 0.7668, -0.079, 0.082, 0.002, 0.118, 0xe31722, 0, 0.214);
+  const card = mesh.pack(),
+    original = card.data.slice();
+  card.slide = (fraction) => {
+    const f = fraction * fraction * (3 - 2 * fraction);
+    for (let i = 0; i < card.data.length; i += 12) {
+      card.data[i] = original[i] + 0.093 * f;
+      card.data[i + 2] = original[i + 2] + 0.09 * f;
+    }
+  };
+  return card;
+}
+
+;
+// Use the same rig, skin weights, UVs and 30 Hz clips as the touchline.
+// Attach geometry in head space so the spectacles follow gaze and nods.
+function headDetails(president) {
+  const extra = officeMesh(),
+    { pipe, round } = extra;
+  const tint = president ? 0x393230 : 0x111824,
+    r = president ? 0.00129 : 0.0034;
+  for (let side of [-1, 1]) {
+    let last;
+    for (let j = 0; j <= 32; j++) {
+      const a = (j * Math.PI) / 16;
+      const p =
+          side *
+          (0.039 +
+            0.031 * Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** 0.48),
+        y =
+          1.685 +
+          0.016 * Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** 0.57;
+      const point = [p, -0.136 + 0.021 * Math.pow(p / 0.073, 2), y];
+      if (last) pipe(last, point, r, r, tint, 7, 6, false);
+      last = point;
+    }
+    pipe(
+      [side * 0.068, -0.116, 1.694],
+      [side * 0.085, -0.064, 1.694],
+      r * 1.28,
+      r * 1.45,
+      tint,
+      7,
+      7,
+    );
+    pipe(
+      [side * 0.085, -0.064, 1.694],
+      [side * 0.082, 0.014, 1.684],
+      r * 1.5,
+      r * 1.55,
+      tint,
+      7,
+      7,
+    );
+    round(side * 0.071, -0.116, 1.694, 0.003, 0.003, 0.003, 0x9b846c, 7, 6);
+  }
+  pipe([-0.01, -0.137, 1.694], [0.01, -0.137, 1.694], r, r, tint, 7, 8);
+  if (president) {
+    // A fitted, soft-edged beard under the lip. Its lower rim turns back
+    // towards the throat so the jaw reads from the side and from below.
+    const { vertex, indices } = extra;
+    const { unit } = OfficeMath;
+    function grid(rows, cols, sample) {
+      for (let i = 0; i <= rows; i++)
+        for (let j = 0; j <= cols; j++) {
+          const [p, n, u, v] = sample(i / rows, j / cols);
+          const k = vertex(p, unit(n), 0xffffff, 1, u, v),
+            a = k - cols - 1;
+          if (i && j) indices.push(a - 1, a, k, a - 1, k, k - 1);
+        }
+    }
+    grid(18, 52, (t, u) => {
+      const a = (u - 0.5) * 3.35,
+        ca = Math.cos(a),
+        sa = Math.sin(a),
+        edge = Math.abs(sa);
+      const top = 1.594 + 0.068 * edge ** 1.6;
+      const bulge = Math.sin(t * Math.PI);
+      const bottom = Math.max(0, (t - 0.677) * 3.096);
+      const z =
+        top -
+        (0.083 + 0.003 * ca) * t +
+        0.019 * bottom * bottom +
+        0.0013 * Math.sin(56 * a);
+      const X =
+        (0.061 + 0.021 * bulge - 0.026 * bottom ** 2 - 0.016 * edge ** 9) * sa;
+      const Y =
+        -0.029 -
+        ca * (0.094 + 0.027 * bulge - 0.068 * bottom ** 2) +
+        0.0011 * Math.sin(41 * a + 7 * t);
+      return [
+        [X, Y, z],
+        [sa, -ca, 0.34 - 1.67 * t],
+        0.5 + 0.155 * sa,
+        0.475 - 0.053 * edge + 0.143 * t + 0.004 * Math.sin(17 * a + t * 3),
+      ];
+    });
+    // A swept crown with a soft hairline at the temples.
+    grid(18, 48, (t, u) => {
+      const theta = Math.PI * 2 * u;
+      const c = Math.cos(theta),
+        s = Math.sin(theta);
+      const turn = t * (1.846 - 0.49 * c + 0.096 * Math.sin(3 * theta + 0.85));
+      const r = Math.sin(turn);
+      const wave =
+        r *
+        (0.0025 * Math.sin(19 * theta - 2 * turn) +
+          0.003 * Math.sin(9 * theta + 7 * turn));
+      const z = 1.712 + (0.123 + 0.009 * s * r + wave) * Math.cos(turn);
+      const taper = Math.min(1, Math.max(0, (t - 0.64) * 2.8));
+      const X =
+        s * r * (0.096 + 0.57 * wave - 0.012 * taper * taper) - 0.008 * (1 - r);
+      const Y = -0.018 - c * r * (0.108 + 0.72 * wave - 0.029 * taper * taper);
+      return [
+        [X, Y, z],
+        [s * r, -c * r, Math.cos(turn)],
+        0.133 + X * 0.873,
+        0.181 + 0.69 * Y + 0.011 * r,
+      ];
+    });
+  }
+  return extra.pack();
+}
+function officeCharacter(rig, president) {
+  const source = president ? rig.polo : rig.matt;
+  const { vertices: v, indices: tri } = source,
+    { motion, info } = rig;
+  const details = headDetails(president),
+    count = v.length / 11;
+  const side = president ? 1 : -1,
+    offset = 12 * count;
+  const data = new Float32Array(offset + details.data.length);
+  const indices = new Uint32Array(tri.length + details.indices.length);
+  indices.set(tri);
+  indices.set(
+    details.indices.map((j) => j + count),
+    tri.length,
+  );
+  data.set(details.data, offset);
+  const bind = v.slice(),
+    stride = info.count * 12,
+    bones = new Float32Array(stride);
+  const pivot = (id, x, y, z) => {
+    let k = 12 * id;
+    return [0, 4, 8].map(
+      (j) =>
+        bones[k + j] * x +
+        bones[k + j + 1] * y +
+        bones[k + j + 2] * z +
+        bones[k + j + 3],
+    );
+  };
+  const saturate = (x) => Math.max(0, Math.min(x, 1));
+  // Give the president a deeper jaw, high crown, round cheeks and broader build.
+  for (let j = 0, p = 0; j < bind.length; j += 11, p += 12) {
+    let a = v[j],
+      b = v[j + 1],
+      z = v[j + 2],
+      head = v[j + 4] >= 1;
+    data[p + 6] = v[j + 3];
+    data[p + 7] = v[j + 4] - (head ? 1 : 0);
+    data[p + 8] = (president ? 1 : 3) + (head ? 0 : 1);
+    data[p + 9] = data[p + 10] = data[p + 11] = 1;
+    if (president && head) {
+      if (z < 1.564) {
+        const neck = saturate((1.564 - z) * 21) * saturate((z - 1.465) * 23);
+        bind[j] *= 1 - 0.096 * neck;
+        bind[j + 1] *= 1 - 0.12 * neck;
+      }
+      const beard =
+        saturate((1.641 - z) * 17.5) *
+        saturate((-b - 0.006) * 20) *
+        saturate((z - 1.485) * 19);
+      bind[j] *= 1 + beard * 0.235 + 0.105 * saturate((1.688 - z) * 31);
+      bind[j + 1] -=
+        0.014 * beard +
+        0.041 *
+          saturate((1.585 - z) * 28) *
+          saturate((z - 1.487) * 14) *
+          saturate((-b - 0.024) * 35);
+      bind[j + 2] -= 0.034 * beard;
+      const hair = saturate((z - 1.729) * 17);
+      bind[j + 2] +=
+        hair *
+        (0.016 +
+          0.004 * Math.sin(a * 45 + 1.4) +
+          0.0015 * Math.sin(a * 206 + z * 79));
+      bind[j] *= 1 + 0.202 * hair;
+      bind[j + 1] -= hair * 0.005;
+      // Move the salt-and-pepper edge onto the jaw and fill in the temples.
+      let V = data[p + 7],
+        U = data[p + 6];
+      if (V < 0.73) {
+        data[p + 7] +=
+          saturate((V - 0.41) * 10) * 0.092 * saturate((0.715 - V) * 6.6) -
+          0.044 * saturate((0.249 - V) * 11) * saturate(V * 13);
+        data[p + 6] +=
+          Math.sign(U - 0.5) *
+          saturate(Math.abs(U - 0.5) * 6) *
+          saturate((0.28 - V) * 13) *
+          0.027;
+      }
+      if (b < -0.087 && z > 1.58 && z < 1.665)
+        data[p + 7] += 0.014 * Math.max(0, 1 - Math.abs(z - 1.612) * 19);
+    }
+  }
+  function animate(t, beat, phase, cheeky, talking) {
+    const speaking = president ? phase !== 1 : phase === 1;
+    const verbal = speaking && talking > 0,
+      gesture = Look.cfg.motion ? 1 : 0;
+    const sample = president
+      ? "sit"
+      : phase === 1 && cheeky
+        ? "shrug"
+        : "nervous";
+    const [base, len] = info.clips[sample];
+    const time = (t * 23 + (president ? 0 : 12)) % (len - 1);
+    const index = base + stride * Math.floor(time),
+      w = time % 1;
+    for (let i = 0; i < stride; i++)
+      bones[i] = motion[index + i] * (1 - w) + motion[index + stride + i] * w;
+    // Angle the neck and shoulders towards the other speaker, plus small
+    // head tilts and gaze changes independent of the lower body.
+    const intensity = verbal ? (president ? 1 : 0.7) : 0.16;
+    const lean = president
+      ? 0.1 + (phase === 2 ? 0.115 : phase === 0 ? 0.05 : 0)
+      : cheeky
+        ? 0.02
+        : 0.11;
+    const az =
+      gesture *
+      (0.043 * Math.sin(1.91 * t) + 0.064 * Math.sin(t * 0.63)) *
+      intensity;
+    const nod =
+      (president ? 0.025 : -0.01) -
+      lean * 0.76 +
+      gesture *
+        (0.034 * Math.sin(t * 3.95) + 0.052 * Math.cos(t * 5.44)) *
+        intensity;
+    const a1 = Math.cos(az),
+      a2 = Math.sin(az),
+      v1 = Math.cos(nod),
+      v2 = Math.sin(nod);
+    const head = pivot(5, 0, 0, 1.575);
+    const width = president ? 1.255 : 1.05;
+    const blink =
+      gesture *
+      Math.max(0, Math.cos((t + (president ? 1.32 : 0)) * 1.876) * 100 - 99);
+    const mouth = verbal
+      ? 0.002 + 0.011 * Math.abs(Math.sin(beat * 10.9) * Math.cos(beat * 4.8))
+      : 0.0001;
+    const lift =
+      gesture *
+      intensity *
+      (0.63 + 0.2 * Math.cos(3.63 * beat) + 0.17 * Math.sin(beat * 5.16)) *
+      Math.min(1, beat * 2.5);
+    const activity = verbal
+      ? gesture * Math.min(1, beat * 3, talking * 2.7)
+      : 0;
+    const armTurn =
+      0.107 +
+      activity *
+        (president
+          ? 0.68 + 1.18 * lift
+          : cheeky
+            ? 0.78 + 0.98 * lift
+            : 0.49 + 0.85 * lift);
+    // Use the bind-space elbow attachment stored on each forearm.
+    const elbowAt = president
+      ? pivot(55, -0.41615, 0.01921, 1.22987)
+      : pivot(36, 0.41615, 0.01921, 1.22987);
+    const E = Math.cos(armTurn),
+      S = Math.sin(armTurn);
+    function put(p, x, y, z, headWeight, armWeight) {
+      if (armWeight) {
+        let dy = y - elbowAt[1],
+          dz = z - elbowAt[2];
+        y += armWeight * ((E - 1) * dy + S * dz);
+        z += armWeight * ((E - 1) * dz - S * dy);
+      }
+      if (headWeight) {
+        let X = x - head[0],
+          Y = y - head[1],
+          Z = z - head[2];
+        x += headWeight * ((a1 - 1) * X - a2 * Y);
+        let yy = a2 * X + a1 * Y;
+        y += headWeight * (yy * v1 - Z * v2 - Y);
+        z += headWeight * (yy * v2 + Z * v1 - Z);
+      }
+      let bend =
+        Math.max(0, z - 0.65) * (lean + gesture * 0.007 * Math.sin(t * 2.55));
+      y -= bend;
+      z -= bend * 0.107;
+      const depth = president ? 1.098 : 1.04;
+      const torso = president
+        ? saturate((1.25 - z) * 7) * saturate((z - 0.5) * 7)
+        : 0;
+      x *= 1 + torso * (0.093 + 0.144 * saturate((0.23 - Math.abs(x)) * 17));
+      if (president)
+        y -=
+          torso *
+          0.068 *
+          saturate((0.224 - Math.abs(x)) * 13) *
+          saturate((-y + 0.025) * 9);
+      // Draw the forearm back around the table rim when changing between
+      // the lap and a raised hand. Keep a small clearance above the desk.
+      if (armWeight && z < 0.784) {
+        const radius = Math.max(0.01, 0.821 + y * depth);
+        const limit = Math.sqrt(Math.max(0, 0.561 ** 2 - (x * width) ** 2));
+        if (radius < limit)
+          y +=
+            (armWeight *
+              saturate((0.784 - z) * 45) *
+              saturate((z - 0.622) * 17) *
+              (limit - radius)) /
+            depth;
+      }
+      data[p] = x * side * width;
+      data[p + 1] = z;
+      data[p + 2] = side * (-0.821 - y * depth);
+    }
+    for (let j = 0, p = 0; j < bind.length; j += 11, p += 12) {
+      let a = bind[j],
+        b = bind[j + 1],
+        d = bind[j + 2],
+        X = 0,
+        Y = 0,
+        Z = 0,
+        weight = 0,
+        arm = 0;
+      if (bind[j + 4] >= 1 && b < -0.068) {
+        if (
+          Math.abs(d - 1.687) < 0.014 &&
+          Math.abs(Math.abs(a) - 0.034) < 0.023
+        )
+          d += (1.6865 - d) * blink * 0.95;
+        if (d < 1.619 && d > 1.5 && Math.abs(a) < 0.059) {
+          const part =
+            saturate((1.62 - d) * 130) *
+            saturate((0.057 - Math.abs(a)) * 38) *
+            saturate((d - 1.5) * 16);
+          d -= mouth * part;
+          b += mouth * 0.18 * part;
+        }
+      }
+      for (let i = j + 5; i < j + 11 && bind[i + 1]; i += 2) {
+        let id = bind[i],
+          k = 12 * id,
+          s = bind[i + 1];
+        X +=
+          (bones[k] * a + bones[k + 1] * b + bones[k + 2] * d + bones[k + 3]) *
+          s;
+        Y +=
+          (bones[k + 4] * a +
+            bones[k + 5] * b +
+            bones[k + 6] * d +
+            bones[k + 7]) *
+          s;
+        Z +=
+          (bones[k + 8] * a +
+            bones[k + 9] * b +
+            bones[k + 10] * d +
+            bones[k + 11]) *
+          s;
+        if (id >= 5 && id < 34) weight += s;
+        if (president ? id >= 55 && id < 72 : id >= 36 && id < 53) arm += s;
+      }
+      if (president && bind[j + 4] < 1 && Y < 0)
+        Y -=
+          0.032 *
+          saturate((Z - 0.68) * 4) *
+          saturate((1.16 - Z) * 6) *
+          saturate((0.23 - Math.abs(X)) * 16);
+      put(p, X, Y, Z, weight, arm);
+      data[p + 3] = data[p + 4] = data[p + 5] = 0;
+    }
+    for (let p = 0; p < details.data.length; p += 12) {
+      const g = details.data,
+        k = 60;
+      const jawDrop = g[p + 8] === 1 && g[p + 2] < 1.65 ? mouth * 0.73 : 0;
+      const pos = pivot(5, g[p], g[p + 1], g[p + 2] - jawDrop);
+      put(p + offset, ...pos, 1, 0);
+      for (let j = 0; j < 3; j++) {
+        let i = k + [0, 8, 4][j];
+        data[p + offset + 3 + j] =
+          (bones[i] * g[p + 3] +
+            bones[i + 1] * g[p + 4] +
+            bones[i + 2] * g[p + 5]) *
+          [side, 1, -side][j];
+      }
+    }
+    for (let j = 0; j < tri.length; j += 3) {
+      let a = tri[j] * 12,
+        b = tri[j + 1] * 12,
+        c = tri[j + 2] * 12;
+      const x = data[b] - data[a],
+        y = data[b + 1] - data[a + 1],
+        z = data[b + 2] - data[a + 2],
+        u = data[c] - data[a],
+        v = data[c + 1] - data[a + 1],
+        w = data[c + 2] - data[a + 2];
+      let dx = y * w - z * v,
+        dy = z * u - x * w,
+        dz = x * v - y * u;
+      for (let p = j; p < j + 3; p++) {
+        let q = tri[p] * 12;
+        data[q + 3] += dx;
+        data[q + 4] += dy;
+        data[q + 5] += dz;
+      }
+    }
+    for (let i = 3; i < offset; i += 12) {
+      const m =
+        1 /
+        (Math.sqrt(
+          data[i] * data[i] +
+            data[i + 1] * data[i + 1] +
+            data[i + 2] * data[i + 2],
+        ) || 1);
+      data[i] *= m;
+      data[i + 1] *= m;
+      data[i + 2] *= m;
+    }
+  }
+  return { indices, data, animate };
+}
+function officeClothes(rig) {
+  const from = (data, n) => {
+    const cv = document.createElement("canvas");
+    cv.width = cv.height = n;
+    let c = cv.getContext("2d");
+    c.putImageData(new ImageData(data, n, n), 0, 0);
+    return cv;
+  };
+  let polo = new Uint8ClampedArray(rig.polo.tex);
+  for (let p = 0; p < polo.length; p += 4) {
+    let r = polo[p],
+      g = polo[p + 1];
+    if (r > g * 1.71 && g < 110) {
+      let fold = 9 + (r - 70) * 0.29;
+      polo[p] = fold;
+      polo[p + 1] = fold + 1;
+      polo[p + 2] = fold + 4;
+    }
+  }
+  const black = from(polo, 1024),
+    c = black.getContext("2d");
+  c.fillStyle = "#17191d";
+  c.beginPath();
+  c.moveTo(450, 510);
+  c.lineTo(477, 495);
+  c.lineTo(512, 556);
+  c.lineTo(548, 495);
+  c.lineTo(577, 510);
+  c.lineTo(553, 554);
+  c.lineTo(520, 544);
+  c.lineTo(519, 600);
+  c.lineTo(505, 600);
+  c.lineTo(505, 544);
+  c.lineTo(470, 554);
+  c.fill();
+  c.strokeStyle = "#3e4043";
+  c.lineWidth = 1.5;
+  c.stroke();
+  for (let k = 0; k < 2; k++) {
+    c.fillStyle = "#414045";
+    c.beginPath();
+    c.arc(512, 555 + k * 25, 3, 0, 7);
+    c.fill();
+  }
+  c.fillStyle = "#efe9d9";
+  c.beginPath();
+  c.moveTo(551, 575);
+  c.lineTo(579, 575);
+  c.quadraticCurveTo(579, 605, 565, 612);
+  c.quadraticCurveTo(551, 606, 551, 575);
+  c.fill();
+  c.strokeStyle = "#ff8330";
+  c.stroke();
+  c.fillStyle = "#0e2337";
+  c.font = "bold 6px Arial";
+  c.fillText("SWIEQI", 553, 584);
+  c.fillText("UNITED", 554, 591);
+  const blue = new Uint8ClampedArray(rig.matt.tex);
+  for (let p = 0; p < blue.length; p += 4)
+    if (blue[p] < 80 && blue[p + 1] < 80) {
+      blue[p] *= 0.8;
+      blue[p + 2] *= 1.36;
+    }
+  return {
+    black,
+    blue: from(blue, 1024),
+    face: from(rig.matt.head, Math.sqrt(rig.matt.head.length / 4)),
+  };
+}
+
+;
+// One shared perspective scene, with a WebGL 2 depth pass for the key light.
+// The world, rigs and camera are also consumable by the CPU renderer below.
+function officeGPU(canvas, meshes, textures) {
+  const gl = canvas.getContext("webgl2", {
+    alpha: false,
+    antialias: Look.q > 0,
+    depth: true,
+    powerPreference: "low-power",
+  });
+  if (!gl) return null;
+  const trash = [];
+  function own(resource, free) {
+    trash.push(() => gl[free](resource));
+    return resource;
+  }
+  function build(vert, frag) {
+    const prog = own(gl.createProgram(), "deleteProgram");
+    for (let [src, type] of [
+      [vert, gl.VERTEX_SHADER],
+      [frag, gl.FRAGMENT_SHADER],
+    ]) {
+      let shader = gl.createShader(type);
+      gl.shaderSource(shader, "#version 300 es\n" + src);
+      gl.compileShader(shader);
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS))
+        throw Error(gl.getShaderInfoLog(shader));
+      gl.attachShader(prog, shader);
+      gl.deleteShader(shader);
+    }
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS))
+      throw Error(gl.getProgramInfoLog(prog));
+    return prog;
+  }
+  const depth = build(
+    "layout(location=0) in vec3 p;uniform mat4 light; void main(){gl_Position=light*vec4(p,1.);}",
+    "precision mediump float;void main(){}",
+  );
+  const main = build(
+    `
+ layout(location=0) in vec3 pos;
+ layout(location=1) in vec3 normal;
+ layout(location=2) in vec3 tex;
+ layout(location=3) in vec3 color;
+ uniform mat4 projection,light;
+ out vec3 P,N,tint,S;
+ out vec2 uv;
+ flat out int kind;
+ void main(){
+  P=pos;N=normal;tint=color;uv=tex.xy;kind=int(tex.z+.5);
+  S=(light*vec4(pos,1.)).xyz*.5+.5;
+  gl_Position=projection*vec4(pos,1.);
+ }`,
+    `
+ precision highp float;
+ precision highp sampler2DShadow;
+ uniform sampler2D justin,polo,matt,suit,art;
+ uniform sampler2DShadow occluders;
+ uniform vec3 eye,key;
+ uniform vec2 viewport;
+ uniform int quality;
+ in vec3 P,N,tint,S;
+ in vec2 uv;
+ flat in int kind;
+ out vec4 pixel;
+ float hash(vec2 v){
+   vec3 p=fract(vec3(v.xyx)*vec3(.1031,.1030,.0973));
+   p+=dot(p,p.yzx+33.33);
+   return fract((p.x+p.y)*p.z);
+ }
+ float visibility(float cosine){
+   if(quality==0 || S.x<=0.||S.x>=1.||S.y<=0.||S.y>=1.)return 1.;
+   vec3 p=S-vec3(0.,0.,.00039+.00052*(1.-cosine));
+   vec2 stepSize=vec2(.00138,.00138);
+   float v=0.;
+   for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)v+=texture(occluders,p+vec3(vec2(float(i),float(j))*stepSize,0.));
+   return v/9.;
+ }
+ vec3 surface(){
+   if(kind==1)return texture(justin,uv).rgb;
+   if(kind==2)return texture(polo,uv).rgb;
+   if(kind==3)return texture(matt,uv).rgb;
+   if(kind==4)return texture(suit,uv).rgb;
+   if(kind==5||kind==11)return texture(art,uv).rgb;
+   if(kind==6||kind==10){
+     vec2 q=vec2(P.x+.7*P.z,.86*P.z+P.y*1.91);
+     if(kind==10){
+       vec2 v=vec2(P.x*.54+floor(P.z*6.)*.33,P.z*6.);
+       q=vec2(v.x,v.y*.36);
+       if(min(fract(v.x)*8.,fract(v.y))<.018)return tint*.54;
+     }
+     float grain=textureLod(art,vec2(.002,.502)+fract(q)*.246,0.).r;
+     return tint*(.24+grain*1.04);
+   }
+   return tint;
+ }
+ void main(){
+   vec3 V=normalize(eye-P),n=normalize(N);
+   if(dot(n,V)<0.)n=-n;
+   vec3 albedo=surface();
+   vec3 L=normalize(key-P),D=normalize(vec3(1.29,1.3,-1.58)-P);
+   float cosine=max(dot(n,L),0.);
+   float vis=visibility(cosine);
+   float shadow= .083+.917*vis;
+   float occlusion= .75+.25*smoothstep(0.,.23,P.y);
+   occlusion*=.83+.17*smoothstep(0.,.28,min(2.47-abs(P.x),2.23-abs(P.z)));
+   float desk=length(P.xz);
+   if(P.y<.69)occlusion*=.57+.43*smoothstep(.16,.84,desk);
+   if(P.y<.08){
+     occlusion*=.55+.45*smoothstep(.12,.54,length(vec2(P.x,abs(P.z)-.821)));
+     occlusion*=.62+.38*smoothstep(.3,.45,desk);
+   }
+   if(abs(P.y-.756)<.002){
+     occlusion*=.38+.62*smoothstep(.035,.093,length(P.xz-vec2(.325,.079)));
+     occlusion*=.57+.43*smoothstep(.01,.064,length(max(abs(P.xz-vec2(.215,-.297))-vec2(.143,.021),0.)));
+     occlusion*=.64+.36*smoothstep(.104,.173,max(abs(P.x),abs(P.z-.06)*.8));
+   }
+   float diffuse=cosine*shadow;
+   bool skin=kind==1||kind==3;
+   if(skin)diffuse=(.18+.82*cosine)*(.5+.5*vis);
+   vec3 lamp=vec3(.823,1.22,-1.91)-P;
+   float tungsten=.2*max(.1,dot(n,normalize(lamp)))/(.08+dot(lamp,lamp));
+   float daylight=1.07;
+   if(kind==0||kind==6||kind==10){
+    float band=P.y+P.x*.45+P.z*.22;
+    daylight+=.24*smoothstep(.075,.084,abs(fract(band*6.1)-.5))*smoothstep(-1.2,.3,P.x);
+   }
+   vec3 lights=vec3(.318,.345,.386)+vec3(.105,.12,.145)*n.y+
+       vec3(1.018,.928,.821)*diffuse*daylight+
+       vec3(.99,.49,.16)*tungsten+
+       vec3(.24,.15,.1)*max(0.,dot(n,D));
+   if(skin)lights+=vec3(.02,.012,.012);
+   vec3 rgb=albedo*albedo*max(lights,.02)*occlusion;
+   float gloss=kind==7?.55:kind==6?.078:skin?.038:kind==9?.015:.022;
+   float f=pow(1.-max(dot(n,V),0.),3.);
+   vec3 H=normalize(L+V);
+   rgb+=vec3(.94,.88,.75)*gloss*pow(max(dot(n,H),0.),kind==7?54.:31.)*shadow;
+   rgb+=vec3(.91,.56,.29)*f*max(0.,dot(n,D))*(kind==7?.67:skin?.102:.044);
+   if(kind==7){
+     float r=reflect(-V,n).y;
+     rgb+=albedo*(.1+.36*pow(abs(r),6.)+.35*smoothstep(.67,.99,sin(12.*r)));
+   }
+   if(kind==8)rgb=albedo*vec3(1.65,1.155,.87);
+   if(kind==0||kind==6||kind==10){
+     if(P.z< -1.51&&P.y>.84){
+       float shelfDistance=abs(P.x)-1.17;
+       float alcove=clamp((-P.z-1.754)*1.68,0.,.6);
+       rgb*=1.-alcove*smoothstep(-.13,.05,shelfDistance);
+       rgb+=vec3(.097,.049,.012)*exp(-6.*length(lamp));
+     }
+     rgb*=.976+.048*hash(floor((P.xy+P.zy)*530.));
+   }
+   if(kind==11)rgb=albedo*vec3(1.18,1.31,1.46)+.19;
+   if(kind==9)rgb+=.003*hash(floor(P.xy*640.));
+   if(kind==2||kind==4)rgb*=.95+.098*hash(floor(uv*1200.));
+   vec2 screen=gl_FragCoord.xy/viewport-.5;
+   float vignette=1.-.53*dot(screen,screen);
+   vec3 display=sqrt(max(rgb,0.))*vignette;
+   display= (display-.41)*1.052+.41;
+   display+=.013*(hash(gl_FragCoord.xy)-.5);
+   pixel=vec4(display,1.);
+ }`,
+  );
+  const loc = (p, name) => gl.getUniformLocation(p, name);
+  const size = [512, 768, 1024, 1536][Look.q],
+    key = [-3.25, 3.76, 1.94],
+    light = OfficeMath.view(key, [0, 0.87, 0], 0, 1, 0, 2.55);
+  const blocker = own(gl.createTexture(), "deleteTexture");
+  gl.activeTexture(gl.TEXTURE5);
+  gl.bindTexture(gl.TEXTURE_2D, blocker);
+  gl.texImage2D(
+    gl.TEXTURE_2D,
+    0,
+    gl.DEPTH_COMPONENT24,
+    size,
+    size,
+    0,
+    gl.DEPTH_COMPONENT,
+    gl.UNSIGNED_INT,
+    null,
+  );
+  const param = (k, v) => gl.texParameteri(gl.TEXTURE_2D, k, v);
+  param(gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
+  param(gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
+  param(gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  param(gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  param(gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  param(gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const fbo = own(gl.createFramebuffer(), "deleteFramebuffer");
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+  gl.framebufferTexture2D(
+    gl.FRAMEBUFFER,
+    gl.DEPTH_ATTACHMENT,
+    gl.TEXTURE_2D,
+    blocker,
+    0,
+  );
+  gl.drawBuffers([gl.NONE]);
+  gl.readBuffer(gl.NONE);
+  if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
+    throw Error("Office depth target unavailable");
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.useProgram(main);
+  const upload = textures.map((pic, i) => {
+    const tex = own(gl.createTexture(), "deleteTexture");
+    gl.activeTexture(gl.TEXTURE0 + i);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    param(gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    param(gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    param(gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    param(gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.uniform1i(loc(main, ["justin", "polo", "matt", "suit", "art"][i]), i);
+    function write(source) {
+      gl.activeTexture(gl.TEXTURE0 + i);
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(
+        gl.TEXTURE_2D,
+        0,
+        gl.RGBA,
+        gl.RGBA,
+        gl.UNSIGNED_BYTE,
+        source,
+      );
+      gl.generateMipmap(gl.TEXTURE_2D);
+    }
+    write(pic);
+    return write;
+  });
+  gl.uniform1i(loc(main, "occluders"), 5);
+  gl.uniform3fv(loc(main, "key"), key);
+  gl.uniformMatrix4fv(loc(main, "light"), false, light);
+  gl.useProgram(depth);
+  gl.uniformMatrix4fv(loc(depth, "light"), false, light);
+  const batches = meshes.map((m, i) => {
+    let vao = own(gl.createVertexArray(), "deleteVertexArray");
+    gl.bindVertexArray(vao);
+    let vb = own(gl.createBuffer(), "deleteBuffer");
+    gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+    gl.bufferData(
+      gl.ARRAY_BUFFER,
+      m.data,
+      i ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW,
+    );
+    for (let j = 0; j < 4; j++) {
+      gl.vertexAttribPointer(j, 3, gl.FLOAT, false, 48, 12 * j);
+      gl.enableVertexAttribArray(j);
+    }
+    gl.bindBuffer(
+      gl.ELEMENT_ARRAY_BUFFER,
+      own(gl.createBuffer(), "deleteBuffer"),
+    );
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.indices, gl.STATIC_DRAW);
+    return { m, vao, vb };
+  });
+  gl.enable(gl.DEPTH_TEST);
+  gl.depthFunc(gl.LEQUAL);
+  function draw(lightPass = false) {
+    for (let b of batches) {
+      // The architectural shell receives daylight, but must not eclipse
+      // the area light from outside the edge of the orthographic frustum.
+      const first = lightPass ? b.m.startOfCasters || 0 : 0;
+      gl.bindVertexArray(b.vao);
+      gl.drawElements(
+        gl.TRIANGLES,
+        b.m.indices.length - first,
+        gl.UNSIGNED_INT,
+        first * 4,
+      );
+    }
+  }
+  const vp = loc(main, "projection"),
+    pos = loc(main, "eye"),
+    res = loc(main, "viewport"),
+    q = loc(main, "quality");
+  // Keep just one GPU frame in flight. A stalled driver must never block input
+  // by accumulating expensive submissions from camera drag events.
+  let fence = null,
+    submitted = 0;
+  function backlog() {
+    if (!fence) return 0;
+    if (gl.clientWaitSync(fence, 0, 0) === gl.TIMEOUT_EXPIRED)
+      return Math.max(1, performance.now() - submitted);
+    gl.deleteSync(fence);
+    fence = null;
+    return 0;
+  }
+  function render(camera) {
+    for (let b of batches.slice(1)) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, b.vb);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, b.m.data);
+    }
+    if (Look.cfg.shadows && Look.q > 0) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+      gl.viewport(0, 0, size, size);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      gl.useProgram(depth);
+      gl.enable(gl.POLYGON_OFFSET_FILL);
+      gl.polygonOffset(1.35, 2);
+      draw(true);
+      gl.disable(gl.POLYGON_OFFSET_FILL);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    }
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.clearColor(0.095, 0.103, 0.12, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.useProgram(main);
+    gl.uniformMatrix4fv(vp, false, camera.matrix);
+    gl.uniform3fv(pos, camera.eye);
+    gl.uniform2f(res, canvas.width, canvas.height);
+    gl.uniform1i(q, Look.cfg.shadows ? Look.q : 0);
+    draw();
+    fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    submitted = performance.now();
+    gl.flush();
+  }
+  return {
+    render,
+    upload,
+    backlog,
+    destroy() {
+      if (fence) gl.deleteSync(fence);
+      gl.bindVertexArray(null);
+      gl.useProgram(null);
+      for (let free of trash) free();
+    },
+  };
+}
+
+// The pitch also supports browsers without WebGL. Keep the same vertices,
+// cameras and UVs on those devices, using reciprocal depth for both the
+// visibility buffer and perspective-correct interpolation.
+function officeCPU(canvas, meshes, textures) {
+  const context = canvas.getContext("2d", { alpha: false });
+  let frame, depth, background, baseDepth, last;
+  const maps = [];
+  const upload = textures.map((img, i) => {
+    function write(source) {
+      const tmp = document.createElement("canvas");
+      tmp.width = source.width;
+      tmp.height = source.height;
+      const c = tmp.getContext("2d");
+      c.drawImage(source, 0, 0);
+      maps[i] = {
+        rgba: c.getImageData(0, 0, tmp.width, tmp.height).data,
+        w: tmp.width,
+        h: tmp.height,
+      };
+      last = null;
+    }
+    write(img);
+    return write;
+  });
+  let w, h, pixels;
+  const near = 0.042;
+  // Screen-space half planes outside the triangle are rejected before sampling.
+  function fill(a, b, c, kind, r, g, blue) {
+    let ax = a[0],
+      ay = a[1],
+      bx = b[0],
+      by = b[1],
+      cx = c[0],
+      cy = c[1];
+    let minX = Math.max(0, Math.ceil(Math.min(ax, bx, cx))),
+      maxX = Math.min(w - 1, Math.floor(Math.max(ax, bx, cx)));
+    let minY = Math.max(0, Math.ceil(Math.min(ay, by, cy))),
+      maxY = Math.min(h - 1, Math.floor(Math.max(ay, by, cy)));
+    if (minX > maxX || minY > maxY) return;
+    const area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+    if (Math.abs(area) < 0.00001) return;
+    let d1 = (by - cy) / area,
+      d2 = (cy - ay) / area,
+      e1 = (cx - bx) / area,
+      e2 = (ax - cx) / area;
+    let line1 = (minX - cx) * d1 + (minY - cy) * e1,
+      line2 = (minX - cx) * d2 + (minY - cy) * e2;
+    const map = kind === 11 ? maps[4] : kind <= 5 ? maps[kind - 1] : null;
+    if (kind === 8) {
+      r *= 1.45;
+      g *= 1.34;
+      blue *= 1.2;
+    }
+    if (kind === 7) {
+      r += 26;
+      g += 24;
+      blue += 18;
+    }
+    for (let y = minY; y <= maxY; y++, line1 += e1, line2 += e2) {
+      let u = line1,
+        v = line2;
+      for (
+        let x = minX, i = y * w + minX;
+        x <= maxX;
+        x++, i++, u += d1, v += d2
+      ) {
+        let t = 1 - u - v;
+        if (u < -0.00001 || v < -0.00001 || t < -0.00001) continue;
+        const z = u * a[2] + v * b[2] + t * c[2];
+        if (z <= depth[i]) continue;
+        depth[i] = z;
+        const p = i * 4,
+          bright = kind === 11 ? 1.2 : u * a[5] + v * b[5] + t * c[5];
+        if (map) {
+          const U = (u * a[3] + v * b[3] + t * c[3]) / z,
+            V = (u * a[4] + v * b[4] + t * c[4]) / z;
+          const k =
+            4 *
+            (Math.min(map.w - 1, Math.max(0, (U * map.w) | 0)) +
+              map.w * Math.min(map.h - 1, Math.max(0, (V * map.h) | 0)));
+          pixels[p] = map.rgba[k] * bright;
+          pixels[p + 1] = map.rgba[k + 1] * bright;
+          pixels[p + 2] = map.rgba[k + 2] * bright;
+        } else {
+          pixels[p] = r * bright;
+          pixels[p + 1] = g * bright;
+          pixels[p + 2] = blue * bright;
+        }
+      }
+    }
+  }
+  function project(point) {
+    const q = 1 / point[2];
+    point[0] = (1 + point[0] * q) * w * 0.5 - 0.5;
+    point[1] = (1 - point[1] * q) * h * 0.5 - 0.5;
+    point[2] = q;
+    point[3] *= q;
+    point[4] *= q;
+    return point;
+  }
+  // Clip walls, floor and close props in homogeneous space before dividing by W.
+  function clipped(a, b, c, s, r, g, blue) {
+    const out = [];
+    let prev = c;
+    for (let next of [a, b, c]) {
+      if (prev[2] < near !== next[2] < near) {
+        const f = (near - prev[2]) / (next[2] - prev[2]);
+        out.push(project(OfficeMath.mix(prev, next, f)));
+      }
+      if (next[2] >= near) out.push(project(next.slice()));
+      prev = next;
+    }
+    for (let i = 2; i < out.length; i++)
+      fill(out[0], out[i - 1], out[i], s, r, g, blue);
+  }
+  const batches = meshes.map(({ data, indices }) => {
+    const raw = Array.from(
+      { length: data.length / 12 },
+      () => new Float32Array(6),
+    );
+    const screen = raw.map((v) => v.slice());
+    return function draw(camera) {
+      const m = camera.matrix;
+      for (let i = 0, p = 0; p < data.length; i++, p += 12) {
+        const x = data[p],
+          y = data[p + 1],
+          z = data[p + 2],
+          v = raw[i];
+        v[0] = m[0] * x + m[4] * y + m[8] * z + m[12];
+        v[1] = m[1] * x + m[5] * y + m[9] * z + m[13];
+        v[2] = m[3] * x + m[7] * y + m[11] * z + m[15];
+        v[3] = data[p + 6];
+        v[4] = data[p + 7];
+        const nx = data[p + 3],
+          ny = data[p + 4],
+          nz = data[p + 5];
+        const sign =
+          nx * (camera.eye[0] - x) +
+            ny * (camera.eye[1] - y) +
+            nz * (camera.eye[2] - z) >
+          0
+            ? 1
+            : -1;
+        v[5] =
+          (0.716 +
+            0.47 * Math.max(0, sign * (-0.71 * nx + 0.56 * ny + 0.41 * nz)) +
+            0.068 * ny * sign) *
+          (y < 0.5 ? 0.78 : 1);
+        if (v[2] >= near) {
+          screen[i].set(v);
+          project(screen[i]);
+        }
+      }
+      for (let i = 0; i < indices.length; i += 3) {
+        let a = indices[i],
+          b = indices[i + 1],
+          c = indices[i + 2],
+          p = a * 12;
+        if (raw[a][2] < near && raw[b][2] < near && raw[c][2] < near) continue;
+        const s = data[p + 8],
+          r = 255 * data[p + 9],
+          g = 255 * data[p + 10],
+          blue = 255 * data[p + 11];
+        if (raw[a][2] < near || raw[b][2] < near || raw[c][2] < near)
+          clipped(raw[a], raw[b], raw[c], s, r, g, blue);
+        else fill(screen[a], screen[b], screen[c], s, r, g, blue);
+      }
+    };
+  });
+  function render(camera) {
+    if (w !== canvas.width || h !== canvas.height) {
+      w = canvas.width;
+      h = canvas.height;
+      frame = context.createImageData(w, h);
+      pixels = frame.data;
+      depth = new Float32Array(w * h);
+      baseDepth = depth.slice();
+      background = pixels.slice();
+      last = null;
+    }
+    if (last && last.every((v, i) => v === camera.matrix[i])) {
+      depth.set(baseDepth);
+      pixels.set(background);
+    } else {
+      depth.fill(0);
+      pixels.fill(255);
+      batches[0](camera);
+      baseDepth.set(depth);
+      background.set(pixels);
+      last = camera.matrix;
+    }
+    for (let i = 1; i < batches.length; i++) batches[i](camera);
+    context.putImageData(frame, 0, 0);
+  }
+  return {
+    render,
+    upload,
+    destroy() {
+      maps.length = 0;
+      batches.length = 0;
+      frame = pixels = depth = baseDepth = background = null;
+    },
+  };
+}
+
+;
+// The match can stay paused. A separate animation clock drives only the hearing.
+const Hearing = (() => {
+  let images = null,
+    session = null;
+  const { view, mix } = OfficeMath;
+  function preload() {
+    if (images) return images;
+    function load(src) {
+      const img = new Image();
+      img.src = src;
+      return img;
+    }
+    return (images = {
+      justin: load("cast/president.webp"),
+      ground: load("ground0.jpg"),
+      window: load("ground1.jpg"),
+    });
+  }
+  function stop() {
+    session?.dispose();
+    session = null;
+  }
+  function begin(match, caught) {
+    stop();
+    const pictures = preload(),
+      rig = Cast.officeRig(),
+      shirts = officeClothes(rig);
+    const justin = officeCharacter(rig, true),
+      matt = officeCharacter(rig, false),
+      world = makeOffice();
+    const set = $("office"),
+      meeting = $("meeting");
+    const card = officeCard(),
+      meshes = [world, justin, matt, card];
+    const textures = [
+      pictures.justin.naturalWidth ? pictures.justin : shirts.face,
+      shirts.black,
+      shirts.face,
+      shirts.blue,
+      officePrints(match, pictures),
+    ];
+    const listeners = new AbortController(),
+      on = (target, type, fn) =>
+        target.addEventListener(type, fn, { signal: listeners.signal });
+    let cv = document.createElement("canvas"),
+      renderer = null;
+    function attach() {
+      cv.id = "hearingCanvas";
+      cv.setAttribute(
+        "aria-label",
+        "Justin’s 3D office. Drag or use arrow keys to look around. Select the report to read it.",
+      );
+      cv.tabIndex = 0;
+      set.prepend(cv);
+    }
+    function fallback() {
+      cv.remove();
+      cv = document.createElement("canvas");
+      attach();
+      renderer = officeCPU(cv, meshes, textures);
+      cv.dataset.backend = "software";
+    }
+    try {
+      attach();
+      renderer = officeGPU(cv, meshes, textures);
+      if (renderer) cv.dataset.backend = "webgl";
+      else fallback();
+    } catch {
+      fallback();
+    }
+    const test = typeof capture !== "undefined" ? capture : null;
+    let stage = 0,
+      cheeky = false,
+      elapsed = 0,
+      entered = 0,
+      duration = 5,
+      playing = true;
+    let mode = "speaker",
+      from = null,
+      camera = null,
+      cut = 0,
+      angle = 0,
+      height = 1.46,
+      radius = 1.85,
+      zoom = 1;
+    let width,
+      heightPx,
+      aspect,
+      portrait,
+      compact,
+      scale = 1,
+      last = 0,
+      ticket = 0,
+      samples = 0,
+      spent = 0;
+    const pointers = new Map();
+    let frozen = false;
+    let transition = 0.49,
+      sliding = null,
+      cardHidden = false;
+    function resize() {
+      const w = set.clientWidth,
+        h = set.clientHeight;
+      if (!w || !h) return;
+      portrait = w < h;
+      compact = !portrait && h < 530;
+      width = compact ? w - meeting.offsetWidth : w;
+      heightPx = portrait ? h - meeting.offsetHeight : h;
+      heightPx = Math.max(155, heightPx);
+      aspect = width / heightPx;
+      cv.style.width = width + "px";
+      cv.style.height = heightPx + "px";
+      const maxArea =
+        (cv.dataset.backend === "software"
+          ? 390000
+          : [600000, 975000, 2090000, 2900000][Look.q]) * scale;
+      const d = Math.min(
+        devicePixelRatio || 1,
+        1.65,
+        Math.sqrt(maxArea / (width * heightPx)),
+      );
+      let W = Math.round(width * d),
+        H = Math.round(heightPx * d);
+      if (cv.width !== W || cv.height !== H) {
+        cv.width = W;
+        cv.height = H;
+      }
+    }
+    function preset() {
+      const tight = portrait || compact;
+      let viewMode =
+        mode === "speaker" ? (stage === 1 ? "matt" : "justin") : mode;
+      const shift =
+        portrait && heightPx < 423 ? -0.233 : tight ? -0.125 : 0.128;
+      if (viewMode === "file")
+        return {
+          eye: [0.004, 1.242, 0.135],
+          focus: [0.004, 0.775, 0.065],
+          fov: Math.max(tight ? 56 : 51, 41 / aspect),
+          shift: tight ? -0.119 : 0,
+        };
+      if (viewMode === "room" || viewMode === "orbit") {
+        let orbit = viewMode === "orbit";
+        let a = orbit ? angle : portrait ? -1.108 : -1.32;
+        let r = orbit ? radius : portrait ? 2.02 : 1.99;
+        // Rise above the seat backs at the two ends of the orbit.
+        const lift = Math.max(0, 1 - Math.abs(Math.sin(a)) * 1.75);
+        const h = orbit
+          ? Math.max(height, 1.19 + lift * 1.14)
+          : portrait
+            ? 1.83
+            : 1.49;
+        if (orbit && Math.cos(a) < 0) r = Math.min(r, -1.602 / Math.cos(a));
+        return {
+          eye: [r * Math.sin(a), h, r * Math.cos(a)],
+          focus: [0, 1.023, 0],
+          fov:
+            Math.min(
+              92,
+              Math.max(
+                37,
+                (2 * Math.atan(1.42 / (r * aspect)) * 180) / Math.PI,
+              ),
+            ) * zoom,
+          shift: tight ? 0.02 : 0.148,
+        };
+      }
+      const m = viewMode === "matt",
+        d = m ? -1 : 1;
+      const move = Look.cfg.cinema
+        ? 0.049 *
+          Math.sin(Math.min(1, (elapsed - entered) * 0.44) * Math.PI * 0.5)
+        : 0;
+      const lateral = portrait ? -0.421 : compact ? -0.467 : -0.444;
+      const sway =
+        cv.dataset.backend === "webgl" && Look.cfg.cinema
+          ? 0.006 * Math.sin(elapsed * 0.78)
+          : 0;
+      return {
+        eye: [lateral + sway, 1.356 + sway, d * (1.24 - move)],
+        focus: [m ? -0.018 : 0.015, 1.103, -0.74 * d],
+        fov:
+          (tight ? Math.max(31, 22 / aspect) : 33.4) *
+          (stage === 2 ? 0.939 : 1) *
+          zoom,
+        shift: stage === 2 ? shift - 0.044 : shift,
+      };
+    }
+    function position() {
+      let chosen = preset(),
+        w = Math.min(1, (elapsed - cut) / transition);
+      if (from && w < 1) {
+        w = w * w * (3 - 2 * w);
+        let a = from.eye,
+          b = chosen.eye;
+        let az = Math.atan2(a[0], a[2]),
+          diff = Math.atan2(b[0], b[2]) - az;
+        let v = az + Math.atan2(Math.sin(diff), Math.cos(diff)) * w;
+        let r = Math.hypot(a[0], a[2]) * (1 - w) + Math.hypot(b[0], b[2]) * w;
+        chosen = {
+          eye: [
+            r * Math.sin(v),
+            a[1] * (1 - w) +
+              b[1] * w +
+              (transition > 1 ? 0.12 : 0.42) * Math.sin(w * Math.PI),
+            r * Math.cos(v),
+          ],
+          focus: mix(from.focus, chosen.focus, w),
+          fov: from.fov * (1 - w) + chosen.fov * w,
+          shift: from.shift * (1 - w) + chosen.shift * w,
+        };
+      }
+      chosen.matrix = view(
+        chosen.eye,
+        chosen.focus,
+        chosen.fov,
+        aspect,
+        chosen.shift,
+      );
+      if (mode === "file" && portrait)
+        for (let i = 0; i < 16; i += 4)
+          chosen.matrix[i] += 0.125 * chosen.matrix[i + 3];
+      if (mode === "file" && !portrait && !compact) {
+        for (let i = 0; i < 16; i += 4)
+          chosen.matrix[i] -= 0.24 * chosen.matrix[i + 3];
+      }
+      return chosen;
+    }
+    function render() {
+      if (!width || !playing || (test && !frozen)) return;
+      // If WebGL is emulated, use the lighter triangle renderer for this
+      // meeting. Switching preserves the camera and the exact dialogue beat.
+      let wait = renderer.backlog?.() || 0;
+      if (wait > 440 && !test) {
+        renderer.destroy();
+        fallback();
+        installInput();
+        resize();
+      } else if (wait) return;
+      if (sliding !== null) {
+        const amount = Math.min(1, (elapsed - sliding) / 0.69);
+        card.slide(amount);
+        if (amount === 1) {
+          sliding = null;
+          if (!stage) {
+            const line = caught();
+            entered = elapsed;
+            duration = line.split(" ").length / 2.8;
+            change("speaker", true);
+          }
+        }
+      }
+      let beat = elapsed - entered;
+      justin.animate(elapsed, beat, stage, cheeky, duration - beat);
+      matt.animate(elapsed, beat, stage, cheeky, duration - beat);
+      camera = position();
+      renderer.render(camera);
+    }
+    function frame(now) {
+      if (!playing) return;
+      if (last && now - last < 15) {
+        ticket = requestAnimationFrame(frame);
+        return;
+      }
+      const dt = last ? Math.min((now - last) * 0.001, 0.1) : 0;
+      elapsed += dt;
+      last = now;
+      if (!document.hidden) {
+        if (!test && Look.cfg.autoScale && dt > 0) {
+          samples++;
+          spent += dt;
+          if (samples === 12) {
+            let newScale =
+              spent > 0.53
+                ? Math.max(0.37, scale * 0.73)
+                : spent < 0.256
+                  ? Math.min(1, scale + 0.09)
+                  : scale;
+            if (scale !== newScale) {
+              scale = newScale;
+              resize();
+            }
+            samples = spent = 0;
+          }
+        }
+        render();
+      }
+      ticket = requestAnimationFrame(frame);
+    }
+    function change(view, instant = false) {
+      cut = elapsed;
+      transition = 0.49;
+      from =
+        instant ||
+        test ||
+        !Look.cfg.cinema ||
+        view === "file" ||
+        mode === "file"
+          ? null
+          : camera;
+      mode = view;
+      zoom = 1;
+      const file = mode === "file";
+      $("hideCard").hidden = !file || stage > 0 || cardHidden;
+      $("fileView").textContent = file ? "Put back" : "Report";
+      $("fileView").setAttribute("aria-pressed", file);
+      $("roomView").textContent =
+        mode === "room" || mode === "orbit" ? "Speaker" : "Wide";
+      $("roomView").setAttribute(
+        "aria-pressed",
+        mode === "room" || mode === "orbit",
+      );
+      set.dataset.view = view;
+      $("officeHint").textContent = file
+        ? "Tap the file to put it back"
+        : "Drag to look around";
+      if (!instant) render();
+    }
+    function page(which, answer, words) {
+      stage = which;
+      cheeky = answer;
+      entered = elapsed;
+      duration = Math.max(2.25, words.split(" ").length / 2.8);
+      resize();
+      change("speaker", true);
+      // Start at the door-side two shot and move in over Matthew’s shoulder.
+      // Any touch, key or choice can interrupt the move immediately.
+      if (!which && Look.cfg.cinema && !test) {
+        mode = "room";
+        from = preset();
+        mode = "speaker";
+        transition = 2.3;
+      }
+    }
+    function rotate(dx, dy) {
+      if (mode !== "orbit") {
+        let eye = (camera || preset()).eye;
+        angle = Math.atan2(eye[0], eye[2]);
+        radius = Math.min(2.02, Math.max(1.64, Math.hypot(eye[0], eye[2])));
+        height = mode === "file" ? 1.87 : Math.max(1.33, eye[1]);
+        change("orbit", true);
+      }
+      angle -= dx;
+      height = clamp(height + dy, 0.97, 2.49);
+      render();
+    }
+    function hideCard() {
+      if (stage || cardHidden || mode !== "file") return;
+      sliding = elapsed;
+      cardHidden = true;
+      $("hideCard").hidden = true;
+    }
+    function key(k) {
+      if (k === "q" || k === "arrowleft") rotate(-0.24, 0);
+      else if (k === "r" || k === "arrowright") rotate(0.24, 0);
+      else if (k === "arrowup") rotate(0, 0.12);
+      else if (k === "arrowdown") rotate(0, -0.12);
+      else if (k === "h" && mode === "file") hideCard();
+      else if (k === "v") $("roomView").click();
+      else if (k === "f") $("fileView").click();
+      else if (k === "escape" || k === "0") change("speaker");
+      else return false;
+      return true;
+    }
+    const span = () => {
+      let [a, b] = pointers.values();
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    };
+    function adjust(factor) {
+      zoom = clamp(zoom * factor, 0.78, 1.23);
+      from = null;
+      render();
+    }
+    function installInput() {
+      on(cv, "pointerdown", (e) => {
+        cv.setPointerCapture(e.pointerId);
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, travel: 0 });
+        if (pointers.size > 1) for (let p of pointers.values()) p.travel = 20;
+      });
+      on(cv, "pointermove", (e) => {
+        let pt = pointers.get(e.pointerId);
+        if (!pt) return;
+        const pinch = pointers.size === 2 ? span() : 0,
+          dx = e.clientX - pt.x,
+          dy = e.clientY - pt.y;
+        pt.x = e.clientX;
+        pt.y = e.clientY;
+        pt.travel += Math.abs(dx) + Math.abs(dy);
+        if (pinch && mode !== "file") adjust(pinch / Math.max(1, span()));
+        else if (pt.travel > 4 && mode !== "file")
+          rotate((dx * 5.3) / width, (dy * 1.85) / heightPx);
+      });
+      on(cv, "pointerup", (e) => {
+        const p = pointers.get(e.pointerId);
+        pointers.delete(e.pointerId);
+        if (!p || p.travel > 5) return;
+        let r = cv.getBoundingClientRect(),
+          u = (e.clientX - r.left) / width,
+          v = (e.clientY - r.top) / heightPx;
+        function projected(x, y, z) {
+          let m = (camera || position()).matrix,
+            d = m[3] * x + m[7] * y + m[11] * z + m[15];
+          return [
+            0.5 + (0.5 * (m[0] * x + m[4] * y + m[8] * z + m[12])) / d,
+            0.5 - (0.5 * (m[1] * x + m[5] * y + m[9] * z + m[13])) / d,
+          ];
+        }
+        const distance = (x, y, z) => {
+          let [a, b] = projected(x, y, z);
+          return Math.hypot((a - u) * aspect, b - v);
+        };
+        if (mode === "file") {
+          if (!stage && !cardHidden && distance(-0.178, 0.7668, -0.079) < 0.11)
+            hideCard();
+          else change("speaker");
+          return;
+        }
+        if (
+          distance(0, 0.77, 0.025) < 0.21 ||
+          distance(-0.19, 0.77, -0.1) < 0.12
+        )
+          change("file");
+        else if (distance(0, 1.2, -0.69) < 0.28) change("justin");
+        else if (distance(0, 1.2, 0.69) < 0.28) change("matt");
+        else change(mode === "speaker" ? "room" : "speaker");
+      });
+      for (let e of ["pointercancel", "lostpointercapture"])
+        on(cv, e, (ev) => pointers.delete(ev.pointerId));
+      on(cv, "wheel", (e) => {
+        e.preventDefault();
+        if (mode !== "file") adjust(Math.exp(e.deltaY * 0.0009));
+      });
+    }
+    on(window, "resize", resize);
+    const observer = new ResizeObserver(() => {
+      resize();
+      render();
+    });
+    observer.observe(meeting);
+    observer.observe(set);
+    on($("hideCard"), "click", hideCard);
+    on($("roomView"), "click", () =>
+      change(mode === "room" || mode === "orbit" ? "speaker" : "room"),
+    );
+    on($("fileView"), "click", () =>
+      change(mode === "file" ? "speaker" : "file"),
+    );
+    if (renderer && cv.dataset.backend === "webgl")
+      on(cv, "webglcontextlost", (e) => {
+        e.preventDefault();
+        if (!playing || cv.dataset.backend !== "webgl") return;
+        fallback();
+        installInput();
+        resize();
+        render();
+      });
+    installInput();
+    for (let [name, img] of Object.entries(pictures)) {
+      if (!img.naturalWidth)
+        on(img, "load", () => {
+          let i = name === "justin" ? 0 : 4;
+          textures[i] = i === 0 ? img : officePrints(match, pictures);
+          renderer.upload[i](textures[i]);
+          render();
+        });
+    }
+    function dispose() {
+      playing = false;
+      listeners.abort();
+      observer.disconnect();
+      cancelAnimationFrame(ticket);
+      renderer.destroy();
+      cv.remove();
+      delete set.dataset.view;
+      // Release dialogue closures and their references to the room on replay.
+      for (const id of ["sorry", "excuse", "officeNext"]) $(id).onclick = null;
+    }
+    session = {
+      page,
+      dispose,
+      key,
+      freeze(t, which) {
+        elapsed = t;
+        entered = 0;
+        frozen = false;
+        if (which === "room" || which === "file") change(which, true);
+        else if (Number.isFinite(+which)) {
+          angle = (Number(which) * Math.PI) / 180;
+          change("orbit", true);
+        }
+        resize();
+        frozen = true;
+        render();
+        frozen = false;
+      },
+    };
+    resize();
+    ticket = requestAnimationFrame(frame);
+    return session;
+  }
+  return {
+    preload,
+    begin,
+    stop,
+    key: (k) => session?.key(k),
+    freeze: (t, angle) => session?.freeze(t, angle),
+  };
+})();
+
+;
 // Touchline camera. Coordinates in metres, with the touchline at z = -1.
 function pitch() {
   const canvas = document.createElement("canvas"),
@@ -1673,7 +3880,7 @@ function pitch() {
   function afterCard() {
     if (tunnel) return;
     tunnel = load("tunnel.webp");
-    for (const name of ["office", "reply", "warning"]) load(name + ".webp");
+    Hearing.preload();
   }
   let yaw = 0,
     co = 1,
@@ -2831,7 +5038,7 @@ function home() {
 $("help").onclick = () =>
   modal(
     "How to play",
-    "Survive 90 match minutes in 90 seconds. Use <b>WASD, arrows or the joystick</b> to move Matthew. Keep off the playing surface. Follow the mint marker to cool down.<br><br><b>E · Sit or stand</b> at the dugout. <b>T · Talk</b> to the nearest person. Choose a reply with 1 or 2. <b>G · Walk</b> to a spot around the ground.<br><br><b>C · Clap</b> or <b>B · Berate</b> to vent. Wait until the ref looks away. He can still hear you shout!<br><br>Press <b>M · Mischief</b> for more ways to get into trouble. Two cautions or one red means a trip to the president’s office. Full rage triggers an outburst. Full suspicion earns a caution.<br><br>Drag the view or hold Q/R to orbit. Press V or tap 360° for a hands-free spin. Press again to reset. <b>F · Squad</b> lets you speak to both teams, the officials or anyone around the ground. Esc pauses play.",
+    "Survive 90 match minutes in 90 seconds. Use <b>WASD, arrows or the joystick</b> to move Matthew. Keep off the playing surface. Follow the mint marker to cool down.<br><br><b>E · Sit or stand</b> at the dugout. <b>T · Talk</b> to the nearest person. Choose a reply with 1 or 2. <b>G · Walk</b> to a spot around the ground.<br><br><b>C · Clap</b> or <b>B · Berate</b> to vent. Wait until the ref looks away. He can still hear you shout!<br><br>Press <b>M · Mischief</b> for more ways to get into trouble. Two cautions or one red means a trip to the president’s office. There, drag to look around, tap a speaker or use <b>V · Wide</b> and <b>F · Report</b>. Full rage triggers an outburst. Full suspicion earns a caution.<br><br>Drag the view or hold Q/R to orbit. Press V or tap 360° for a hands-free spin. Press again to reset. <b>F · Squad</b> lets you speak to both teams, the officials or anyone around the ground. Esc pauses play.",
     "Kick off",
     choose,
     true,
@@ -2865,6 +5072,7 @@ $("venue").onkeydown = (e) => {
 $("start").onclick = choose;
 $("venue").onclick = choose;
 function start() {
+  if (typeof Hearing !== "undefined") Hearing.stop();
   if (!draw) draw = pitch();
   $("game").classList.remove("chatting", "sequence", "hearing");
   $("office").hidden = $("strip").hidden = true;
@@ -2990,6 +5198,17 @@ document.onvisibilitychange = () => {
 };
 onkeydown = (e) => {
   let k = e.key.toLowerCase();
+  if (
+    g?.hearing &&
+    !e.ctrlKey &&
+    !e.metaKey &&
+    !e.altKey &&
+    typeof Hearing !== "undefined" &&
+    Hearing.key(k)
+  ) {
+    e.preventDefault();
+    return;
+  }
   if (e.repeat) return;
   if (g?.hearing) {
     if (!$("answerJustin").hidden && (k === "1" || k === "2")) {
@@ -4709,6 +6928,15 @@ function office() {
     apology =
       "I’m sorry, Justin. I let the club down. I’ll apologise in person.";
   let cheeky = false;
+  function caught() {
+    const words =
+      "Matthew. I can still see the corner. You can slide it under the file all you like. How do you propose to hide it from the other three hundred people who saw it?";
+    $("officeWords").textContent = words;
+    speak(words, true);
+    return words;
+  }
+  const hearing =
+    typeof Hearing !== "undefined" ? Hearing.begin(g, caught) : null;
   function page(n) {
     room.className = ["summons", "defence", "warningShot"][n];
     $("officeSpeaker").textContent =
@@ -4735,12 +6963,14 @@ function office() {
     $("officeNext").hidden = n === 0;
     $("officeNext").textContent =
       n === 1 ? "Hear Justin’s verdict" : "Yes, President · Match report";
+    hearing?.page(n, cheeky, words);
     $("officeNext").onclick = () => {
       if (n === 1) {
         page(2);
         return;
       }
       window.speechSynthesis?.cancel();
+      if (hearing) Hearing.stop();
       g.hearing = false;
       g.assignment = cheeky
         ? "Handwritten apology and nine sets of bibs to wash."

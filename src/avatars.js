@@ -725,6 +725,8 @@ const Cast = (() => {
         ready = null;
         throw e;
       })),
+    // Share the already decoded bind meshes and skeleton with the office.
+    officeRig: () => ({ matt: people[1], polo: people[16], info, motion }),
     draw,
   };
 })();

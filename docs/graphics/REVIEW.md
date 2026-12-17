@@ -1,5 +1,7 @@
 # Image review
 
+This records the first seven graphics passes. The [interactive 3D office](OFFICE.md) supersedes the earlier hearing images and the office limitations recorded here.
+
 Each item lists three weaknesses shared across the named frames or their background plate. Each pass was reviewed against the starting contact sheet and a daylight televised match still kept outside this project. The first renders were temporary. The second renders and the full baseline are archived. Reused stills have the same limitations throughout.
 
 Groups in every pass

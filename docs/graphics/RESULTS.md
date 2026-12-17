@@ -1,5 +1,7 @@
 # Graphics and controls report
 
+This records the first seven graphics passes. The [interactive 3D office](OFFICE.md) supersedes the earlier hearing images and the office limitations recorded here.
+
 1. **Light** • Baked a CC0 outdoor probe. Added sRGB conversion for skinned subjects, exposure presets, per-channel ACES and AgX fits, projected shadows and contact patches.
 2. **Pitch** • Combined four Grass Ground scan channels, mip selection, directional mowing, near grass strokes, wear, textured paint, drains and sprinkler heads. Kept the 104 × 66 m field and 340 m walk.
 3. **Grounds** • Dressed both stands with original supporter cutouts, fictional boards, flags, live scoring, floodlight glow and reacting rows. Added run-off equipment, a sagging net and a signed, darker tunnel.
