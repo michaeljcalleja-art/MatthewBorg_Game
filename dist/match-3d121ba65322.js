@@ -3295,7 +3295,7 @@ function presidentDetails() {
         1.6845 + 0.014 * Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** 0.52;
       const point = [
         x,
-        -0.137 + 0.015 * (x / 0.06) ** 2 + (0.002 * (1.686 - z)) / 0.016,
+        -0.1335 + 0.0115 * (x / 0.06) ** 2 + (0.002 * (1.686 - z)) / 0.016,
         z,
       ];
       const k = vertex(point, [x * 3.1, -1, 0.16], 0xffffff, 14);
@@ -3306,7 +3306,7 @@ function presidentDetails() {
       last = point;
       previous = k;
     }
-    round(side * 0.009, -0.129, 1.679, 0.0019, 0.0038, 0.004, 0x806552, 15, 8);
+    round(side * 0.009, -0.13, 1.679, 0.002, 0.0058, 0.004, 0x806552, 15, 8);
     const arm = [
       [0.056, -0.124, 1.691],
       [0.063, -0.118, 1.691],
@@ -3333,8 +3333,8 @@ function presidentDetails() {
     round(side * 0.061, -0.12, 1.691, 0.002, 0.003, 0.0013, 0xb6a084, 15, 8);
   }
   pipe(
-    [-0.008, -0.137, 1.691],
-    [0, -0.139, 1.692],
+    [-0.008, -0.133, 1.691],
+    [0, -0.134, 1.692],
     0.0013,
     0.0013,
     metal,
@@ -3342,8 +3342,8 @@ function presidentDetails() {
     8,
   );
   pipe(
-    [0.008, -0.137, 1.691],
-    [0, -0.139, 1.692],
+    [0.008, -0.133, 1.691],
+    [0, -0.134, 1.692],
     0.0013,
     0.0013,
     metal,
@@ -4142,6 +4142,124 @@ function presidentOutfit(bind, v, data, tri) {
 }
 
 ;
+// Dialogue timing is estimated locally from the written line. There is no
+// dependency on the browser's optional speech synthesis or on an audio stream.
+const officeShapes = {
+  rest: [0, 0, 0],
+  closed: [0.018, 0, 0],
+  open: [1, 0.25, 0],
+  wide: [0.46, 1, 0],
+  round: [0.78, -0.91, 1],
+  pursed: [0.26, -1, 1],
+  teeth: [0.18, 0.58, 0.08],
+  dental: [0.32, 0.2, 0.17],
+};
+function officeLine(text) {
+  return Array.from(text.toLowerCase(), (c) =>
+    /[mbp]/.test(c)
+      ? "closed"
+      : /[ah]/.test(c)
+        ? "open"
+        : /[eiy]/.test(c)
+          ? "wide"
+          : /o/.test(c)
+            ? "round"
+            : /[uwq]/.test(c)
+              ? "pursed"
+              : /[fvsz]/.test(c)
+                ? "teeth"
+                : /[a-z]/.test(c)
+                  ? "dental"
+                  : "rest",
+  );
+}
+function officePerformance(beat, talking, phase, cheeky, verbal, options) {
+  const line = options.line || [];
+  const frame = verbal
+    ? (line.length * beat) / Math.max(0.001, talking + beat)
+    : 0;
+  const index = Math.floor(frame),
+    t = frame - index,
+    w = t * t * (3 - 2 * t);
+  const first = officeShapes[options.shape || line[index]] || officeShapes.rest;
+  const last =
+    officeShapes[options.shape || line[index + 1]] || officeShapes.rest;
+  const mix = (i) => first[i] * (1 - w) + last[i] * w;
+  const active = verbal || options.shape;
+  const open = options.open ?? (active ? mix(0) : 0);
+  const expression =
+    options.expression ||
+    (phase === 2
+      ? cheeky
+        ? "angry"
+        : "stern"
+      : phase === 1
+        ? cheeky
+          ? "exasperated"
+          : "neutral"
+        : !verbal
+          ? "neutral"
+          : beat < 1.6
+            ? "angry"
+            : Math.sin(beat * 2.7) > 0.24
+              ? "exasperated"
+              : "stern");
+  const [inner, outer, cheek, smile] = {
+    neutral: [0.2, 0.3, 1.3, 3.8],
+    stern: [-3, 0.6, 0, -1.7],
+    angry: [-5.8, 1.8, 1.6, -2.7],
+    exasperated: [5.3, 3.6, -1.2, -2.4],
+    amused: [1.6, 2.1, 3.9, 6.1],
+  }[expression];
+  const drive = options.expression ? 1 : 0.86 + 0.14 * Math.sin(beat * 4.2);
+  return {
+    open,
+    spread: active ? mix(1) : 0,
+    round: active ? mix(2) : 0,
+    inner: inner * drive,
+    outer: outer * drive,
+    cheek: cheek * drive,
+    smile: smile * drive,
+    expression,
+  };
+}
+// Rotate the actual lower mouth bones in bind space. Their relative weights
+// describe the soft transition from jaw to cheek. Upper teeth remain fixed.
+function officeHinge(bones, open) {
+  const turn = open * 0.144,
+    c = Math.cos(turn),
+    s = Math.sin(turn);
+  for (let id = 8; id <= 12; id++)
+    for (let j = id * 12; j < id * 12 + 12; j += 4) {
+      const y = bones[j + 1],
+        z = bones[j + 2];
+      bones[j + 1] = c * y + s * z;
+      bones[j + 2] = c * z - s * y;
+      bones[j + 3] +=
+        (y - bones[j + 1]) * -0.02537 + (z - bones[j + 2]) * 1.6177;
+    }
+}
+// Precompute muscle influence in the original coordinates once per hearing.
+// Repeated vertices at UV cuts get identical offsets.
+function presidentMuscles(v) {
+  const masks = new Float32Array(v.length);
+  for (let j = 0; j < v.length; j += 11) {
+    if (v[j + 4] < 1 || v[j + 1] > -0.063) continue;
+    const x = Math.abs(v[j]) * 1000,
+      z = v[j + 2] * 1000;
+    const bell = (a, b, u, h) =>
+      Math.exp(-(((x - a) / u) ** 2) - ((z - b) / h) ** 2);
+    masks[j] = bell(17, 1707, 17, 11);
+    masks[j + 1] = bell(46, 1706, 19, 10);
+    masks[j + 2] = bell(46, 1659, 21, 24);
+    masks[j + 3] = bell(27, 1615, 13, 16);
+    masks[j + 4] = bell(0, 1614, 33, 16);
+    masks[j + 5] = bell(32, 1686, 21, 10);
+  }
+  return masks;
+}
+
+;
 // Use the same rig, skin weights, UVs and 30 Hz clips as the touchline.
 // Attach geometry in head space so the spectacles follow gaze and nods.
 function headDetails(president) {
@@ -4250,7 +4368,8 @@ function officeCharacter(rig, president) {
     baseVertex += part.data.length;
   }
   const smoothJoints = jointFilter(v, tri, 12, president);
-  function animate(t, beat, phase, cheeky, talking) {
+  const masks = president && presidentMuscles(v);
+  function animate(t, beat, phase, cheeky, talking, options = {}) {
     const speaking = president ? phase !== 1 : phase === 1;
     const verbal = speaking && talking > 0,
       gesture = Look.cfg.motion ? 1 : 0;
@@ -4265,6 +4384,15 @@ function officeCharacter(rig, president) {
       w = time % 1;
     for (let i = 0; i < stride; i++)
       bones[i] = motion[index + i] * (1 - w) + motion[index + stride + i] * w;
+    const pose = officePerformance(
+      beat,
+      talking,
+      phase,
+      cheeky,
+      verbal,
+      options,
+    );
+    officeHinge(bones, pose.open);
     // Angle the neck and shoulders towards the other speaker, plus small
     // head tilts and gaze changes independent of the lower body.
     const intensity = verbal ? (president ? 1 : 0.7) : 0.16;
@@ -4274,9 +4402,10 @@ function officeCharacter(rig, president) {
         ? 0.02
         : 0.11;
     const az =
+      (president && !options.portrait ? -0.149 : 0) +
       gesture *
-      (0.043 * Math.sin(1.91 * t) + 0.064 * Math.sin(t * 0.63)) *
-      intensity;
+        (0.043 * Math.sin(1.91 * t) + 0.064 * Math.sin(t * 0.63)) *
+        intensity;
     const nod =
       (president ? 0.025 : -0.01) -
       lean * 0.76 +
@@ -4292,9 +4421,9 @@ function officeCharacter(rig, president) {
     const blink =
       gesture *
       Math.max(0, Math.cos((t + (president ? 1.32 : 0)) * 1.876) * 100 - 99);
-    const mouth = verbal
-      ? 0.002 + 0.011 * Math.abs(Math.sin(beat * 10.9) * Math.cos(beat * 4.8))
-      : 0.0001;
+    const glance = options.portrait
+      ? 0
+      : -0.0014 + gesture * 0.00043 * Math.sin(Math.floor(t * 2.14) * 5);
     const lift =
       gesture *
       intensity *
@@ -4381,19 +4510,34 @@ function officeCharacter(rig, president) {
         weight = 0,
         palm = 0,
         arm = 0;
-      if (bind[j + 4] >= 1 && b < -0.068) {
+      if (bind[j + 4] >= 1 && b < -0.063) {
+        const ball = bind[j + 5] === 6 || bind[j + 5] === 7;
+        if (president) {
+          if (ball) {
+            // Shift the iris in the socket instead of distorting the eyeball.
+            data[p + 6] = bind[j + 3] - Math.sign(a) * glance * 3.1;
+            data[p + 7] = bind[j + 4] - 1 + 0.001 * Math.sin(t * 2.33);
+          } else {
+            const lips = masks[j + 4];
+            d +=
+              0.001 *
+              (pose.inner * masks[j] +
+                pose.outer * masks[j + 1] +
+                pose.cheek * masks[j + 2] +
+                pose.smile * masks[j + 3]);
+            b -=
+              0.001 *
+              (2.5 * pose.round * lips + pose.cheek * 0.45 * masks[j + 2]);
+            a += pose.spread * 0.18 * lips * a;
+            if (d > 1.685) d -= 0.00025 * pose.cheek * masks[j + 5];
+          }
+        }
         if (
           Math.abs(d - 1.687) < 0.014 &&
           Math.abs(Math.abs(a) - 0.034) < 0.023
-        )
-          d += (1.6865 - d) * blink * 0.95;
-        if (d < 1.619 && d > 1.5 && Math.abs(a) < 0.059) {
-          const part =
-            saturate((1.62 - d) * 130) *
-            saturate((0.057 - Math.abs(a)) * 38) *
-            saturate((d - 1.5) * 16);
-          d -= mouth * part;
-          b += mouth * 0.18 * part;
+        ) {
+          if (ball) b += blink * 0.005;
+          else d += (1.6865 - d) * blink * 0.97;
         }
       }
       for (let i = j + 5; i < j + 11 && bind[i + 1]; i += 2) {
@@ -4537,7 +4681,7 @@ function officeClothes(rig) {
 function officeGPU(canvas, meshes, textures) {
   const gl = canvas.getContext("webgl2", {
     alpha: false,
-    antialias: Look.q > 0,
+    antialias: true,
     depth: true,
     powerPreference: "low-power",
   });
@@ -4570,8 +4714,7 @@ function officeGPU(canvas, meshes, textures) {
     "layout(location=0) in vec3 p;uniform mat4 light; void main(){gl_Position=light*vec4(p,1.);}",
     "precision mediump float;void main(){}",
   );
-  const main = build(
-    `
+  const vertexSource = `
  layout(location=0) in vec3 pos;
  layout(location=1) in vec3 normal;
  layout(location=2) in vec3 tex;
@@ -4584,8 +4727,8 @@ function officeGPU(canvas, meshes, textures) {
   P=pos;N=normal;tint=color;uv=tex.xy;kind=int(tex.z+.5);
   S=(light*vec4(pos,1.)).xyz*.5+.5;
   gl_Position=projection*vec4(pos,1.);
- }`,
-    `
+ }`;
+  const fragmentSource = `
  precision highp float;
  precision highp sampler2DShadow;
  uniform sampler2D justin,polo,matt,suit,art,relief;
@@ -4615,22 +4758,40 @@ function officeGPU(canvas, meshes, textures) {
    if(kind==2||kind==12)return texture(polo,uv,-.44).rgb;
    if(kind==3)return texture(matt,uv,-.62).rgb;
    if(kind==4)return texture(suit,uv,-.44).rgb;
-   if(kind==5||kind==11)return texture(art,uv,-.38).rgb;
-   if(kind==6||kind==10){
-     vec2 q=vec2(P.x+.7*P.z,.86*P.z+P.y*1.91);
-     if(kind==10){
-       vec2 v=vec2(P.x*.54+floor(P.z*6.)*.33,P.z*6.);
-       q=vec2(v.x,v.y*.36);
-       if(min(fract(v.x)*8.,fract(v.y))<.018)return tint*.54;
-     }
-     float grain=textureLod(art,vec2(.002,.502)+fract(q)*.246,0.).r;
-     return tint*(.24+grain*1.04);
-   }
    return tint;
  }
  void main(){
    vec3 V=normalize(eye-P),n=normalize(N);
    if(dot(n,V)<0.)n=-n;
+   if(kind==13||kind==16){
+     float coverage;
+     vec3 L=normalize(key-P),H=normalize(L+V),albedo=tint;
+     float cosine=max(0.,dot(n,L)),vis=1.;
+     float braid=uv.x+.052*sin(11.*uv.y+25.*tint.r);
+     float thread=hash(vec2(floor(braid*10.),tint.r));
+     float fray=1.-.19*thread;
+
+     float strand=.5+.5*cos(31.4159*braid);
+     float edge=min(uv.x,1.-uv.x);
+     coverage=smoothstep(.0,.27,edge)*smoothstep(.0,.23,fray-uv.y)*smoothstep(.0,.22,uv.y)*(.68+.39*strand+.29*thread);
+     if(coverage<.14){pixel=vec4(0.);return;}
+     // Tangent from the ribbon parametrisation, with a broad anisotropic lobe.
+     vec3 tangent=dFdy(P)*dFdx(uv.x)-dFdx(P)*dFdy(uv.x);
+     float hv=dot(normalize(tangent+vec3(1.e-13)),H);
+     float gloss=pow(max(0.,1.-hv*hv),18.)*pow(max(0.,dot(H,n)),7.);
+     vec3 rgb=albedo*albedo*(.62+.77*cosine)*(.64+.54*strand)+
+       vec3(.016,.014,.013)*gloss*strand*vis;
+     if(kind==13){
+       vec2 hairUV=vec2(.045+1.6*tint.r*.48+braid*.061,.035+uv.y*.13);
+       vec3 fibre=texture(justin,hairUV).rgb;
+       rgb=mix(rgb,fibre*fibre*(.6+.7*cosine),.34);
+     }else{
+       float salt=step(.79,thread);
+       rgb*=.86+salt*.93;
+     }
+        pixel=vec4(sqrt(max(rgb,0.)),coverage);
+     return;
+   }
    vec3 albedo=surface();
    float rough=.64;
    if(kind==1 && uv.y<.68 && textureSize(relief,0).x>=2048){
@@ -4669,15 +4830,20 @@ function officeGPU(canvas, meshes, textures) {
    vec3 lamp=vec3(.823,1.22,-1.91)-P;
    float tungsten=.168*max(.1,dot(n,normalize(lamp)))/(.08+dot(lamp,lamp));
    float daylight=smoothstep(-2.2,-.36,P.z)*.35+.79;
-   if(kind==0||kind==6||kind==10){
-    float band=P.y+P.x*.45+P.z*.22;
-    daylight+=.27*smoothstep(.078,.132,abs(fract(band*6.1)-.5))*smoothstep(-1.2,.3,P.x);
-   }
    vec3 lights=vec3(.23,.248,.278)+vec3(.11,.12,.15)*n.y+
        vec3(1.14,1.10,1.02)*diffuse*daylight+
        vec3(1.12,.51,.21)*tungsten+
        vec3(.22,.15,.106)*max(0.,dot(n,D));
-   if(skin)lights+=vec3(.058,.024,.021);
+   if(skin || kind==2) {
+     vec3 fill=normalize(vec3(.85,.44,1.66));
+     float cool=max(0.,dot(n,fill));
+     // Broad neutral bounce with a small warm wrap at terminators.
+     float wrap=clamp(.42-dot(n,L),0.,1.)*smoothstep(-.8,.22,dot(n,L));
+     lights=vec3(.32,.33,.346)+n.y*.079+vec3(.89,.875,.84)*diffuse+
+       vec3(.225,.227,.232)*cool+vec3(.30,.321,.344)*max(0.,dot(n,D));
+     if(skin)lights+=vec3(.154,.057,.032)*wrap;
+     if(eyes)lights*=.93-.21*smoothstep(.932,.964,1.864-uv.y);
+   }
    if(!bare&&(kind==2||kind==4)) {
      // Broad occlusion across the lower shirt, inside the sleeves and
      // beneath the chin, independent of the key-light shadow map.
@@ -4691,7 +4857,116 @@ function officeGPU(canvas, meshes, textures) {
    vec3 H=normalize(L+V);
    rgb+=vec3(.94,.88,.75)*gloss*pow(max(dot(n,H),0.),kind==7?54.:31.)*shadow;
    rgb+=vec3(.91,.56,.29)*f*max(0.,dot(n,D))*(kind==7?.67:skin?.102:.044);
-   if(eyes)rgb+=vec3(.94,.97,1.)*.4*pow(max(0.,dot(n,H)),128.);
+   if(eyes)rgb+=vec3(.94,.97,1.)*.63*pow(max(0.,dot(n,H)),190.);
+   if(kind==9)rgb+=.003*hash(floor(P.xy*640.));
+   if(!bare&&(kind==2||kind==4)) {
+     vec3 thread=vec3(.032,.036,.042);
+     vec2 weave=uv*vec2(1780.,1350.);
+     float fade=1.-smoothstep(.19,.62,length(fwidth(weave)));
+     float yarn=sin(weave.x*6.283)*cos(weave.y*6.283);
+     rgb*=1.+.094*yarn*fade;
+     rgb+=thread*f*(.12+.66*max(0.,dot(n,L)))*smoothstep(.66,1.14,P.y);
+   }
+   if(!bare&&(kind==2||kind==4))rgb*=.95+.098*hash(floor(uv*1200.));
+   float coverage=1.;
+   if(kind==15)rgb=albedo*albedo*(.55+diffuse)+.10*pow(max(dot(H,n),0.),33.);
+   if(kind==14){
+     float pane=pow(max(0.,dot(reflect(-V,n),normalize(vec3(-.72,.45,1.)))),12.);
+     coverage=.018+.087*pane;
+     rgb=vec3(.87,.92,.99);
+   }
+   vec2 screen=gl_FragCoord.xy/viewport-.5;
+   float vignette=skin||kind==2||kind==13||kind==16?1.:1.-.53*dot(screen,screen);
+   vec3 display=sqrt(max(rgb,0.))*vignette;
+   display= (display-.41)*1.042+.41;
+   // Soft shoulder retains gradients in lamps and bright skin.
+   vec3 high=max(display-.79,0.);
+   display=display-high+high/(1.+high*3.86);
+   display+=.013*(hash(gl_FragCoord.xy)-.5);
+   pixel=vec4(display,coverage);
+ }`;
+  const main = build(vertexSource, fragmentSource);
+  const room = build(
+    vertexSource,
+    `
+ precision highp float;
+ precision highp sampler2DShadow;
+ uniform vec3 eye,key;
+ uniform sampler2D art;
+ uniform sampler2DShadow occluders;
+ uniform vec2 viewport;
+ uniform int quality;
+ in vec3 P,N,tint,S;
+ in vec2 uv;
+ flat in int kind;
+ out vec4 pixel;
+ float hash(vec2 v){
+   vec3 p=fract(vec3(v.xyx)*vec3(.1031,.1030,.0973));
+   p+=dot(p,p.yzx+33.33);
+   return fract((p.x+p.y)*p.z);
+ }
+ float visibility(float cosine){
+   if(quality==0 || S.x<=0.||S.x>=1.||S.y<=0.||S.y>=1.)return 1.;
+   vec3 p=S-vec3(0.,0.,.00039+.00052*(1.-cosine));
+   vec2 stepSize=vec2(.00138,.00138);
+   float v=0.;
+   for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)v+=texture(occluders,p+vec3(vec2(float(i),float(j))*stepSize,0.));
+   return v/9.;
+ }
+
+ vec3 surface(){
+ if(kind==5||kind==11)return texture(art,uv,-.38).rgb;
+   if(kind==6||kind==10){
+     vec2 q=vec2(P.x+.7*P.z,.86*P.z+P.y*1.91);
+     if(kind==10){
+       vec2 v=vec2(P.x*.54+floor(P.z*6.)*.33,P.z*6.);
+       q=vec2(v.x,v.y*.36);
+       if(min(fract(v.x)*8.,fract(v.y))<.018)return tint*.54;
+     }
+     float grain=textureLod(art,vec2(.002,.502)+fract(q)*.246,0.).r;
+     return tint*(.24+grain*1.04);
+   }
+   return tint;
+ }
+
+ void main(){
+   vec3 V=normalize(eye-P),n=normalize(N);
+   if(dot(n,V)<0.)n=-n;
+   vec3 albedo=surface();
+   vec3 L=normalize(key-P),D=normalize(vec3(1.29,1.3,-1.58)-P);
+   float cosine=max(dot(n,L),0.);
+   float vis=visibility(cosine);
+   float shadow= .083+.917*vis;
+   float occlusion= .75+.25*smoothstep(0.,.23,P.y);
+   occlusion*=.83+.17*smoothstep(0.,.28,min(2.47-abs(P.x),2.23-abs(P.z)));
+   float desk=length(P.xz);
+   if(P.y<.69)occlusion*=.57+.43*smoothstep(.16,.84,desk);
+   if(P.y<.08){
+     occlusion*=.55+.45*smoothstep(.12,.54,length(vec2(P.x,abs(P.z)-.821)));
+     occlusion*=.62+.38*smoothstep(.3,.45,desk);
+   }
+   if(abs(P.y-.756)<.002){
+     occlusion*=.38+.62*smoothstep(.035,.093,length(P.xz-vec2(.325,.079)));
+     occlusion*=.57+.43*smoothstep(.01,.064,length(max(abs(P.xz-vec2(.215,-.297))-vec2(.143,.021),0.)));
+     occlusion*=.64+.36*smoothstep(.104,.173,max(abs(P.x),abs(P.z-.06)*.8));
+   }
+   float diffuse=cosine*shadow;
+
+   vec3 lamp=vec3(.823,1.22,-1.91)-P;
+   float tungsten=.168*max(.1,dot(n,normalize(lamp)))/(.08+dot(lamp,lamp));
+   float daylight=smoothstep(-2.2,-.36,P.z)*.35+.79;
+   if(kind==0||kind==6||kind==10){
+    float band=P.y+P.x*.45+P.z*.22;
+    daylight+=.27*smoothstep(.078,.132,abs(fract(band*6.1)-.5))*smoothstep(-1.2,.3,P.x);
+   }
+   vec3 lights=vec3(.23,.248,.278)+vec3(.11,.12,.15)*n.y+
+       vec3(1.14,1.10,1.02)*diffuse*daylight+
+       vec3(1.12,.51,.21)*tungsten+
+       vec3(.22,.15,.106)*max(0.,dot(n,D));
+
+   vec3 rgb=albedo*albedo*max(lights,.02)*occlusion;
+   vec3 H=normalize(L+V);
+   rgb+=vec3(.94,.88,.75)*(kind==7?.47:kind==6?.041:.016)*pow(max(dot(n,H),0.),31.)*shadow;
    if(kind==7){
      vec3 r=reflect(-V,n);
      float window=smoothstep(.63,.98,-r.x);
@@ -4715,57 +4990,19 @@ function officeGPU(canvas, meshes, textures) {
    }
    if(kind==11)rgb=albedo*vec3(1.18,1.31,1.46)+.19;
    if(kind==9)rgb+=.003*hash(floor(P.xy*640.));
-   if(!bare&&(kind==2||kind==4)) {
-     vec3 thread=vec3(.048,.06,.085);
-     rgb+=thread*f*(.12+.66*max(0.,dot(n,L)))*smoothstep(.66,1.14,P.y);
-   }
+
    if(kind==6&&P.y>.743&&P.y<.757){
      // The tabletop catches a broad, rough reflection of the window.
      vec3 r=reflect(-V,n);
      float gleam=smoothstep(.35,.91,-r.x)*smoothstep(.0,.44,r.y);
      rgb+=vec3(.079,.081,.094)*gleam;
    }
-   if(!bare&&(kind==2||kind==4))rgb*=.95+.098*hash(floor(uv*1200.));
-   float coverage=1.;
-   if(kind==13||kind==16){
-     float braid=uv.x+.052*sin(11.*uv.y+25.*tint.r);
-     float thread=hash(vec2(floor(braid*10.),tint.r));
-     float fray=1.-.19*thread;
 
-     float strand=.5+.5*cos(31.4159*braid);
-     float edge=min(uv.x,1.-uv.x);
-     coverage=smoothstep(.0,.27,edge)*smoothstep(.0,.23,fray-uv.y)*smoothstep(.0,.22,uv.y)*(.68+.39*strand+.29*thread);
-     if(coverage<.14)discard;
-     // Tangent from the ribbon parametrisation, with a broad anisotropic lobe.
-     vec3 tangent=dFdy(P)*dFdx(uv.x)-dFdx(P)*dFdy(uv.x);
-     float hv=dot(normalize(tangent+vec3(1.e-13)),H);
-     float gloss=pow(max(0.,1.-hv*hv),18.)*pow(max(0.,dot(H,n)),7.);
-     rgb=albedo*albedo*(.62+.77*cosine)*(.64+.54*strand)+
-       vec3(.016,.014,.013)*gloss*strand*vis;
-     if(kind==13){
-       vec2 hairUV=vec2(.045+1.6*tint.r*.48+braid*.061,.035+uv.y*.13);
-       vec3 fibre=texture(justin,hairUV).rgb;
-       rgb=mix(rgb,fibre*fibre*(.6+.7*cosine),.34);
-     }else{
-       float salt=step(.79,thread);
-       rgb*=.86+salt*.93;
-     }
-   }
-   if(kind==15)rgb=albedo*albedo*(.55+diffuse)+.10*pow(max(dot(H,n),0.),33.);
-   if(kind==14){
-     float pane=pow(max(0.,dot(reflect(-V,n),normalize(vec3(-.72,.45,1.)))),12.);
-     coverage=.018+.087*pane;
-     rgb=vec3(.87,.92,.99);
-   }
    vec2 screen=gl_FragCoord.xy/viewport-.5;
-   float vignette=1.-.53*dot(screen,screen);
-   vec3 display=sqrt(max(rgb,0.))*vignette;
-   display= (display-.41)*1.042+.41;
-   // Soft shoulder retains gradients in lamps and bright skin.
+   vec3 display=sqrt(max(rgb,0.))*(1.-.53*dot(screen,screen));
+   display=(display-.41)*1.042+.41;
    vec3 high=max(display-.79,0.);
-   display=display-high+high/(1.+high*3.86);
-   display+=.013*(hash(gl_FragCoord.xy)-.5);
-   pixel=vec4(display,coverage);
+   pixel=vec4(display-high+high/(1.+high*3.86),1.);
  }`,
   );
   const loc = (p, name) => gl.getUniformLocation(p, name);
@@ -4851,6 +5088,11 @@ function officeGPU(canvas, meshes, textures) {
   gl.uniform1i(loc(main, "occluders"), 6);
   gl.uniform3fv(loc(main, "key"), key);
   gl.uniformMatrix4fv(loc(main, "light"), false, light);
+  gl.useProgram(room);
+  gl.uniformMatrix4fv(loc(room, "light"), false, light);
+  gl.uniform3fv(loc(room, "key"), key);
+  gl.uniform1i(loc(room, "art"), 4);
+  gl.uniform1i(loc(room, "occluders"), 6);
   gl.useProgram(depth);
   gl.uniformMatrix4fv(loc(depth, "light"), false, light);
   const batches = meshes.map((m, i) => {
@@ -4891,7 +5133,7 @@ function officeGPU(canvas, meshes, textures) {
   gl.enable(gl.DEPTH_TEST);
   gl.depthFunc(gl.LEQUAL);
   function draw(lightPass = false) {
-    for (let b of batches) {
+    for (let b of lightPass ? batches : batches.slice(1)) {
       // The architectural shell receives daylight, but must not eclipse
       // the area light from outside the edge of the orthographic frustum.
       const first = lightPass ? b.m.startOfCasters || 0 : 0;
@@ -4939,6 +5181,18 @@ function officeGPU(canvas, meshes, textures) {
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clearColor(0.095, 0.103, 0.12, 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.useProgram(room);
+    gl.uniformMatrix4fv(loc(room, "projection"), false, camera.matrix);
+    gl.uniform3fv(loc(room, "eye"), camera.eye);
+    gl.uniform2f(loc(room, "viewport"), canvas.width, canvas.height);
+    gl.uniform1i(loc(room, "quality"), Look.cfg.shadows ? Look.q : 0);
+    gl.bindVertexArray(batches[0].vao);
+    gl.drawElements(
+      gl.TRIANGLES,
+      batches[0].m.indices.length,
+      gl.UNSIGNED_INT,
+      0,
+    );
     gl.useProgram(main);
     gl.uniformMatrix4fv(vp, false, camera.matrix);
     gl.uniform3fv(pos, camera.eye);
@@ -5268,6 +5522,7 @@ const Hearing = (() => {
       fallback();
     }
     const test = typeof capture !== "undefined" ? capture : null;
+    let linePose = {};
     let stage = 0,
       cheeky = false,
       elapsed = 0,
@@ -5455,6 +5710,7 @@ const Hearing = (() => {
           sliding = null;
           if (!stage) {
             const line = caught();
+            linePose={line:officeLine(line)};
             entered = elapsed;
             duration = line.split(" ").length / 2.8;
             change("speaker", true);
@@ -5467,8 +5723,8 @@ const Hearing = (() => {
         renderer.upload[0](textures[0]);
       }
       let beat = elapsed - entered;
-      justin.animate(elapsed, beat, stage, cheeky, duration - beat);
-      matt.animate(elapsed, beat, stage, cheeky, duration - beat);
+      justin.animate(elapsed, beat, stage, cheeky, duration - beat,linePose);
+      matt.animate(elapsed, beat, stage, cheeky, duration - beat,linePose);
       camera = position();
       renderer.render(camera);
     }
@@ -5534,6 +5790,7 @@ const Hearing = (() => {
     }
     function page(which, answer, words) {
       stage = which;
+      linePose={line:officeLine(words)};
       cheeky = answer;
       entered = elapsed;
       duration = Math.max(2.25, words.split(" ").length / 2.8);

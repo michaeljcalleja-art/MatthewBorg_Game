@@ -6,13 +6,19 @@ const src = [
   "presidentHead",
   "presidentGroom",
   "presidentOutfit",
+  "officeSpeech",
   "officeActors",
 ]
   .map((p) => fs.readFileSync("src/" + p + ".js", "utf8"))
   .join("\n;\n");
 const make = Function(
   "Look",
-  src + "\nreturn officeCharacter;",
+  src
+    .replace("return { ...out, update };", "return { ...out, update,roots };")
+    .replace(
+      "return { indices, data, animate };",
+      "return { indices, data, animate, beard };",
+    ) + "\nreturn officeCharacter;",
 )({ cfg: { motion: true } });
 const buf = fs.readFileSync("dist/cast/officials.bin"),
   n = buf.readUInt32LE(0),
@@ -51,4 +57,64 @@ for (let f = 0; f < 120; f++) {
 }
 console.log(
   "Passed 120 seated frames × 46 exact neck-to-shirt anchors. Both shirt materials, pose data and index buffers finite.",
+);
+const { beard } = actor;
+assert(beard.roots.length > 500);
+const norm = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+const xyz = (i) => d.slice(12 * i, 12 * i + 3);
+actor.animate(0.5, 0, 0, false, 0, { portrait: true, expression: "neutral" });
+const base = d.slice();
+let distance = 0,
+  movement = 0;
+for (const expression of [
+  "neutral",
+  "stern",
+  "angry",
+  "exasperated",
+  "amused",
+]) {
+  for (const shape of [
+    "rest",
+    "closed",
+    "open",
+    "wide",
+    "round",
+    "pursed",
+    "teeth",
+    "dental",
+  ]) {
+    for (const open of [undefined, 1]) {
+      actor.animate(0.5, 0, 0, false, 0, {
+        portrait: true,
+        expression,
+        shape,
+        open,
+      });
+      assert(d.every(Number.isFinite));
+      for (let i = 0; i < n; i++) {
+        if (vertices[i * 11 + 4] < 1) continue;
+        movement = Math.max(
+          movement,
+          norm(xyz(i), base.subarray(12 * i, 12 * i + 3)),
+        );
+      }
+      for (let j = 0; j < beard.roots.length; j++) {
+        const [a, b, c, x, y, z] = beard.roots[j],
+          p = beard.start + 72 * j;
+        const root = (k) => x * d[a + k] + y * d[b + k] + z * d[c + k];
+        const delta = (k) => (d[p + k] + d[p + 12 + k]) * 0.5 - root(k);
+        distance = Math.max(distance, Math.hypot(delta(0), delta(1), delta(2)));
+      }
+    }
+  }
+}
+assert(distance < 0.001, "A beard card left its jaw triangle");
+assert(movement < 0.022, "Excessive facial stretch");
+assert(movement > 0.008, "Jaw did not open");
+console.log(
+  beard.roots.length,
+  "locks x 80 poses, maximum root distance in mm",
+  distance * 1000,
+  "and facial movement in mm",
+  movement * 1000,
 );

@@ -106,7 +106,8 @@ function officeCharacter(rig, president) {
     baseVertex += part.data.length;
   }
   const smoothJoints = jointFilter(v, tri, 12, president);
-  function animate(t, beat, phase, cheeky, talking) {
+  const masks = president && presidentMuscles(v);
+  function animate(t, beat, phase, cheeky, talking, options = {}) {
     const speaking = president ? phase !== 1 : phase === 1;
     const verbal = speaking && talking > 0,
       gesture = Look.cfg.motion ? 1 : 0;
@@ -121,6 +122,15 @@ function officeCharacter(rig, president) {
       w = time % 1;
     for (let i = 0; i < stride; i++)
       bones[i] = motion[index + i] * (1 - w) + motion[index + stride + i] * w;
+    const pose = officePerformance(
+      beat,
+      talking,
+      phase,
+      cheeky,
+      verbal,
+      options,
+    );
+    officeHinge(bones, pose.open);
     // Angle the neck and shoulders towards the other speaker, plus small
     // head tilts and gaze changes independent of the lower body.
     const intensity = verbal ? (president ? 1 : 0.7) : 0.16;
@@ -130,9 +140,10 @@ function officeCharacter(rig, president) {
         ? 0.02
         : 0.11;
     const az =
+      (president && !options.portrait ? -0.149 : 0) +
       gesture *
-      (0.043 * Math.sin(1.91 * t) + 0.064 * Math.sin(t * 0.63)) *
-      intensity;
+        (0.043 * Math.sin(1.91 * t) + 0.064 * Math.sin(t * 0.63)) *
+        intensity;
     const nod =
       (president ? 0.025 : -0.01) -
       lean * 0.76 +
@@ -148,9 +159,9 @@ function officeCharacter(rig, president) {
     const blink =
       gesture *
       Math.max(0, Math.cos((t + (president ? 1.32 : 0)) * 1.876) * 100 - 99);
-    const mouth = verbal
-      ? 0.002 + 0.011 * Math.abs(Math.sin(beat * 10.9) * Math.cos(beat * 4.8))
-      : 0.0001;
+    const glance = options.portrait
+      ? 0
+      : -0.0014 + gesture * 0.00043 * Math.sin(Math.floor(t * 2.14) * 5);
     const lift =
       gesture *
       intensity *
@@ -237,19 +248,34 @@ function officeCharacter(rig, president) {
         weight = 0,
         palm = 0,
         arm = 0;
-      if (bind[j + 4] >= 1 && b < -0.068) {
+      if (bind[j + 4] >= 1 && b < -0.063) {
+        const ball = bind[j + 5] === 6 || bind[j + 5] === 7;
+        if (president) {
+          if (ball) {
+            // Shift the iris in the socket instead of distorting the eyeball.
+            data[p + 6] = bind[j + 3] - Math.sign(a) * glance * 3.1;
+            data[p + 7] = bind[j + 4] - 1 + 0.001 * Math.sin(t * 2.33);
+          } else {
+            const lips = masks[j + 4];
+            d +=
+              0.001 *
+              (pose.inner * masks[j] +
+                pose.outer * masks[j + 1] +
+                pose.cheek * masks[j + 2] +
+                pose.smile * masks[j + 3]);
+            b -=
+              0.001 *
+              (2.5 * pose.round * lips + pose.cheek * 0.45 * masks[j + 2]);
+            a += pose.spread * 0.18 * lips * a;
+            if (d > 1.685) d -= 0.00025 * pose.cheek * masks[j + 5];
+          }
+        }
         if (
           Math.abs(d - 1.687) < 0.014 &&
           Math.abs(Math.abs(a) - 0.034) < 0.023
-        )
-          d += (1.6865 - d) * blink * 0.95;
-        if (d < 1.619 && d > 1.5 && Math.abs(a) < 0.059) {
-          const part =
-            saturate((1.62 - d) * 130) *
-            saturate((0.057 - Math.abs(a)) * 38) *
-            saturate((d - 1.5) * 16);
-          d -= mouth * part;
-          b += mouth * 0.18 * part;
+        ) {
+          if (ball) b += blink * 0.005;
+          else d += (1.6865 - d) * blink * 0.97;
         }
       }
       for (let i = j + 5; i < j + 11 && bind[i + 1]; i += 2) {

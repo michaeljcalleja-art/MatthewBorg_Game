@@ -16,6 +16,7 @@ let js = [
   "presidentHead",
   "presidentGroom",
   "presidentOutfit",
+  "officeSpeech",
   "officeActors",
   "officeRenderer",
   "hearing",

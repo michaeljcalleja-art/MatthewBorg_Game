@@ -73,6 +73,7 @@ const Hearing = (() => {
       fallback();
     }
     const test = typeof capture !== "undefined" ? capture : null;
+    let linePose = {};
     let stage = 0,
       cheeky = false,
       elapsed = 0,
@@ -260,6 +261,7 @@ const Hearing = (() => {
           sliding = null;
           if (!stage) {
             const line = caught();
+            linePose={line:officeLine(line)};
             entered = elapsed;
             duration = line.split(" ").length / 2.8;
             change("speaker", true);
@@ -272,8 +274,8 @@ const Hearing = (() => {
         renderer.upload[0](textures[0]);
       }
       let beat = elapsed - entered;
-      justin.animate(elapsed, beat, stage, cheeky, duration - beat);
-      matt.animate(elapsed, beat, stage, cheeky, duration - beat);
+      justin.animate(elapsed, beat, stage, cheeky, duration - beat,linePose);
+      matt.animate(elapsed, beat, stage, cheeky, duration - beat,linePose);
       camera = position();
       renderer.render(camera);
     }
@@ -339,6 +341,7 @@ const Hearing = (() => {
     }
     function page(which, answer, words) {
       stage = which;
+      linePose={line:officeLine(words)};
       cheeky = answer;
       entered = elapsed;
       duration = Math.max(2.25, words.split(" ").length / 2.8);
