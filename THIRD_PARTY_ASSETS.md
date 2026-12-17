@@ -36,3 +36,7 @@ Retrieved 17 December 2026 for local testing only. No detector, model weights, o
 - OpenCV team, [OpenCV 4.12.0](https://opencv.org/license/), Apache 2.0, imported by MediaPipe using the [headless Python wrapper](https://pypi.org/project/opencv-python-headless/4.12.0.88/) 4.12.0.88, MIT wrapper, unchanged.
 
 The President update reworks the existing game atlas and MIT rig documented above. Face colour and relief are local material bakes from the previous president.webp and procedural grain. No reference photo or additional third-party character asset is distributed.
+
+### Matthew · main-character-likeness
+
+The fitted mesh, procedural hair and frames, cloth alterations, colour, stubble and relief were made locally from the game’s existing Microsoft Rocketbox m008 and m021 derivatives (CC0, original sources and retrieval dates above). The cover and review sheets use the game render. No new third-party photo or model was acquired. Offline measurements reuse the President review’s Apache-2.0 MediaPipe Face Landmarker release and checksum. Neither detector nor reference files ship in the game.
