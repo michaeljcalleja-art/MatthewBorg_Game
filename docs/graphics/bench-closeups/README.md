@@ -42,3 +42,18 @@ python tests/graphics/closeups.py /tmp/swieqi-current
 ```
 
 The pose test checks all 120 seated frames, two directions and both speakers. The camera test checks both halves of each exchange with Nicky and Liam, including left and right order, chair separation, turn direction and speaker changes. The test tools and images are outside the public distribution.
+
+## Desktop rendering checks
+
+[Review all 34 camera views](../after/check/contact.jpg) or inspect the [previous timings](../../stadium/after.json) and [updated timings](../after/check/metrics.json).
+
+The table gives frames per second for the previous release and the update, in that order. The test ran under Linux on an AMD EPYC 9V74 with a four-core quota and headless Chromium 156.0.8078.79 using software WebGL 2. Each scene used a 1920 × 1080 viewport, the golden-hour preset, the fixed camera setting and 24 measured frames after two warm-up frames.
+
+| Graphics | Bench | 360° orbit | Touchline | Trip and brawl |
+| --- | ---: | ---: | ---: | ---: |
+| Low | 60.1 → 47.4 | 59.1 → 60.0 | 62.2 → 52.5 | 51.2 → 54.4 |
+| Medium | 53.6 → 42.9 | 55.4 → 53.6 | 47.0 → 38.1 | 25.6 → 24.7 |
+| High | 42.2 → 42.9 | 31.1 → 38.3 | 52.1 → 44.9 | 18.4 → 19.3 |
+| Ultra | 35.1 → 34.7 | 21.6 → 33.6 | 34.5 → 23.6 | 11.4 → 12.5 |
+
+The 34 scene captures and the bench and touchline measurements come from c10e9bf. The final change in 52fbc50 reduces data transfers for moving groups on software graphics. We repeated the orbit and trip measurements with that change. The High brawl improved from 8.8 fps in the first pass of this update to 19.3 fps. The sharper rendering costs time on the touchline at every tier. The High setting missed the 60 fps target on this software renderer. Performance on a physical phone or a laptop GPU remains unmeasured.
