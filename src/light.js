@@ -59,6 +59,20 @@ const Look = (() => {
       wet: true,
     },
   };
+  presets.summer = {
+    ...presets.afternoon,
+    title: "Clear summer midday",
+    lux: 100000,
+    shadow: 0.43,
+    length: 0.23,
+  };
+  presets.winter = {
+    ...presets.cloud,
+    title: "Winter · broken cloud",
+    lux: 47500,
+    shadow: 0.28,
+    length: 1.53,
+  };
   const levels = ["low", "medium", "high", "ultra"],
     test = typeof capture !== "undefined" ? capture : null;
   const cfg = {
@@ -67,6 +81,7 @@ const Look = (() => {
     tone: test?.tone || "aces",
     stripes: "stripes",
     attendance: 0.73,
+    centenaryCrowd: CentenarySpec.stand.seatingFraction,
     shadows: true,
     grade: true,
     focus: true,
@@ -242,14 +257,20 @@ const Look = (() => {
       o.mask = mask;
     }
     for (let n = 0; n < (light.lamps ? 2 : 1); n++) {
-      let az = 0.59 - view + n * 2.34;
+      let az = 0.59 - view + n * 2.34,
+        reach = light.length;
+      if (g?.venue === 0 && !light.lamps) {
+        const [east, up, south] = centenaryLight(cfg.preset).sun;
+        az = Math.atan2(south, east) + view;
+        reach = Math.min(2.9, Math.hypot(east, south) / Math.max(0.12, up));
+      }
       ctx.save();
       ctx.globalAlpha = light.shadow * (n ? 0.54 : 1);
       ctx.transform(
         1,
         0,
-        -Math.cos(az) * light.length,
-        -Math.sin(az) * light.length * 0.21,
+        -Math.cos(az) * reach,
+        -Math.sin(az) * reach * 0.21,
         0,
         0,
       );
@@ -327,8 +348,10 @@ const Look = (() => {
     slider.min = 0;
     slider.max = 1;
     slider.step = 0.05;
-    slider.value = cfg.attendance;
-    slider.oninput = () => (cfg.attendance = +slider.value);
+    const field = (g?.venue ?? venue) === 0 ? "centenaryCrowd" : "attendance";
+    slider.step = 0.01;
+    slider.value = cfg[field];
+    slider.oninput = () => (cfg[field] = +slider.value);
     l.append(slider);
     form.append(l);
     for (let [id, title] of Object.entries({
@@ -353,6 +376,10 @@ const Look = (() => {
       form.append(label);
     }
     $("go").before(form);
+    const attribution = document.createElement("small");
+    attribution.textContent =
+      "Centenary survey © OpenStreetMap contributors · openstreetmap.org/copyright";
+    $("go").before(attribution);
   }
   document.getElementById("pictures").onclick = panel;
   return {

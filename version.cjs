@@ -13,6 +13,11 @@ let js = [
   "officeActors",
   "officeRenderer",
   "hearing",
+  "centenarySite",
+  "centenaryGround",
+  "centenaryLight",
+  "centenaryRender",
+  "centenaryCast",
   "pitch",
   "game",
   "touchline",
@@ -23,6 +28,13 @@ let js = [
 ]
   .map((name) => fs.readFileSync("src/" + name + ".js", "utf8"))
   .join("\n;\n");
+js =
+  "const CentenarySpec = " +
+  JSON.stringify(
+    JSON.parse(fs.readFileSync("stadiums/centenary.spec.json", "utf8")),
+  ) +
+  ";\n" +
+  js;
 let file =
   "match-" +
   crypto.createHash("sha256").update(js).digest("hex").slice(0, 12) +
