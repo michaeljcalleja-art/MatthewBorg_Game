@@ -5,9 +5,10 @@ const lap = 340,
 function sideAt(x) {
   let s = wrap(x);
   if (s < 52) return [0, s, 52, "Main touchline"];
-  if (s < 118) return [1, s - 85, 33, g?.venue===0?"West goal":"East goal"];
+  if (s < 118)
+    return [1, s - 85, 33, g?.venue === 0 ? "West goal" : "East goal"];
   if (s < 222) return [2, s - 170, 52, "Far touchline"];
-  return [3, s - 255, 33, g?.venue===0?"East goal":"West goal"];
+  return [3, s - 255, 33, g?.venue === 0 ? "East goal" : "West goal"];
 }
 const castList = [
   ["Club chairman", -7.65, 4.65, 2, 0, "sit"],
@@ -420,9 +421,9 @@ function travel() {
   );
   for (let [label, x] of [
     ["Away bench", 11],
-    ["East goal", g.venue===0?255:85],
+    ["East goal", g.venue === 0 ? 255 : 85],
     ["Far side", 170],
-    ["West goal", g.venue===0?85:255],
+    ["West goal", g.venue === 0 ? 85 : 255],
     ["Stay here", null],
   ]) {
     let b = document.createElement("button");

@@ -1,48 +1,117 @@
 // A NOAA fractional-year solar position projected into the pitch basis.
 // Time in the spec is UTC so the summer time offset is never applied twice.
-function centenaryLight(name,s=CentenarySpec){
- const [time,cover,exposure]=s.conditions[name]||s.conditions.summer;
- const date=new Date(time),yr=date.getUTCFullYear(),hours=date.getUTCHours()+date.getUTCMinutes()/60;
- const day=(date-Date.UTC(yr,0,1))/86400000;
- const a=2*Math.PI/365*(day-.5),c=Math.cos,b=Math.sin,d=Math.PI/180;
- const e=229.18*(.000075+.001868*c(a)-.032077*b(a)-.014615*c(2*a)-.040849*b(2*a));
- const decl=.006918-.399912*c(a)+.070257*b(a)-.006758*c(2*a)+.000907*b(2*a)-.002697*c(3*a)+.00148*b(3*a);
- const h=d*(15*hours+e/4+s.origin.lon-180),lat=d*s.origin.lat;
- const N=c(lat)*b(decl)-b(lat)*c(decl)*c(h),E=-c(decl)*b(h);
- const bearing=d*s.origin.bearing;
- const sun=[E*b(bearing)+N*c(bearing),b(lat)*b(decl)+c(lat)*c(decl)*c(h),E*c(bearing)-N*b(bearing)];
- return {sun,cover,exposure,night:name==='night'?1:0}
+function centenaryLight(name, s = CentenarySpec) {
+  const [time, cover, exposure] = s.conditions[name] || s.conditions.summer;
+  const date = new Date(time),
+    yr = date.getUTCFullYear(),
+    hours = date.getUTCHours() + date.getUTCMinutes() / 60;
+  const day = (date - Date.UTC(yr, 0, 1)) / 86400000;
+  const a = ((2 * Math.PI) / 365) * (day - 0.5),
+    c = Math.cos,
+    b = Math.sin,
+    d = Math.PI / 180;
+  const e =
+    229.18 *
+    (0.000075 +
+      0.001868 * c(a) -
+      0.032077 * b(a) -
+      0.014615 * c(2 * a) -
+      0.040849 * b(2 * a));
+  const decl =
+    0.006918 -
+    0.399912 * c(a) +
+    0.070257 * b(a) -
+    0.006758 * c(2 * a) +
+    0.000907 * b(2 * a) -
+    0.002697 * c(3 * a) +
+    0.00148 * b(3 * a);
+  const h = d * (15 * hours + e / 4 + s.origin.lon - 180),
+    lat = d * s.origin.lat;
+  const N = c(lat) * b(decl) - b(lat) * c(decl) * c(h),
+    E = -c(decl) * b(h);
+  const bearing = d * s.origin.bearing;
+  const sun = [
+    E * b(bearing) + N * c(bearing),
+    b(lat) * b(decl) + c(lat) * c(decl) * c(h),
+    E * c(bearing) - N * b(bearing),
+  ];
+  return { sun, cover, exposure, night: name === "night" ? 1 : 0 };
 }
-function stadiumCamera(eye,target,fov,aspect,shift=0,span=0,up=[0,1,0]){
- const {unit,sub,cross,dot,mul}=OfficeMath;
- const f=unit(sub(target,eye)),right=unit(cross(f,up)),above=unit(cross(right,f)),[near,far]=CentenarySpec.lens.clip;
- const k=span?1/span:1/Math.tan(fov*Math.PI/360);
- const rows=[mul(right,k/aspect),mul(above,k),mul(f,span?2/(far-near):(far+near)/(far-near)),span?[0,0,0]:f.slice()];
- for(let row of rows)row.push(-dot(row,eye));
- rows[2][3]-=span?(far+near)/(far-near):2*far*near/(far-near);
- if(span)rows[3][3]=1;
- for(let i=0;i<4;i++)rows[1][i]+=shift*rows[3][i];
- return {eye,f,right,above,lens:[aspect/k,1/k,shift],span,matrix:new Float32Array(Array.from({length:16},(_,i)=>rows[i%4][i>>2]))}
+function stadiumCamera(
+  eye,
+  target,
+  fov,
+  aspect,
+  shift = 0,
+  span = 0,
+  up = [0, 1, 0],
+) {
+  const { unit, sub, cross, dot, mul } = OfficeMath;
+  const f = unit(sub(target, eye)),
+    right = unit(cross(f, up)),
+    above = unit(cross(right, f)),
+    [near, far] = CentenarySpec.lens.clip;
+  const k = span ? 1 / span : 1 / Math.tan((fov * Math.PI) / 360);
+  const rows = [
+    mul(right, k / aspect),
+    mul(above, k),
+    mul(f, span ? 2 / (far - near) : (far + near) / (far - near)),
+    span ? [0, 0, 0] : f.slice(),
+  ];
+  for (let row of rows) row.push(-dot(row, eye));
+  rows[2][3] -= span
+    ? (far + near) / (far - near)
+    : (2 * far * near) / (far - near);
+  if (span) rows[3][3] = 1;
+  for (let i = 0; i < 4; i++) rows[1][i] += shift * rows[3][i];
+  return {
+    eye,
+    f,
+    right,
+    above,
+    lens: [aspect / k, 1 / k, shift],
+    span,
+    matrix: new Float32Array(
+      Array.from({ length: 16 }, (_, i) => rows[i % 4][i >> 2]),
+    ),
+  };
 }
-function stadiumSigns(){
- const cv=document.createElement("canvas");cv.width=4096;cv.height=1024;
- const c=cv.getContext("2d");
- const list=CentenarySpec.artwork;
- for(let i=0;i<list.length;i++){
-   const [word,bg,fg]=list[i];
-   c.setTransform(1,0,0,1,512*(i%8),128*(i>>3));
-   c.fillStyle=bg;c.fillRect(0,0,512,128);
-   c.textAlign="center";c.fillStyle=fg;
-   if(i===0){
-     c.save();c.scale(2.92,1);c.beginPath();c.arc(88,64,52,0,7);c.fill();c.fillStyle=bg;c.font="bold 44px Arial";c.fillText(word,88,79);c.restore()
-   }else{
-     c.font='italic 900 '+(i===2?86:71)+'px Arial';c.fillText(word,256,88,461);
-     if(i>2){c.fillStyle=fg;c.fillRect(10,10,9,108);c.fillRect(493,10,9,108)}
-   }
- }
- return cv
+function stadiumSigns() {
+  const cv = document.createElement("canvas");
+  cv.width = 4096;
+  cv.height = 1024;
+  const c = cv.getContext("2d");
+  const list = CentenarySpec.artwork;
+  for (let i = 0; i < list.length; i++) {
+    const [word, bg, fg] = list[i];
+    c.setTransform(1, 0, 0, 1, 512 * (i % 8), 128 * (i >> 3));
+    c.fillStyle = bg;
+    c.fillRect(0, 0, 512, 128);
+    c.textAlign = "center";
+    c.fillStyle = fg;
+    if (i === 0) {
+      c.save();
+      c.scale(2.92, 1);
+      c.beginPath();
+      c.arc(88, 64, 52, 0, 7);
+      c.fill();
+      c.fillStyle = bg;
+      c.font = "bold 44px Arial";
+      c.fillText(word, 88, 79);
+      c.restore();
+    } else {
+      c.font = "italic 900 " + (i === 2 ? 86 : 71) + "px Arial";
+      c.fillText(word, 256, 88, 461);
+      if (i > 2) {
+        c.fillStyle = fg;
+        c.fillRect(10, 10, 9, 108);
+        c.fillRect(493, 10, 9, 108);
+      }
+    }
+  }
+  return cv;
 }
-const stadiumVertex=`
+const stadiumVertex = `
 layout(location=0) in vec3 point;
 layout(location=1) in vec3 normal;
 layout(location=2) in vec2 uv;
@@ -71,7 +140,7 @@ void main(){
  }
  gl_Position=vp*vec4(P,1.);
 }`;
-const stadiumSky=`
+const stadiumSky = `
 uniform sampler2D air;
 uniform vec3 sun;
 uniform vec3 weather;
@@ -98,7 +167,9 @@ vec3 sky(vec3 ray){
  return mix(day,vec3(.019,.047,.094)+.09*(1.-height)+.041*density,weather.z);
 }
 `;
-const stadiumFragment=stadiumSky+`
+const stadiumFragment =
+  stadiumSky +
+  `
 uniform sampler2D grain,plants,signs,scores,crowd,people;
 uniform vec3 eye;
 uniform vec4 roof,deck,pitchInfo;
@@ -159,12 +230,15 @@ void main(){
     c*=1.+sheen+tufts*.162+noise*.043+.045*(fibre.g-.5);
     c*=.984+.016*seam;
     float closeup=1.-smoothstep(3.,21.,dist);
+    c*=1.+.218*(texture(grain,P.xz*vec2(.87,.49)).g-.5)*closeup;
     c*=1.+closeup*(.48*(fibre.b-.52)-.28*step(fibre.b,.235));
     float rake=texture(grain,vec2(P.x*.042,P.z*.12)).g-.5;
     c*=1.+rake*.065;
     if(slot==1)c*=vec3(.86,.94,.91);
     c*=1.-.197*(1.-smoothstep(.035,.51,V.y))*step(.1,key.y)*step(.35,direct)*(1.-direct);
-    c+=vec3(.142,.058,.018)*pow(max(.0,dot(-V,key)),4.)*direct;
+    // Grazing sheen on the synthetic fibres, brightest toward the sun.
+    c+=vec3(.282,.195,.074)*pow(max(.0,dot(-V,key)),4.)*direct;
+    c+=vec3(.15,.079,.027)*direct*pow(max(0.,angle*-1.),2.)*(1.-smoothstep(.0,.52,V.y));
     diff=max(0.,key.y+.24*(fibre.b-.5)*closeup);
     // Masts, goal supports and their crossbars projected onto the pile.
     vec2 foot=P.xz;
@@ -193,9 +267,11 @@ void main(){
     float clouds=texture(air,ref.xz*.093).r;
     vec3 reflected=mix(vec3(.41,.57,.64),vec3(.93,.96,.98),clouds);
     float scratches=texture(grain,world*.67).g;
-    float dust=smoothstep(.608,.91,runs*.45+scratches*.55);
+    float dust=smoothstep(.529,.79,runs*.45+scratches*.55);
+    float streak=texture(grain,vec2(world.x*2.1,world.y*.072)).r;
+    dust+=.47*smoothstep(.59,.85,streak)*smoothstep(.39,.68,scratches);
     c=mix(c,reflected,.49+.46*rim)*mix(1.,.51,flash);
-    alpha=clamp((kind==3?.24:.103)+rim*.36+dust*.24+grit*.115,.044,.76);
+    alpha=clamp((kind==3?.24:.157)+rim*.36+dust*.24+grit*.115,.044,.76);
     float reflection=pow(max(dot(ref,key),0.),135.);
     c+=vec3(.86,.85,.73)*reflection;alpha+=.38*reflection;
     emissive=1.;
@@ -208,6 +284,11 @@ void main(){
     }
     if(kind==16)c*=.914+.086*cos(P.x*48.+P.z*39.);
     if(kind==17){
+      if(P.z < -35.58) {
+        float toSeat=abs(P.z+37.17);
+        float across=abs(abs(P.x)-dugouts.x);
+        ambient*=1.-.49*(1.-smoothstep(.11,.76,toSeat))*(1.-smoothstep(dugouts.y-.12,dugouts.y+.21,across));
+      }
       c*=1.-.125*edge(world*1.35,.007);
       vec2 canopy=P.xz+key.xz*(shelter.z/max(.075,key.y));
       if(abs(abs(canopy.x)-dugouts.x)<dugouts.y&&abs(canopy.y-shelter.x)<shelter.y){
@@ -249,6 +330,7 @@ void main(){
  }else if(kind==26){
     c=texture(people,U).rgb*base;
     gloss=.037;
+    ambient*=.78+.22*smoothstep(.21,1.1,P.y);
  }
  if(P.z>deck.x-.5&&P.z<deck.x+deck.y&&P.y<roof.z-.2&&abs(P.x)<roof.x*.5){
     ambient*=.87;shade=max(shade,.57);

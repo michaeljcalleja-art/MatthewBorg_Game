@@ -53,7 +53,7 @@ M means measured against the indicated ruler, E a visual estimate, A a conservat
 | Roof | P1 ~981 px, P7 ~455 px | 53.4 × 11.01, fascia at 11.32, six columns, five principal spans plus cantilever tips and bracing | M/E | M |
 | Crown | P1, Commons 06–07 | rise 1.91 on 14 chord, 1.04 round badge, five 2.58 m aerials | E | M |
 | Team shelters | P4 crops both outer ends, P7 ~90–100 px each | 10.9 × 1.83 × 2.28 high, about 16 seats visible at right, 17 fitted at 0.613 spacing including Matt. Six hoops, 1.14 bend | E | M |
-| Viewpoints | P4, seated adult | Y 1.20, Z −37.012, above central seat of either bench | A | M |
+| Viewpoints | P4, seated adult | Y 1.20, Z −36.944, above central seat of either bench | A | M |
 | Fourth official, technical markings | P4, P7 | short central 3.35 shelter, pink apron, two dashed boxes out to 1 m from touchline | E | M |
 | Limestone | P4, compare to end frame | Z −38.95, height 2.34, 0.615 × 0.286 courses, 9 mm joints, 1.32 gate, four bins | E | M |
 | Scoreboard | P4, casing 241 × 156 px vs seat row at ~32 px/m | 7.76 × 4.88, underside 2.64, LED 6.61 × 2.55 | M/E | M |

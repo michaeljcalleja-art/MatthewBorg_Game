@@ -5,7 +5,7 @@
     content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"
   /><title>Matthew • Stay on the Bench</title>
 
-  <link rel="preload" href="match-41716ba73bce.js" as="script" />
+  <link rel="preload" href="match-e7f5636af902.js" as="script" />
   <style>
     @font-face {
       font-family: A;
@@ -792,6 +792,10 @@
       font-size: 16px;
       background: #071328eb;
     }
+    #views:has(#otherBench:not([hidden])) button {
+      font-size: clamp(12px, 1.7vw, 15px);
+      padding-inline: clamp(5px, 1.9vw, 12px);
+    }
     #views button.selected {
       border-color: #7afddc;
       color: #7afddc;
@@ -1032,6 +1036,17 @@
         left: 4%;
         bottom: calc(7% + 113px);
         right: auto;
+      }
+      #views:has(#otherBench:not([hidden])) {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        width: 38%;
+        bottom: calc(7% + 118px);
+      }
+      #views:has(#otherBench:not([hidden])) button {
+        font-size: 12px;
+        padding-inline: 2px;
+        line-height: 1;
       }
       #compass {
         right: auto;
@@ -1543,6 +1558,8 @@
           360°
         </button>
         <button id="squad" title="Talk to anyone · F">Squad</button>
+        <button id="otherBench" hidden title="Switch seated viewpoint">Away view</button>
+        <button id="motion" hidden title="Use your phone to look around">Gyro</button>
         <small id="compass" hidden></small>
       </div>
       <div id="strip" hidden aria-live="polite">
@@ -1614,6 +1631,6 @@
     </nav>
     <div id="shade" hidden><article id="panel"></article></div>
 
-    <script src="match-41716ba73bce.js"></script>
+    <script src="match-e7f5636af902.js"></script>
   </body>
 </html>
