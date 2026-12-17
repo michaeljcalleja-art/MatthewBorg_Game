@@ -63,7 +63,7 @@ async function setup(name=capture.scene){
  if(name==="result")end(true);
  if(name==="card"||name==="tunnel"||name==="coach"){
    g.reason="trip";g.cause=pranks.trip.cause;dismiss(true);
-   g.scene.t=({card:1.23,tunnel:3.28,coach:1.95})[name]+offset;
+   g.scene.t=({card:1.23,tunnel:tunnelStart+1.03,coach:2.79})[name]+offset;
  }else if(pranks[name]){
    stage(name);g.scene.t=({trip:3.56,kick:.93,throw:1.23,lecture:4.15,whistle:.85,award:2.1})[name]+offset;
  }

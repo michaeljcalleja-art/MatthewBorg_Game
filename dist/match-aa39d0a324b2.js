@@ -222,7 +222,7 @@ const Cast = (() => {
       offset = info.clips[clip][0] + frame * stride;
     const co = Math.cos(angle),
       si = Math.sin(angle);
-    const w = Math.ceil(scale * 2.12),
+    const w = Math.ceil(scale * (clip==="tumble"?3.1:2.12)),
       h = Math.ceil(scale * 2.34),
       ox = w / 2,
       oy = scale * 2.04;
@@ -245,7 +245,15 @@ const Cast = (() => {
       m.set(motion.subarray(seated, seated + 12), 0);
       m.set(motion.subarray(seated + 72 * 12, seated + stride), 72 * 12);
     }
-    let start = seatedGesture ? 0 : offset;
+    let start=seatedGesture?0:offset;
+    // Add a short ease into the forceful upper-body gestures, with legs
+    // anchored to the same seated or standing reference as the destination.
+    if(Look.cfg.motion&&frame<6&&["argue","rant","push","clap","talk"].includes(clip)){
+      let f=frame/6,w=f*f*(3-2*f),base=info.clips[seatedGesture?"sit":"idle"][0];
+      const sample=m.slice(start,start+stride);
+      for(let j=0;j<72*12;j++)sample[j]=motion[base+j]*(1-w)+sample[j]*w;
+      m=sample;start=0
+    }
     for (let j = 0, p = 0; j < v.length; j += 11, p += 3) {
       let a = v[j],
         b = v[j + 1],
@@ -277,6 +285,13 @@ const Cast = (() => {
       xyz[p] = ox + (X * co - Y * si) * scale;
       xyz[p + 1] = oy - (Z - z * tilt) * scale;
       xyz[p + 2] = z * scale;
+    }
+    // Keep the whole body above its receiving plane, including the last
+    // frames of the forward fall. Retain the vertical motion of the run.
+    if(clip==="tumble"&&frame>=25){
+      let lowest=-Infinity;
+      for(let i=1;i<xyz.length;i+=3)lowest=Math.max(lowest,xyz[i]-xyz[i+1]*tilt);
+      for(let i=1;i<xyz.length;i+=3)xyz[i]+=oy-lowest+.007*scale
     }
     // Average the face normals on the posed mesh before lighting. Use the
     // depth-buffer projection for both the surface and its per-vertex light.
@@ -759,7 +774,7 @@ function Arena(load){
  function stand(c,w,h,venue,t,g,flipped){
   if(!Look.cfg.extras||!fans.naturalWidth||!signs.naturalWidth)return;
   c.save();c.translate(-w/2,0);c.scale(w/620,h/207);
-  const up=g.booking>0||g.scene?.id==="exit"||g.scene?.id==="trip"||g.goals>0&&g.t%11<1.2;
+  const up=g.booking>0||g.scene?.id==="exit"||g.scene?.id==="trip"||g.t-g.lastGoal<2;
   if(flipped){c.translate(620,0);c.scale(-1,1)}
   const base=venue?169:180;
   c.drawImage(plate(venue,up),0,0,620,207);
@@ -1070,7 +1085,7 @@ function pitch() {
       return dir ? [x + d * dir, y, z + u] : [x + u, y, z + d];
     }
     let width = Math.max(1.2,center[2]*.09);
-    let flutter=.09*Math.sin(g.t*9)*Math.max(0,1-(g.t%11)*1.35)*(g.goals>0?1:0);
+    let flutter=.16*Math.sin(g.t*13)*Math.max(0,1-(g.t-(g.lastGoal??-2)))*(dir===1&&side===0||side===1&&!dir?1:0);
     for (let i = -3.66; i < 3.7; i += 0.19)
       {
        let mid=pt(i,1.13,1.44+.09*Math.cos(i*.43)+flutter);
@@ -1208,11 +1223,13 @@ function pitch() {
       c.beginPath();
       c.arc(0, 0, 0.11, 0, 7);
       c.fill();
-      c.rotate(lift * 26);
+      c.rotate(time*7);
+      c.strokeStyle="#263352aa";c.lineWidth=.004;
+      c.beginPath();c.arc(0,0,.053,0,7);c.stroke();
       c.fillStyle = "#162239";
       for (let i = 0; i < 5; i++) {
         c.rotate(1.257);
-        c.fillRect(-0.022, 0.052, 0.045, 0.046);
+        c.beginPath();for(let n=0;n<5;n++)c.lineTo(Math.sin(n*1.2566)*.024,.074+Math.cos(n*1.2566)*.025);c.fill();
       }
     } else {
       c.restore();
@@ -1239,11 +1256,12 @@ function pitch() {
   function scene(g, dt, speed, angle) {
     let { t, watch, action } = g;
     const sc = g.scene;
-    if (sc?.id === "exit" && sc.t >= 2.25) {
-      throughTunnel(c, W, H, sc.t - 2.25, tunnel,venueArt);
+    if (sc?.id === "exit" && sc.t >= tunnelStart) {
+      throughTunnel(c, W, H, sc.t - tunnelStart, tunnel,venueArt);
       return;
     }
     if (sc) t += sc.t;
+    const seatedHere=g.sitting&&(g.chat===null||benchCrew.includes(g.chat));
     const orbit = g.view && g.chat === null && !sc;
     yaw = orbit ? g.yaw : 0;
     Look.begin(yaw+sideAt(g.x)[0]*Math.PI/2);co = Math.cos(yaw);
@@ -1252,7 +1270,7 @@ function pitch() {
       place = sideAt(g.x),
       x = place[1],
       z = g.z,
-      close = (g.sitting && !orbit) || g.chat !== null;
+      close = (seatedHere && !orbit) || g.chat !== null;
     side = place[0];
     half = place[2];
     phase += dt * speed;
@@ -1263,7 +1281,7 @@ function pitch() {
     cy = narrow ? 2.95 : 2.67;
     const tx = x + delta(g.tx, g.x),
       tz = g.tz;
-    if (!g.sitting || orbit) {
+    if (!seatedHere || orbit) {
       let bg = skies[g.venue],
         edge = horizon + (cy * F) / (cz + 66),
         w = Math.max(W * 1.16, H * 1.78),
@@ -1326,7 +1344,7 @@ function pitch() {
           }c.restore()
         }
       }
-      if (!sc && !g.sitting && !close && Math.abs(x - tx) < 20) {
+      if (!sc && !seatedHere && !close && Math.abs(x - tx) < 20) {
         circle(tx, tz, 0.84, "#08cbba40");
         circle(tx, tz, 0.85, "#80ffdb", 2.6);
         circle(tx, tz, 0.7 + 0.06 * Math.sin(t * 4), "#c5fff2aa", 1);
@@ -1344,18 +1362,21 @@ function pitch() {
           z: zz,
           id,
           kit,
-          clip: id === -1 || i >= 20 ? "idle" : "run",
+          clip: id===-1||i>=20?"idle":i===0&&nextGoal&&nextGoal[0]-t<2.48&&nextGoal[0]-t>1.61?"kick":"run",
           shirt: i >= 20 ? 1 : Math.floor(i / 2) + 2,
-          time: t + (i % 4) * 0.15,
+          time: i===0&&nextGoal&&nextGoal[0]-t<2.48&&nextGoal[0]-t>1.61?2.48-(nextGoal[0]-t):t+(i%4)*.15,
           angle:
             ((Math.cos(0.39 * t + i * 0.15) > 0 ? 1 : -1) * Math.PI) / 2 +
             (side * Math.PI) / 2,
-          lift: id === -1 ? 0.12 + 0.38 * Math.abs(Math.sin(t * 3)) : 0,
+          lift: id===-1?.103+.15*Math.abs(Math.sin(t*5))+Math.sin(kick*2.8)*1.6:0,
         });
       }
       let bx = 20 * Math.sin(t * 0.39),
         bz = 11 + 14 * Math.sin(t * 0.32);
-      match(bx, bz, -1, 0, 0);
+      const nextGoal=incidents.find(a=>a[0]>t&&a[1]>g.goals);
+      const shoot=Look.cfg.motion?clamp(Math.max(g.t-(g.lastGoal??-3)<1?1-(g.t-g.lastGoal):0,nextGoal?1-(nextGoal[0]-t)*.5:0),0,1):0;
+      const kick=shoot*shoot*(3-2*shoot);
+      match(bx+(53-bx)*kick,bz+(1.2-bz)*kick,-1,0,0);
       for (let i = 0; i < 20; i++) {
         let u =
           i < 2
@@ -1386,9 +1407,9 @@ function pitch() {
         return;
       }
       castList.forEach(([name, u, v, id, kit, clip], i) => {
-        if (
+        if (clip==="field"||
           sideAt(u)[0] !== side ||
-          (close && (clip === "sit" || i === g.chat)) ||
+          (close && (clip === "sit" || i === g.chat || Math.abs(sideAt(u)[1]-x)<4)) ||
           (clip === "sit" && z < 2.2 && !orbit)
         )
           return;
@@ -1397,7 +1418,7 @@ function pitch() {
           x: a,
           z: v,
           id,
-          kit,
+          kit,shirt:castList[i][6],
           clip:
             i === 11 && g.booking > 0
               ? "card"
@@ -1417,32 +1438,20 @@ function pitch() {
           card: i === 11 && g.booking > 0,
         });
       });
-      if (!close && side === 0 && (z > 2.2 || orbit)) {
-        for (let j of [-2, 0, 2])
-          actors.push({
-            x: 12.05 + j * 0.85,
-            z: 4.65,
-            id: j === 0 ? 4 : j < 0 ? 9 : 10,
-            clip: "sit",
-            kit: 2,
-            angle: Math.PI,
-            time: t + j + 2,
-          });
-      }
       if (!close)
         actors.push({
           x,
           z,
           id: 1,
           clip:
-            (g.sitting ? (action ? "sit-" + action : "sit") : action) ||
+            (seatedHere ? (action ? "sit-" + action : "sit") : action) ||
             (speed > 0.1
               ? g.route !== null || keys.shift
                 ? "run"
                 : "walk"
               : "idle"),
           time: action ? 2.4 - g.cool + 0.37 : speed > 0.1 ? phase * 1.42 : t,
-          angle: g.sitting ? Math.PI : action ? 2.38 : angle,
+          angle: seatedHere ? Math.PI : action ? 2.38 : angle,
         });
       actors.sort((a, b) => depth(b.x, b.z) - depth(a.x, a.z)).forEach(actor);
       if (half === 33) goal(0, -1, 0);
@@ -1467,8 +1476,8 @@ function pitch() {
       let k = Math.min(H * (chatting ? 0.4 : 0.39), W * 0.49),
         base = H * (chatting ? 0.88 : 0.84);
       if (narrow) base = H * (chatting ? 0.625 : 0.762);
-      if (g.sitting && chatting) base -= H * 0.035;
-      if (g.sitting) {
+      if (seatedHere && chatting) base -= H * 0.035;
+      if (seatedHere) {
         let width = 6.96 * k,
           height = width / 3;
         let center = W / 2 - (chatting ? 0.425 * k : g.x * k);
@@ -1499,7 +1508,7 @@ function pitch() {
         c.fillRect(0, 0, W, Math.max(0, top));
       }
       if (chatting) {
-        if(g.sitting&&Look.cfg.extras&&W>H){
+        if(seatedHere&&Look.cfg.extras&&W>H){
           let group=[12,15,13,20].filter(x=>x!==g.chat);
           for(let j=0;j<group.length;j++){
             let a=castList[group[j]],right=j%2;
@@ -1509,14 +1518,14 @@ function pitch() {
           }
         }
         let p = castList[g.chat],
-          space = g.sitting ? k * 0.425 : Math.min(W * 0.219, k * 0.63);
+          space = seatedHere ? k * 0.425 : Math.min(W * 0.219, k * 0.63);
         Cast.draw(
           c,
           W / 2 - space,
           base,
           k,
           1,
-          g.sitting
+          seatedHere
             ? g.answered
               ? "sit-talk"
               : "sit"
@@ -1534,7 +1543,7 @@ function pitch() {
           base,
           k,
           p[3],
-          g.sitting
+          seatedHere
             ? g.answered
               ? "sit"
               : "sit-talk"
@@ -1544,7 +1553,7 @@ function pitch() {
           g.sceneTime,
           -1.02,
           p[4],
-          0.03,
+          0.03,p[6],
         );
       } else {
         for (let i of benchCrew) {
@@ -1738,7 +1747,7 @@ function home() {
 $("help").onclick = () =>
   modal(
     "How to play",
-    "Survive 90 match minutes in 90 seconds. Use <b>WASD, arrows or the joystick</b> to move Matthew. Keep off the playing surface. Follow the mint marker to cool down.<br><br><b>E · Sit or stand</b> at the dugout. <b>T · Talk</b> to the nearest person. Choose a reply with 1 or 2. <b>G · Walk</b> to a spot around the ground.<br><br><b>C · Clap</b> or <b>B · Berate</b> to vent. Wait until the ref looks away. He can still hear you shout!<br><br>Press <b>M · Mischief</b> for more ways to get into trouble. Two cautions or one red means a trip to the president’s office. Full rage triggers an outburst. Full suspicion earns a caution.<br><br>Drag the view or hold Q/R to orbit. Press V or tap 360° for a hands-free spin. Press again to reset. Open Squad while seated to talk to anyone on the bench. Esc pauses play.",
+    "Survive 90 match minutes in 90 seconds. Use <b>WASD, arrows or the joystick</b> to move Matthew. Keep off the playing surface. Follow the mint marker to cool down.<br><br><b>E · Sit or stand</b> at the dugout. <b>T · Talk</b> to the nearest person. Choose a reply with 1 or 2. <b>G · Walk</b> to a spot around the ground.<br><br><b>C · Clap</b> or <b>B · Berate</b> to vent. Wait until the ref looks away. He can still hear you shout!<br><br>Press <b>M · Mischief</b> for more ways to get into trouble. Two cautions or one red means a trip to the president’s office. Full rage triggers an outburst. Full suspicion earns a caution.<br><br>Drag the view or hold Q/R to orbit. Press V or tap 360° for a hands-free spin. Press again to reset. <b>F · Squad</b> lets you speak to both teams, the officials or anyone around the ground. Esc pauses play.",
     "Kick off",
     choose,
     true,
@@ -1838,7 +1847,7 @@ function start() {
     angle: Math.PI,
     until: 0,
     cool: 0,
-    story: "Meet the squad, try Mischief or drag to look around.",
+    story: "Talk to Nicky or open Squad to call someone over.",
     cause: "",
     hits: 0,
     venue,
@@ -2031,6 +2040,7 @@ function step(dt) {
   let a = incidents[g.next];
   if (a && g.t >= a[0]) {
     g.next++;
+    if(g.goals!==a[1])g.lastGoal=g.t;
     g.goals = a[1];
     g.story = a[2];
     g.rage += g.t < 60 ? 16 : 23;
@@ -2039,12 +2049,8 @@ function step(dt) {
         g.next === 10
           ? 5
           : g.next >= 5
-            ? Math.random() < 0.5
-              ? 4
-              : 6
-            : Math.random() < 0.5
-              ? 3
-              : 11,
+            ? (g.cards||g.ref>40?24:[4,6,23,24,25,29][Math.floor(Math.random()*6)])
+            : [3,11,23,24,12,15][Math.floor(Math.random()*6)],
       );
       return;
     }
@@ -2083,7 +2089,7 @@ function step(dt) {
     (dt * (g.route !== null ? 5.5 : keys.shift ? 4.5 : 2.2)) / Math.max(1, d);
   if (!g.sitting) {
     g.x = wrap(g.x + dx * v);
-    g.z = clamp(g.z + dz * v, -1.6, g.x > -7.3 && g.x < 15 ? 3.75 : 5.25);
+    g.z = clamp(g.z + dz * v, -1.6, g.x > -8.3 && g.x < 15 ? 3.75 : 5.25);
   }
   let ang = d > 0.1 ? Math.atan2(dx, dz) : g.angle;
   g.angle +=
@@ -2105,7 +2111,7 @@ function step(dt) {
   let label = g.sitting ? "Stand · E" : "Sit · E";
   if ($("sit").textContent !== label) $("sit").textContent = label;
   $("talk").disabled = $("squad").disabled = g.booking > 0;
-  $("squad").hidden = !g.sitting;
+  $("squad").hidden=false;
   $("mischief").disabled = g.cool > 0 || g.booking > 0;
   let destination =
     g.route === null
@@ -2175,7 +2181,7 @@ function step(dt) {
         ? "Ref watching · Stay calm"
         : "Ref looking away · Safe to clap") +
     "</small><br>" +
-    g.story;
+    (g.booking>0?"Liam · Matt! My players are watching you. Sit down.":g.cool>1.5&&g.ref>25?"Liam · Pack it in. I’m trying to make a change.":g.story);
   if (notice !== g.notice) {
     $("event").innerHTML = notice;
     g.notice = notice;
@@ -2231,10 +2237,10 @@ const castList = [
   ["Swieqi captain", 3.8, 0.25, 0, 1, "idle"],
   ["Opposition coach", 12.35, 1.65, 3, 0, "idle"],
   ["Opposition striker", 8, 0.2, 4, 2, "idle"],
-  ["Assistant referee", -12, 0.15, 0, 3, "idle"],
-  ["Swieqi keeper", 86.45, 1.2, 0, 1, "idle"],
+  ["Assistant referee", -12, 0.15,12,3,"idle"],
+  ["Swieqi keeper", 86.45, 1.2,11,4,"idle"],
   ["Club treasurer", 171.45, 2, 2, 0, "idle"],
-  ["Opposition keeper", 256.45, 1.3, 4, 2, "idle"],
+  ["Opposition keeper", 256.45, 1.3,13,5,"idle"],
   ["Referee", 0, -1.6, 0, 3, "idle"],
   ["Assistant coach", -1.7, 4.65, 5, 0, "sit"],
   ["Keeper coach", -3.4, 4.65, 6, 0, "sit"],
@@ -2533,6 +2539,7 @@ function nearby() {
   let best = Infinity,
     id = 0;
   castList.forEach((p, i) => {
+    if(p[5]==="field")return;
     let d = Math.hypot(delta(p[1], g.x), p[2] - g.z);
     if (d < best) {
       best = d;
@@ -2612,12 +2619,11 @@ function travel() {
 }
 function chat(i = nearby()) {
   if (!canPlay() || g.booking > 0) return;
-  const person = castList[i],
-    lines = exchanges[i];
-  let n = g.turns[i] ?? Math.floor(Math.random() * lines.length);
-  g.turns[i] = (n + 1) % lines.length;
-  let [opening, polite, sharp, reply,kind] = lines[n];
-  if (i === 5 && g.goals === 8) {
+  const person=castList[i];
+  let [opening,polite,sharp,reply,kind]=nextExchange(i);
+  if(person[5]==="field")opening=(company.home.includes(i)?"Swieqi":"Visitors")+" · "+opening;
+  if (i === 5 && g.goals === 8&&!g.quips.eightReply) {
+    g.quips.eightReply=true;
     opening = "Eight lucky goals. You’ve been absolutely gifted this.";
     polite = "Quite. Shall we leave it at eight?";
     sharp = "Eight nil, and your best defender is the bloody crossbar.";
@@ -2639,6 +2645,8 @@ function chat(i = nearby()) {
   function answer(risky) {
     if (g.answered) return;
     g.answered = true;
+    if(i===23&&risky&&/Inter|Turin|Juventus/.test(sharp))g.nickPrank=true;
+    if(i===24&&risky)g.coachClash=true;
     g.sceneTime = 0;
     g.rage = Math.max(0, g.rage - (risky ? 39 : 18));
     let cost = i===23?-15:risky
@@ -2685,19 +2693,21 @@ $("walk").onclick = travel;
 
 // A second route into bench conversations makes every seat reachable on touch.
 function squad() {
-  if (!canPlay() || g.booking > 0 || !g.sitting) return;
+  if (!canPlay() || g.booking > 0) return;
   modal(
-    "Home dugout",
-    "Choose someone to talk to.",
-    "Back to the bench",
+    "Matchday squad",
+    "Pick someone for a word at the next break in play.",
+    "Back to match",
     resume,
   );
   $("panel").classList.add("roster");
   for (let [label, ids] of [
-    ["Next to Matthew",[23,24]],
+    ["At the dugout",[23,24,0,1,9]],
+    ["Match officials",[11,3,7]],
     ["Reserves · 9", reserves],
     ["Technical staff", technical],
-    ["Club officials", [0, 1]],
+    ["Swieqi",[4,8]],["Visitors",company.opposition],
+    ["Around the ground",company.crew],["Swieqi · On the pitch",company.home],["Visitors · On the pitch",company.away],
   ]) {
     const heading = document.createElement("h3");
     heading.textContent = label;
@@ -2710,7 +2720,7 @@ function squad() {
         thumb = document.createElement("canvas");
       thumb.width = 192;
       thumb.height = 120;
-      Cast.draw(
+      const portrait=()=>Cast.draw(
         thumb.getContext("2d"),
         96,
         407,
@@ -2720,11 +2730,17 @@ function squad() {
         i * 0.07,
         i % 2 ? 0.26 : -0.26,
         kit,
-        0.03,
+        0.03,castList[i][6]
       );
       if(i===23||i===24){
         const photo=document.createElement("div");photo.className="staffFace "+(i===24?"liam":"");b.append(photo,name)
-      }else b.append(thumb,name);
+      }else{
+        b.append(thumb,name);
+        if(i>24&&typeof IntersectionObserver!=="undefined"){
+          let observer=new IntersectionObserver(e=>{if(e[0].isIntersecting){portrait();observer.disconnect()}},{root:$("panel"),rootMargin:"140px"});
+          observer.observe(thumb)
+        }else portrait()
+      }
       b.onclick = () => {
         resume();
         chat(i);
@@ -2734,6 +2750,83 @@ function squad() {
   }
 }
 $("squad").onclick = squad;
+
+;
+// Every named person and all 22 shirts can be called over at a break in play.
+// The stand and pitch groups use a representative for background spectators.
+const company={officials:[23,24,0,1,9],opposition:[5,6,10],crew:[],home:[],away:[]};
+function guest(group,name,x,z,id,kit,lines,number){
+ const i=castList.length;
+ company[group].push(i);
+ castList.push([name,x,z,id,kit,"idle",number]);
+ exchanges.push(lines);
+}
+guest("crew","Rail regular",-17,3.3,15,0,[
+ ["Mela, do you want that pastizz or shall I eat it?","Split it with Nicky, please.","I’ll take it after the hearing. Keep it warm.","I haven’t got all season.","He’s bought me one already."],
+ ["I’ve got a bet on you lasting eighty minutes.","I’m touched by your faith in me.","Double or quits. I’ll be gone by half-time.","I’ll tell the ref you’re ready.","I’ve only put a euro on it."]
+]);
+guest("crew","Steward",29,3.65,7,0,[
+ ["It’s just a bit of singing, Matt. Leave it.","Quite. I’ll take the long way round.","It’s a crime against the Maltese language.","You should hear what they sing when you leave.","Thank you. I’ve got my hands full."],
+ ["Which gate are you parked by?","The main entrance. Why?","Why, has my car been booked as well?","You left it in the referee’s space.","Your lights are on. Give me the keys."]
+]);
+guest("crew","Ball attendant",74,2.5,9,1,[
+ ["The spare’s gone over the wall.","I’ll put another one by the flag.","Try the lost property box. There’s a whistle in there too.","The ref wants to know why you know that.","Thanks. I’ll go and ask next door."],
+ ["Can I have your club tie after the match?","Of course. I’ll get the lads to sign it.","Wait for the red. You’ll get the whole suit.","Can I have the shoes as well?","Brilliant. My dad’s your biggest fan."]
+]);
+guest("crew","Photographer",197,2.5,6,0,[
+ ["Matt, could you move two feet to your left?","Sorry. I’ll duck.","Only if you promise to get my good side.","The tunnel faces the wrong way for that.","Lovely. I’ve got the whole back four now."],
+ ["Want a print of last week’s match?","The team photo, please.","How much for the ref’s face when I clapped?","I’ll ask. He’s using it as evidence.","I’ll leave it with Nicky."]
+]);
+for(let i=0;i<3;i++){
+ guest("opposition",["Away sub · 12","Away sub · 16","Away sub · 19"][i],10.35+i*1.7,4.65,[9,4,10][i],2,[
+  ["Can I warm up here without you sticking a leg out?","Plenty of room. Mind the bottles.","I’d take the scenic route if I were you.","Coach! He’s measuring his run-up.","Cheers. I saw what happened last week."],
+  ["They told me you’ve got a spare bib.","Take the yellow one by the cones.","Certainly. I’ve even got a spare manager.","Ours is coming over now.","Thanks, I’ll bring it back."],
+  ["Is this where your bench ends?","Just past the medical bag.","It’s where your defence ends, apparently.","I’m a centre-half, you know.","Good. I’m on in a minute."]
+ ],[12,16,19][i]);
+ castList.at(-1)[5]="sit"
+}
+const shirtRoles=["Keeper","Right back","Left back","Centre back","Centre back","Holding mid","Winger","Midfielder","Striker","Playmaker","Winger"];
+for(let away=0;away<2;away++)for(let no=1;no<=11;no++){
+ const face=no===1?(away?13:11):[0,9,14,10,13,8,4,11,12][(no-2+4*away)%9];
+ const role=no===1?["Who’s got my towel?","I’ll fetch it from the physio.","Check the net. All sorts getting through today.","You’re welcome to go in goal.","Cheers, leave it on the post."]:
+ no<=5?["Was he level when he ran through?","Hard to tell from here.","In the same parish, certainly.","The assistant’s giving you a very long look.","I’ll hold the line a bit longer."]:
+ no<=8?["Did you see the clip on my ankle?","I did. Need the physio?","Everyone saw it except the man invoicing us for the privilege.","He’s walking towards you, Matt.","Just a knock. Thanks."]:
+ ["How close was that shot?","About a foot. Keep going.","A splendid effort. I believe it’s landed in Sicily.","I’ll aim for the bench next time.","Thought so. It dipped late."];
+ const line=away?["Is that you giving me stick, Matt?","Just admiring your work, number "+no+".","I was speaking to your marker. First time you’ve been near him.","I’ll tell him you said that.","Fine. Just checking."]:
+ ["Liam wants me closer to their "+(no<6?"nine":"six")+". Can you tell him I heard?","Leave it with me, number "+no+".","By all means. I’ll get you a table for two.","He says he wants you further away, though.","Cheers. I can’t hear a thing out there."];
+ guest(away?"away":"home",no+" · "+shirtRoles[no-1],0,0,face,no===1?(away?5:4):1+away,[line,role],no);
+ castList.at(-1)[5]="field"
+}
+exchanges[23].push(
+ ["You said Inter scouts wear navy. That chap behind us is in navy. Shall I give him the team sheet?","That’s the bus driver, Nicky.","Absolutely. Tell him I’m available on a free.","He says you’ll still need a ticket.","Oh. Thank goodness. I gave him the travel list."],
+ ["I’ve saved you the blue pen. I’ll use the black one.","Together we’ve nearly got an Inter shirt.","How do you manage in Turin with just the black one?","I leave the paper white, Matthew.","I know. That’s why I did it."],
+ ["Shh. I’ve got the Juventus score on my phone.","Go on, then. Whisper it.","Another clean sheet? Have they turned the telly on?","Inter are playing tomorrow. I’ll ring you at full time.","I’ll show you. Don’t tell Liam."],
+ ["Matt, be honest. Did you put an Inter sticker on my clipboard?","Guilty. I’ll peel it off.","That is a considerable upgrade, Nicholas.","I stuck it over your parking permit.","No, leave it. It’s holding the hinge together."]
+);
+exchanges[24].push(
+ ["Their coach is shouting. You’re going to do absolutely nothing.","Right. I’ll check the subs.","What if I do absolutely nothing sarcastically?","Then I’ll have you do it on the bus.","Thanks. I need to hear the lads."],
+ ["Look at me, Matt. No one leaves this bench if they start pushing.","I’ll keep the subs here. You take the captain.","I should at least chair the dispute.","You can chair it sitting down. Here.","Good. Pull our boys away and let the ref handle it."]
+);
+const callbacks={
+ banter:["I did what you said. I emailed Inter about the friendly.","Nicky, that was a joke. Who replied?","And have they offered to buy Juventus yet?","They’ve offered to take you. I told them no returns.","Their secretary. He thinks we’re coming on Saturday."],
+ yellow:["Matt, you’re on a yellow. I’ve already filled in half the report.","Leave it there, Nick. I’ll be good.","Pencil in a stirring defence of Internazionale.","Already did. I used the Juventus pen.","Good. I’d like to see the end of a game with you."],
+ eight:["Eight nil, Matt. Can I put the pen away?","Go on, Nick. You’ve earned it.","Juventus would have shut up shop at one.","You should try that yourself.","You said that at six. I’ll keep it handy."],
+ warning:["They’ve stopped listening to me. They’re watching you. What happens now?","I sit down. You run the team.","I sign a few autographs and retire gracefully.","You’re one word away from watching through the gate.","Right. I need you with me for the last few minutes."],
+ final:["We’re eight up. You’re still trying to win an argument across the dugouts.","I’ll leave them to it, Liam.","It would be rather nice to win both.","Just the match, Matt. That’ll do.","Good. Help me keep everyone fit."]
+};
+function nextExchange(i){
+ const options=exchanges[i],prev=g.turns[i];
+ let key="";
+ if(i===23)key=g.cards?"yellow":g.goals===8?"eight":prev!==undefined&&g.nickPrank?"banter":"";
+ if(i===24)key=g.cards||g.ref>35||g.cool>0?"warning":g.goals===8?"final":"";
+ if(key&&!g.quips["heard"+key]){
+   g.quips["heard"+key]=true;
+   return callbacks[key]
+ }
+ let n=prev===undefined?Math.floor(Math.random()*options.length):(prev+1+Math.floor(Math.random()*Math.max(1,options.length-1)))%options.length;
+ g.turns[i]=n;
+ return options[n]
+}
 
 ;
 // A booking freezes the explanation on the referee's report. Justin refers to
@@ -2898,6 +2991,16 @@ function dismiss(straight = false) {
   beep(2100, 0.66);
   stage("exit");
 }
+// The manager gets his say before the tunnel. The match clock stays stopped.
+const tunnelStart=6.45;
+function dressingDown(){
+ if(g.reason==="trip")return ["I’m pulling my lads out of a fight you started. What were you thinking?","He was rather close, Liam.","You stuck a leg out. Tunnel. Now."];
+ if(g.reason==="throw"||g.reason==="kick")return ["You sent a bottle across my technical area!","It was completely empty.","So’s your seat. Get inside."];
+ if(g.goals===8||g.reason==="eight")return ["We’re eight up and my bench is watching you. Explain that.","They said we were lucky.","We were. You could’ve gone at two."];
+ if(g.reason==="clap")return ["I told you to stop clapping, Matt.","One does appreciate good theatre.","Then buy a ticket. Off you go."];
+ if(g.coachClash)return ["Didn’t we just talk about this?","I thought we’d agreed to disagree.","We hadn’t. Go and see Justin."];
+ return ["I’m trying to coach a team here. You’ve made this about you.","I was defending the club.","Then let the lads play. Get inside."]
+}
 function sceneStep(dt) {
   const sc = g.scene,
     id = sc.id,
@@ -2908,11 +3011,9 @@ function sceneStep(dt) {
     caption,
     vocal = false;
   if (id === "exit") {
-    cue = t < 2.25 ? 0 : 1;
-    tag = cue
-      ? "Off down the tunnel"
-      : (g.straight ? "Straight red" : "Second yellow") + " · Sent off";
-    caption = cue ? "Justin Fenech wants a word. Now." : g.cause;
+    cue=t<1.78?0:t<3.7?3:t<4.96?4:t<tunnelStart?5:1;
+    tag=cue===0?(g.straight?"Straight red":"Second yellow")+" · Sent off":cue===1?"Off down the tunnel":cue===4?"Matthew · Club Secretary":"Liam · Head coach";
+    caption=cue===0?g.cause:cue===1?"Justin Fenech wants a word. Now.":dressingDown()[cue-3];
   } else {
     const delay = id === "trip" ? 1.42 : id === "lecture" ? 1.12 : 0.48;
     cue = t < delay ? 0 : t < delay + 2.17 ? 1 : 2;
@@ -2931,6 +3032,7 @@ function sceneStep(dt) {
   }
   if (cue !== sc.cue) {
     sc.cue = cue;
+    $("strip").className=id==="exit"&&(cue===3||cue===5)?"coach":"";
     $("stripTitle").textContent = tag;
     $("stripText").textContent = caption;
     if (vocal) speak(p.quip);
@@ -2941,7 +3043,7 @@ function sceneStep(dt) {
   }
   draw(g, dt, 0, g.angle);
   if (id === "exit") {
-    if (t >= 6.7) office();
+    if (t >= tunnelStart+4.45) office();
     return;
   }
   if (t < p.duration) return;
@@ -3256,6 +3358,12 @@ function incidentShot(c, W, H, scene) {
   const right = 1.05,
     left = -0.98;
   if (id === "exit") {
+    if(t>=1.78){
+      let matt=t>=3.7&&t<4.96;
+      person(1,0,-.58,.04,1.19,matt?"argue":"glare",t-1.78);
+      person(17,0,.59,-.03,-1.2,matt?"idle":"argue",t-1.76);
+      vignette(c,W,H,.62);return
+    }
     person(1, 0, -0.64, 0, right, t < 1.5 ? "argue" : "glare", t + 0.65);
     const hand = person(8, 3, 0.6, 0.06, left, "card", t);
     if (t > 0.31) cardInHand(c, hand, k, true);
@@ -3264,7 +3372,7 @@ function incidentShot(c, W, H, scene) {
     const arrival = ease(1.63, 3.05),
       split = ease(4.16, 5.44);
     const passing = -4.67 + 3.09 * t;
-    const runner = knocked ? -0.375 + 1.05 * ease(1.39, 2.23) : passing;
+    const runner = knocked ? -0.375 + .87 * ease(1.39, 2.23) : passing;
     if (t > 1.57) {
       person(
         10,
@@ -3321,7 +3429,7 @@ function incidentShot(c, W, H, scene) {
       0.54 + ease(1.4, 2.2) * 0.3,
       Math.PI / 2,
       knocked ? "tumble" : "run",
-      knocked ? t - 1.39 : t,
+      knocked ? t>4.6?Math.max(.47,1.42-(t-4.6)*.78):t-1.39 : t,
     );
     if (t > 3.1) {
       let rush = ease(3.1, 4.55);
@@ -3378,7 +3486,15 @@ function incidentShot(c, W, H, scene) {
       c.beginPath();
       c.ellipse(px, base, 0.105 * k, 0.024 * k, 0, 0, Math.PI * 2);
       c.fill();
-      water(c, px, base - k * y, k, Math.min(a * 11, Math.PI * 4.5));
+      water(c, px, base-k*y,k,Math.min(a*11,Math.PI*4.5));
+      if(Look.cfg.motion&&a>0){
+       c.fillStyle="#c5f2ffb3";
+       for(let i=1;i<=21;i++){
+        const b=(a+i*.061)%.59,dy=y+b*(i%6*.43-4.905*b);
+        if(dy<0||b>a)continue;
+        c.beginPath();c.arc(px+k*(b*((i%7)-4)*.55-.05),base-k*dy,.006*k,0,7);c.fill()
+       }
+      }
     }
   } else if (id === "lecture") {
     person(15, 0, 0.86, -0.32, left, t < 1.4 ? "argue" : "rant", t + 0.63);

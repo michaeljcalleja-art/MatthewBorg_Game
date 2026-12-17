@@ -7,7 +7,7 @@ let js = [
   "grass", "arena","pitch",
   "game",
   "touchline",
-  "incidents",
+  "voices","incidents",
   "camera",
   "staging",
 ]

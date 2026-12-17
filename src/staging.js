@@ -113,6 +113,12 @@ function incidentShot(c, W, H, scene) {
   const right = 1.05,
     left = -0.98;
   if (id === "exit") {
+    if(t>=1.78){
+      let matt=t>=3.7&&t<4.96;
+      person(1,0,-.58,.04,1.19,matt?"argue":"glare",t-1.78);
+      person(17,0,.59,-.03,-1.2,matt?"idle":"argue",t-1.76);
+      vignette(c,W,H,.62);return
+    }
     person(1, 0, -0.64, 0, right, t < 1.5 ? "argue" : "glare", t + 0.65);
     const hand = person(8, 3, 0.6, 0.06, left, "card", t);
     if (t > 0.31) cardInHand(c, hand, k, true);
@@ -121,7 +127,7 @@ function incidentShot(c, W, H, scene) {
     const arrival = ease(1.63, 3.05),
       split = ease(4.16, 5.44);
     const passing = -4.67 + 3.09 * t;
-    const runner = knocked ? -0.375 + 1.05 * ease(1.39, 2.23) : passing;
+    const runner = knocked ? -0.375 + .87 * ease(1.39, 2.23) : passing;
     if (t > 1.57) {
       person(
         10,
@@ -178,7 +184,7 @@ function incidentShot(c, W, H, scene) {
       0.54 + ease(1.4, 2.2) * 0.3,
       Math.PI / 2,
       knocked ? "tumble" : "run",
-      knocked ? t - 1.39 : t,
+      knocked ? t>4.6?Math.max(.47,1.42-(t-4.6)*.78):t-1.39 : t,
     );
     if (t > 3.1) {
       let rush = ease(3.1, 4.55);
@@ -235,7 +241,15 @@ function incidentShot(c, W, H, scene) {
       c.beginPath();
       c.ellipse(px, base, 0.105 * k, 0.024 * k, 0, 0, Math.PI * 2);
       c.fill();
-      water(c, px, base - k * y, k, Math.min(a * 11, Math.PI * 4.5));
+      water(c, px, base-k*y,k,Math.min(a*11,Math.PI*4.5));
+      if(Look.cfg.motion&&a>0){
+       c.fillStyle="#c5f2ffb3";
+       for(let i=1;i<=21;i++){
+        const b=(a+i*.061)%.59,dy=y+b*(i%6*.43-4.905*b);
+        if(dy<0||b>a)continue;
+        c.beginPath();c.arc(px+k*(b*((i%7)-4)*.55-.05),base-k*dy,.006*k,0,7);c.fill()
+       }
+      }
     }
   } else if (id === "lecture") {
     person(15, 0, 0.86, -0.32, left, t < 1.4 ? "argue" : "rant", t + 0.63);

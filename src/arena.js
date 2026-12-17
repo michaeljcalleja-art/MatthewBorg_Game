@@ -44,7 +44,7 @@ function Arena(load){
  function stand(c,w,h,venue,t,g,flipped){
   if(!Look.cfg.extras||!fans.naturalWidth||!signs.naturalWidth)return;
   c.save();c.translate(-w/2,0);c.scale(w/620,h/207);
-  const up=g.booking>0||g.scene?.id==="exit"||g.scene?.id==="trip"||g.goals>0&&g.t%11<1.2;
+  const up=g.booking>0||g.scene?.id==="exit"||g.scene?.id==="trip"||g.t-g.lastGoal<2;
   if(flipped){c.translate(620,0);c.scale(-1,1)}
   const base=venue?169:180;
   c.drawImage(plate(venue,up),0,0,620,207);

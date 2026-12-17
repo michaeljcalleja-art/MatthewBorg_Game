@@ -102,7 +102,7 @@ const Cast = (() => {
       offset = info.clips[clip][0] + frame * stride;
     const co = Math.cos(angle),
       si = Math.sin(angle);
-    const w = Math.ceil(scale * 2.12),
+    const w = Math.ceil(scale * (clip==="tumble"?3.1:2.12)),
       h = Math.ceil(scale * 2.34),
       ox = w / 2,
       oy = scale * 2.04;
@@ -125,7 +125,15 @@ const Cast = (() => {
       m.set(motion.subarray(seated, seated + 12), 0);
       m.set(motion.subarray(seated + 72 * 12, seated + stride), 72 * 12);
     }
-    let start = seatedGesture ? 0 : offset;
+    let start=seatedGesture?0:offset;
+    // Add a short ease into the forceful upper-body gestures, with legs
+    // anchored to the same seated or standing reference as the destination.
+    if(Look.cfg.motion&&frame<6&&["argue","rant","push","clap","talk"].includes(clip)){
+      let f=frame/6,w=f*f*(3-2*f),base=info.clips[seatedGesture?"sit":"idle"][0];
+      const sample=m.slice(start,start+stride);
+      for(let j=0;j<72*12;j++)sample[j]=motion[base+j]*(1-w)+sample[j]*w;
+      m=sample;start=0
+    }
     for (let j = 0, p = 0; j < v.length; j += 11, p += 3) {
       let a = v[j],
         b = v[j + 1],
@@ -157,6 +165,13 @@ const Cast = (() => {
       xyz[p] = ox + (X * co - Y * si) * scale;
       xyz[p + 1] = oy - (Z - z * tilt) * scale;
       xyz[p + 2] = z * scale;
+    }
+    // Keep the whole body above its receiving plane, including the last
+    // frames of the forward fall. Retain the vertical motion of the run.
+    if(clip==="tumble"&&frame>=25){
+      let lowest=-Infinity;
+      for(let i=1;i<xyz.length;i+=3)lowest=Math.max(lowest,xyz[i]-xyz[i+1]*tilt);
+      for(let i=1;i<xyz.length;i+=3)xyz[i]+=oy-lowest+.007*scale
     }
     // Average the face normals on the posed mesh before lighting. Use the
     // depth-buffer projection for both the surface and its per-vertex light.

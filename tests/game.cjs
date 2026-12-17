@@ -30,7 +30,7 @@ function pitch() {
   return () => {};
 }
 eval(
-  ["game", "touchline", "incidents", "camera"]
+  ["game", "touchline","voices", "incidents", "camera"]
     .map((p) => fs.readFileSync("src/" + p + ".js", "utf8"))
     .join("\n") +
     `
@@ -47,7 +47,7 @@ for(let i=0;i<castList.length;i++){
  chat(i);let t=g.t;step(.1);assert.equal(g.t,t);assert.equal(g.chat,i)
  els.nice.click();els.continue.click();assert.equal(g.chat,null)
 }
-assert.equal(g.chats,25)
+assert.equal(g.chats,54)
 chat(3);els.rude.click();els.continue.click();step(.1);assert.equal(g.cards,1)
 console.log('All speakers, match clock and dissent passed')
 start();g.surprises=[];sit();g.route=85
@@ -58,7 +58,7 @@ console.log('Travel and perimeter wrap passed')
 start();g.surprises=[];step(.05);vent('b');step(.05);assert.equal(g.cards,1)
 for(let i=0;i<60;i++)step(.05);vent('b');step(.05);assert.equal(g.cards,2);assert.equal(g.scene.id,"exit");assert(!g.straight);
 function hearing(reason,sharp){
- const before=g.t;for(let i=0;i<70&&active;i++)step(.1)
+ const before=g.t;for(let i=0;i<115&&active;i++)step(.1)
  assert(g.hearing&&!active);assert.equal(g.t,before);assert.equal(els.officeWords.textContent,complaints[reason]);
  assert(els.officeSpeaker.textContent.includes("Justin Fenech"));
  els[sharp?"excuse":"sorry"].click();assert.equal(els.office.className,"defence");
@@ -69,6 +69,13 @@ function hearing(reason,sharp){
 }
 hearing("rant",false);
 console.log("Two cautions, tunnel, office and apology passed")
+start();chat(23);els.rude.click();els.continue.click();assert.equal(g.ref,0);
+g.cards=1;chat(23);assert(els.words.textContent.includes("yellow"));els.nice.click();els.continue.click()
+chat(24);assert(els.words.textContent.includes("watching you"));els.nice.click();els.continue.click()
+stage("trip");dismiss(true);sceneStep(2.4);assert(els.stripTitle.textContent.includes("Liam"));assert(els.stripText.textContent.includes("fight"))
+sceneStep(1.5);assert(els.stripTitle.textContent.includes("Matthew"));sceneStep(1.7);assert(els.stripText.textContent.includes("Tunnel"))
+assert.equal(company.home.length,11);assert.equal(company.away.length,11)
+console.log("Quiet banter, callbacks, both elevens and red-card argument passed")
 assert.equal(reserves.length,9);assert.equal(technical.length,3);
 assert.equal(new Set(reserves.map(i=>castList[i][3])).size,9);
 assert.equal(new Set([...benchCrew.map(i=>castList[i][1]),...seats]).size,20)

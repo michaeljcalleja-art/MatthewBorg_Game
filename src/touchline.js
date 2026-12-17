@@ -17,10 +17,10 @@ const castList = [
   ["Swieqi captain", 3.8, 0.25, 0, 1, "idle"],
   ["Opposition coach", 12.35, 1.65, 3, 0, "idle"],
   ["Opposition striker", 8, 0.2, 4, 2, "idle"],
-  ["Assistant referee", -12, 0.15, 0, 3, "idle"],
-  ["Swieqi keeper", 86.45, 1.2, 0, 1, "idle"],
+  ["Assistant referee", -12, 0.15,12,3,"idle"],
+  ["Swieqi keeper", 86.45, 1.2,11,4,"idle"],
   ["Club treasurer", 171.45, 2, 2, 0, "idle"],
-  ["Opposition keeper", 256.45, 1.3, 4, 2, "idle"],
+  ["Opposition keeper", 256.45, 1.3,13,5,"idle"],
   ["Referee", 0, -1.6, 0, 3, "idle"],
   ["Assistant coach", -1.7, 4.65, 5, 0, "sit"],
   ["Keeper coach", -3.4, 4.65, 6, 0, "sit"],
@@ -319,6 +319,7 @@ function nearby() {
   let best = Infinity,
     id = 0;
   castList.forEach((p, i) => {
+    if(p[5]==="field")return;
     let d = Math.hypot(delta(p[1], g.x), p[2] - g.z);
     if (d < best) {
       best = d;
@@ -398,12 +399,11 @@ function travel() {
 }
 function chat(i = nearby()) {
   if (!canPlay() || g.booking > 0) return;
-  const person = castList[i],
-    lines = exchanges[i];
-  let n = g.turns[i] ?? Math.floor(Math.random() * lines.length);
-  g.turns[i] = (n + 1) % lines.length;
-  let [opening, polite, sharp, reply,kind] = lines[n];
-  if (i === 5 && g.goals === 8) {
+  const person=castList[i];
+  let [opening,polite,sharp,reply,kind]=nextExchange(i);
+  if(person[5]==="field")opening=(company.home.includes(i)?"Swieqi":"Visitors")+" · "+opening;
+  if (i === 5 && g.goals === 8&&!g.quips.eightReply) {
+    g.quips.eightReply=true;
     opening = "Eight lucky goals. You’ve been absolutely gifted this.";
     polite = "Quite. Shall we leave it at eight?";
     sharp = "Eight nil, and your best defender is the bloody crossbar.";
@@ -425,6 +425,8 @@ function chat(i = nearby()) {
   function answer(risky) {
     if (g.answered) return;
     g.answered = true;
+    if(i===23&&risky&&/Inter|Turin|Juventus/.test(sharp))g.nickPrank=true;
+    if(i===24&&risky)g.coachClash=true;
     g.sceneTime = 0;
     g.rage = Math.max(0, g.rage - (risky ? 39 : 18));
     let cost = i===23?-15:risky
@@ -471,19 +473,21 @@ $("walk").onclick = travel;
 
 // A second route into bench conversations makes every seat reachable on touch.
 function squad() {
-  if (!canPlay() || g.booking > 0 || !g.sitting) return;
+  if (!canPlay() || g.booking > 0) return;
   modal(
-    "Home dugout",
-    "Choose someone to talk to.",
-    "Back to the bench",
+    "Matchday squad",
+    "Pick someone for a word at the next break in play.",
+    "Back to match",
     resume,
   );
   $("panel").classList.add("roster");
   for (let [label, ids] of [
-    ["Next to Matthew",[23,24]],
+    ["At the dugout",[23,24,0,1,9]],
+    ["Match officials",[11,3,7]],
     ["Reserves · 9", reserves],
     ["Technical staff", technical],
-    ["Club officials", [0, 1]],
+    ["Swieqi",[4,8]],["Visitors",company.opposition],
+    ["Around the ground",company.crew],["Swieqi · On the pitch",company.home],["Visitors · On the pitch",company.away],
   ]) {
     const heading = document.createElement("h3");
     heading.textContent = label;
@@ -496,7 +500,7 @@ function squad() {
         thumb = document.createElement("canvas");
       thumb.width = 192;
       thumb.height = 120;
-      Cast.draw(
+      const portrait=()=>Cast.draw(
         thumb.getContext("2d"),
         96,
         407,
@@ -506,11 +510,17 @@ function squad() {
         i * 0.07,
         i % 2 ? 0.26 : -0.26,
         kit,
-        0.03,
+        0.03,castList[i][6]
       );
       if(i===23||i===24){
         const photo=document.createElement("div");photo.className="staffFace "+(i===24?"liam":"");b.append(photo,name)
-      }else b.append(thumb,name);
+      }else{
+        b.append(thumb,name);
+        if(i>24&&typeof IntersectionObserver!=="undefined"){
+          let observer=new IntersectionObserver(e=>{if(e[0].isIntersecting){portrait();observer.disconnect()}},{root:$("panel"),rootMargin:"140px"});
+          observer.observe(thumb)
+        }else portrait()
+      }
       b.onclick = () => {
         resume();
         chat(i);

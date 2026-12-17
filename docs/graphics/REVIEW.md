@@ -37,3 +37,10 @@ Groups in every pass
 - Drama — small eyes, detached card in some angled shots and background characters visible between speakers.
 - Exit — still limited to the existing rear walk, small hair silhouette and simple lighting.
 - Reduced the new shirt badges, darkened Liam’s trousers, refined Nicky’s hairline, changed the listening pose and restored bench neighbours around the two speakers. The older rig is still evident, especially in fingers, eyes and profile.
+
+## 5 · Conversation and movement
+- Bench — repetitive interviews, duplicate official portraits and a narrow gaze range.
+- Field — spectators react at the wrong times, ball movement ignores goals, arms snap at action starts.
+- Drama — a cropped forearm in the fall, a rigid final pose and an overlong slide.
+- Exit — brief reaction, a fixed camera, no reverse angle.
+- Reassigned several bodies and keeper kits, linked ball, crowd and net cues to the existing scoring schedule, eased selected upper-body gestures, widened the fall buffer and added ground contact and partial recovery. Preserved the official match timeline. The fall is a keyframed animation.

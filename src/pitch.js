@@ -235,7 +235,7 @@ function pitch() {
       return dir ? [x + d * dir, y, z + u] : [x + u, y, z + d];
     }
     let width = Math.max(1.2,center[2]*.09);
-    let flutter=.09*Math.sin(g.t*9)*Math.max(0,1-(g.t%11)*1.35)*(g.goals>0?1:0);
+    let flutter=.16*Math.sin(g.t*13)*Math.max(0,1-(g.t-(g.lastGoal??-2)))*(dir===1&&side===0||side===1&&!dir?1:0);
     for (let i = -3.66; i < 3.7; i += 0.19)
       {
        let mid=pt(i,1.13,1.44+.09*Math.cos(i*.43)+flutter);
@@ -373,11 +373,13 @@ function pitch() {
       c.beginPath();
       c.arc(0, 0, 0.11, 0, 7);
       c.fill();
-      c.rotate(lift * 26);
+      c.rotate(time*7);
+      c.strokeStyle="#263352aa";c.lineWidth=.004;
+      c.beginPath();c.arc(0,0,.053,0,7);c.stroke();
       c.fillStyle = "#162239";
       for (let i = 0; i < 5; i++) {
         c.rotate(1.257);
-        c.fillRect(-0.022, 0.052, 0.045, 0.046);
+        c.beginPath();for(let n=0;n<5;n++)c.lineTo(Math.sin(n*1.2566)*.024,.074+Math.cos(n*1.2566)*.025);c.fill();
       }
     } else {
       c.restore();
@@ -404,11 +406,12 @@ function pitch() {
   function scene(g, dt, speed, angle) {
     let { t, watch, action } = g;
     const sc = g.scene;
-    if (sc?.id === "exit" && sc.t >= 2.25) {
-      throughTunnel(c, W, H, sc.t - 2.25, tunnel,venueArt);
+    if (sc?.id === "exit" && sc.t >= tunnelStart) {
+      throughTunnel(c, W, H, sc.t - tunnelStart, tunnel,venueArt);
       return;
     }
     if (sc) t += sc.t;
+    const seatedHere=g.sitting&&(g.chat===null||benchCrew.includes(g.chat));
     const orbit = g.view && g.chat === null && !sc;
     yaw = orbit ? g.yaw : 0;
     Look.begin(yaw+sideAt(g.x)[0]*Math.PI/2);co = Math.cos(yaw);
@@ -417,7 +420,7 @@ function pitch() {
       place = sideAt(g.x),
       x = place[1],
       z = g.z,
-      close = (g.sitting && !orbit) || g.chat !== null;
+      close = (seatedHere && !orbit) || g.chat !== null;
     side = place[0];
     half = place[2];
     phase += dt * speed;
@@ -428,7 +431,7 @@ function pitch() {
     cy = narrow ? 2.95 : 2.67;
     const tx = x + delta(g.tx, g.x),
       tz = g.tz;
-    if (!g.sitting || orbit) {
+    if (!seatedHere || orbit) {
       let bg = skies[g.venue],
         edge = horizon + (cy * F) / (cz + 66),
         w = Math.max(W * 1.16, H * 1.78),
@@ -491,7 +494,7 @@ function pitch() {
           }c.restore()
         }
       }
-      if (!sc && !g.sitting && !close && Math.abs(x - tx) < 20) {
+      if (!sc && !seatedHere && !close && Math.abs(x - tx) < 20) {
         circle(tx, tz, 0.84, "#08cbba40");
         circle(tx, tz, 0.85, "#80ffdb", 2.6);
         circle(tx, tz, 0.7 + 0.06 * Math.sin(t * 4), "#c5fff2aa", 1);
@@ -509,18 +512,21 @@ function pitch() {
           z: zz,
           id,
           kit,
-          clip: id === -1 || i >= 20 ? "idle" : "run",
+          clip: id===-1||i>=20?"idle":i===0&&nextGoal&&nextGoal[0]-t<2.48&&nextGoal[0]-t>1.61?"kick":"run",
           shirt: i >= 20 ? 1 : Math.floor(i / 2) + 2,
-          time: t + (i % 4) * 0.15,
+          time: i===0&&nextGoal&&nextGoal[0]-t<2.48&&nextGoal[0]-t>1.61?2.48-(nextGoal[0]-t):t+(i%4)*.15,
           angle:
             ((Math.cos(0.39 * t + i * 0.15) > 0 ? 1 : -1) * Math.PI) / 2 +
             (side * Math.PI) / 2,
-          lift: id === -1 ? 0.12 + 0.38 * Math.abs(Math.sin(t * 3)) : 0,
+          lift: id===-1?.103+.15*Math.abs(Math.sin(t*5))+Math.sin(kick*2.8)*1.6:0,
         });
       }
       let bx = 20 * Math.sin(t * 0.39),
         bz = 11 + 14 * Math.sin(t * 0.32);
-      match(bx, bz, -1, 0, 0);
+      const nextGoal=incidents.find(a=>a[0]>t&&a[1]>g.goals);
+      const shoot=Look.cfg.motion?clamp(Math.max(g.t-(g.lastGoal??-3)<1?1-(g.t-g.lastGoal):0,nextGoal?1-(nextGoal[0]-t)*.5:0),0,1):0;
+      const kick=shoot*shoot*(3-2*shoot);
+      match(bx+(53-bx)*kick,bz+(1.2-bz)*kick,-1,0,0);
       for (let i = 0; i < 20; i++) {
         let u =
           i < 2
@@ -551,9 +557,9 @@ function pitch() {
         return;
       }
       castList.forEach(([name, u, v, id, kit, clip], i) => {
-        if (
+        if (clip==="field"||
           sideAt(u)[0] !== side ||
-          (close && (clip === "sit" || i === g.chat)) ||
+          (close && (clip === "sit" || i === g.chat || Math.abs(sideAt(u)[1]-x)<4)) ||
           (clip === "sit" && z < 2.2 && !orbit)
         )
           return;
@@ -562,7 +568,7 @@ function pitch() {
           x: a,
           z: v,
           id,
-          kit,
+          kit,shirt:castList[i][6],
           clip:
             i === 11 && g.booking > 0
               ? "card"
@@ -582,32 +588,20 @@ function pitch() {
           card: i === 11 && g.booking > 0,
         });
       });
-      if (!close && side === 0 && (z > 2.2 || orbit)) {
-        for (let j of [-2, 0, 2])
-          actors.push({
-            x: 12.05 + j * 0.85,
-            z: 4.65,
-            id: j === 0 ? 4 : j < 0 ? 9 : 10,
-            clip: "sit",
-            kit: 2,
-            angle: Math.PI,
-            time: t + j + 2,
-          });
-      }
       if (!close)
         actors.push({
           x,
           z,
           id: 1,
           clip:
-            (g.sitting ? (action ? "sit-" + action : "sit") : action) ||
+            (seatedHere ? (action ? "sit-" + action : "sit") : action) ||
             (speed > 0.1
               ? g.route !== null || keys.shift
                 ? "run"
                 : "walk"
               : "idle"),
           time: action ? 2.4 - g.cool + 0.37 : speed > 0.1 ? phase * 1.42 : t,
-          angle: g.sitting ? Math.PI : action ? 2.38 : angle,
+          angle: seatedHere ? Math.PI : action ? 2.38 : angle,
         });
       actors.sort((a, b) => depth(b.x, b.z) - depth(a.x, a.z)).forEach(actor);
       if (half === 33) goal(0, -1, 0);
@@ -632,8 +626,8 @@ function pitch() {
       let k = Math.min(H * (chatting ? 0.4 : 0.39), W * 0.49),
         base = H * (chatting ? 0.88 : 0.84);
       if (narrow) base = H * (chatting ? 0.625 : 0.762);
-      if (g.sitting && chatting) base -= H * 0.035;
-      if (g.sitting) {
+      if (seatedHere && chatting) base -= H * 0.035;
+      if (seatedHere) {
         let width = 6.96 * k,
           height = width / 3;
         let center = W / 2 - (chatting ? 0.425 * k : g.x * k);
@@ -664,7 +658,7 @@ function pitch() {
         c.fillRect(0, 0, W, Math.max(0, top));
       }
       if (chatting) {
-        if(g.sitting&&Look.cfg.extras&&W>H){
+        if(seatedHere&&Look.cfg.extras&&W>H){
           let group=[12,15,13,20].filter(x=>x!==g.chat);
           for(let j=0;j<group.length;j++){
             let a=castList[group[j]],right=j%2;
@@ -674,14 +668,14 @@ function pitch() {
           }
         }
         let p = castList[g.chat],
-          space = g.sitting ? k * 0.425 : Math.min(W * 0.219, k * 0.63);
+          space = seatedHere ? k * 0.425 : Math.min(W * 0.219, k * 0.63);
         Cast.draw(
           c,
           W / 2 - space,
           base,
           k,
           1,
-          g.sitting
+          seatedHere
             ? g.answered
               ? "sit-talk"
               : "sit"
@@ -699,7 +693,7 @@ function pitch() {
           base,
           k,
           p[3],
-          g.sitting
+          seatedHere
             ? g.answered
               ? "sit"
               : "sit-talk"
@@ -709,7 +703,7 @@ function pitch() {
           g.sceneTime,
           -1.02,
           p[4],
-          0.03,
+          0.03,p[6],
         );
       } else {
         for (let i of benchCrew) {
