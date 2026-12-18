@@ -245,6 +245,27 @@ const Look = (() => {
     ctx.fillStyle = contact;
     ctx.fillRect(-0.45, -0.45, 0.9, 0.9);
     ctx.restore();
+    if (k > 95) {
+      // Occlusion at the bucket pan, back, and soles. The shadow's
+      // vertical position follows the projected sole, even in a close shot.
+      const spot = (u, v, w, h, dark) => {
+        ctx.save();
+        ctx.translate(u, v);
+        ctx.scale(w, h);
+        let shade = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+        shade.addColorStop(0, dark);
+        shade.addColorStop(1, "rgba(12,9,16,0)");
+        ctx.fillStyle = shade;
+        ctx.fillRect(-1, -1, 2, 2);
+        ctx.restore();
+      };
+      for (const foot of o.feet)
+        spot(foot[0], foot[1] - 0.004, 0.149, 0.032, "#06060ae6");
+      if (seated) {
+        spot(0.015, -0.447, 0.333, 0.096, "#13060df2");
+        spot(0.012, -0.57, 0.289, 0.264, "#0f0b18ce");
+      }
+    }
     if (seated || k < [46, 32, 18, 10][q]) {
       ctx.restore();
       return;
@@ -416,11 +437,630 @@ const Look = (() => {
 })();
 
 ;
+// Poses are in metres with Z up and -Y forward. The root and both leg
+// chains stay in the seat. Rotate the spine around the pelvis and turn
+// the face independently at the neck. Hands follow the forearms.
+function seatedTurn(bones, start, stride, angle, speaker, frame) {
+  const out = bones.slice(start, start + stride);
+  function pivot(bone, x, y, z) {
+    return [0, 4, 8].map((row) => {
+      const i = bone * 12 + row;
+      return out[i] * x + out[i + 1] * y + out[i + 2] * z + out[i + 3];
+    });
+  }
+  function rotate(first, last, axis, centre, radians) {
+    let c = Math.cos(radians),
+      s = Math.sin(radians);
+    for (let b = first; b <= last; b++) {
+      for (let j = 0; j < 4; j++) {
+        const a = b * 12 + axis * 4 + j,
+          k = a + 4;
+        const x = j === 3 ? centre[axis] : 0,
+          y = j === 3 ? centre[axis + 1] : 0;
+        const u = out[a] - x,
+          v = out[k] - y;
+        out[a] = x + c * u - s * v;
+        out[k] = y + s * u + c * v;
+      }
+    }
+  }
+  const time = frame / 30;
+  const hip = pivot(0, 0, 0, 0.89518);
+  if (speaker) {
+    // Lift one forearm off the lap during a phrase. Keeping the other
+    // hand on the knee avoids the standing talk clip's dangling wrists.
+    const left = angle > 0,
+      elbow = left ? 36 : 55;
+    const wave =
+      Math.sin((time * Math.PI) / 4) ** 2 *
+      (0.65 + 0.17 * Math.sin(6.7 * time));
+    rotate(
+      elbow,
+      elbow + 16,
+      1,
+      pivot(elbow, left ? 0.41615 : -0.41615, 0.01921, 1.22987),
+      -wave,
+    );
+  }
+  const twist = angle * 0.245;
+  rotate(1, 1, 0, hip, twist * 0.45);
+  rotate(2, 2, 0, hip, twist * 0.82);
+  rotate(3, 71, 0, hip, twist);
+  const neck = pivot(5, 0, -0.008, 1.587);
+  rotate(4, 4, 0, neck, angle * 0.24);
+  rotate(5, 33, 0, neck, angle * 0.67);
+  if (speaker) rotate(5, 33, 1, neck, 0.044 * Math.sin(time * 5.7));
+  return out;
+}
+
+;
+function shortSleeves(tex) {
+  let polo = new Uint8ClampedArray(tex);
+  // The original shirt has one rolled sleeve and one long sleeve.
+  // Project the bare arm swatch onto both forearms at the same cuff line.
+  for (let y = 640; y < 866; y++)
+    for (let x = 0; x < 1024; x++) {
+      const p = (y * 1024 + x) * 4;
+      const r = polo[p],
+        g = polo[p + 1];
+      // Shoe islands abut the sleeve islands at the cuff.
+      const left = x < 325,
+        right = x >= 755;
+      if (y > 709 && r <= g && g > 0) continue;
+      if (left || (right && (y <= 850 || r > g * 1.6))) {
+        if (left && y >= 829) continue;
+        const u = Math.max(42, Math.min(236, left ? x : 1024 - x));
+        const v = 746 + Math.round(0.337 * (y - 640));
+        const src = (v * 1024 + u) * 4;
+        for (let i = 0; i < 3; i++)
+          polo[p + i] =
+            tex[src + i] * (0.87 + Math.min(1, (y - 639) / 18) * 0.13);
+      }
+    }
+  return polo;
+}
+function poloCollar(c, coach = false) {
+  c.save();
+  // A darker knitted layer just inside the open collar.
+  const neck = c.createLinearGradient(0, 498, 0, 550);
+  neck.addColorStop(0, "#111318");
+  neck.addColorStop(0.59, "#1a1b1e");
+  neck.addColorStop(1, "#101217");
+  c.fillStyle = neck;
+  c.beginPath();
+  c.moveTo(476, 487);
+  c.lineTo(549, 487);
+  c.lineTo(512, 549);
+  c.fill();
+
+  const collar = c.createLinearGradient(0, 492, 0, 555);
+  collar.addColorStop(0, coach ? "#003068" : "#0f1115");
+  collar.addColorStop(0.55, coach ? "#2575bc" : "#27292f");
+  collar.addColorStop(1, coach ? "#134883" : "#1d2025");
+  c.fillStyle = collar;
+  c.shadowBlur = 6;
+  c.shadowOffsetY = 3;
+  c.shadowColor = "#000e";
+  c.beginPath();
+  c.moveTo(450, 510);
+  c.lineTo(480, 493);
+  c.lineTo(512, 556);
+  c.lineTo(544, 493);
+  c.lineTo(577, 510);
+  c.lineTo(553, 554);
+  c.lineTo(520, 544);
+  c.lineTo(519, 600);
+  c.lineTo(505, 600);
+  c.lineTo(505, 544);
+  c.lineTo(470, 554);
+  c.fill();
+  c.shadowColor = "transparent";
+  c.strokeStyle = coach ? "#092e52" : "#0f1013";
+  c.lineWidth = 1.5;
+  c.stroke();
+  for (let k = 0; k < 2; k++) {
+    c.fillStyle = coach ? "#c8dcec" : "#414045";
+    c.beginPath();
+    c.arc(512, 555 + k * 25, 3, 0, 7);
+    c.fill();
+  }
+  c.restore();
+}
+// The two officials share the cut of the shirt but have different fabric,
+// finishes and insignia. Draw the embroidery in UV space once at load.
+function officialKit(tex, coach) {
+  const n = 1024,
+    canvas = document.createElement("canvas");
+  canvas.width = canvas.height = n;
+  const c = canvas.getContext("2d", { willReadFrequently: true });
+  const buf = new ImageData(shortSleeves(tex), n),
+    a = buf.data;
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      let i = (y * n + x) * 4,
+        r = a[i],
+        g = a[i + 1],
+        b = a[i + 2];
+      let sleeves = x <= 318 || x >= 706;
+      if ((x > 318 && x < 706 && y < 897) || (r > g && y > 442 && y < 640)) {
+        const f = Math.max(0.16, (r - 34) / 127);
+        const seam =
+          (sleeves && y > 625) ||
+          (!sleeves && Math.abs(x - 512) > 110 && y > 554);
+        const rib = seam ? 0.55 : 1;
+        a[i] = (coach ? 12 : 26) * rib * f;
+        a[i + 1] = (coach ? 94 : 30) * rib * f;
+        a[i + 2] = (coach ? 177 : 35) * rib * f;
+      } else if (sleeves && y >= 640 && r > g * 1.06) {
+        a[i] *= coach ? 0.976 : 0.94;
+        a[i + 1] *= coach ? 0.85 : 0.78;
+        a[i + 2] *= coach ? 0.79 : 0.69;
+      } else if (y < 437 || (!sleeves && y > 920)) {
+        const l = 0.25 * r + 0.57 * g + 0.18 * b;
+        a[i] = l * (coach ? 0.36 : 0.52);
+        a[i + 1] = l * (coach ? 0.42 : 0.61);
+        a[i + 2] = l * (coach ? 0.56 : 0.71);
+      }
+    }
+  c.putImageData(buf, 0, 0);
+  poloCollar(c, coach);
+  c.save();
+  c.translate(561, 605);
+  c.scale(0.83, 1);
+  c.fillStyle = "#fcf6ec";
+  c.strokeStyle = "#ed732d";
+  c.lineWidth = 2;
+  c.beginPath();
+  c.moveTo(-20, -20);
+  c.quadraticCurveTo(0, -24, 20, -20);
+  c.quadraticCurveTo(19, 12, 0, 21);
+  c.quadraticCurveTo(-19, 12, -20, -20);
+  c.fill();
+  c.stroke();
+  c.textAlign = "center";
+  c.font = "900 8px Arial";
+  c.fillStyle = "#081833";
+  c.fillText("SWIEQI", 0, -9, 34);
+  c.beginPath();
+  c.moveTo(-15, -4);
+  c.lineTo(15, -4);
+  c.lineTo(0, 13);
+  c.fill();
+  for (let x of [-5, 5]) {
+    c.beginPath();
+    c.arc(x, 0, 2.3, 0, Math.PI * 2);
+    c.fillStyle = "#fa7923";
+    c.fill();
+  }
+  c.restore();
+  c.fillStyle = "#e0e5ef";
+  c.font = "bold 14px Arial";
+  c.textAlign = "center";
+  c.fillText(coach ? "HC" : "NF", 461, 604);
+  return c.getImageData(0, 0, n, n).data;
+}
+
+// Attach the same solid rims used in the office to the animated head bone.
+// A reserved negative U identifies the frames for the close-range shader.
+function fitSpectacles(matt, bone) {
+  const detail = headDetails(false),
+    n = matt.vertices.length / 11;
+  const vertices = new Float32Array(
+    matt.vertices.length + (11 * detail.data.length) / 12,
+  );
+  vertices.set(matt.vertices);
+  const indices = new Uint16Array(matt.indices.length + detail.indices.length);
+  indices.set(matt.indices);
+  indices.set(
+    detail.indices.map((i) => n + i),
+    matt.indices.length,
+  );
+  for (
+    let i = 0, p = matt.vertices.length;
+    i < detail.data.length;
+    i += 12, p += 11
+  ) {
+    vertices.set(
+      [
+        detail.data[i],
+        detail.data[i + 1],
+        detail.data[i + 2],
+        -1,
+        0.5,
+        bone,
+        1,
+      ],
+      p,
+    );
+  }
+  return { ...matt, vertices, indices };
+}
+
+function jointFilter(v, tri, spacing, president = false) {
+  const count = v.length / 11;
+  // Build adjacency by position to retain the UV seam while fairing each
+  // angular elbow, knuckle and jaw after skinning. The eyes and lips stay put.
+  const groups = new Map(),
+    neighbors = [];
+  for (let i = 0; i < count; i++) {
+    const j = i * 11,
+      key = v[j] + " " + v[j + 1] + " " + v[j + 2];
+    if (!groups.has(key)) groups.set(key, new Set());
+    neighbors.push(groups.get(key));
+  }
+  for (let j = 0; j < tri.length; j += 3)
+    for (let d = 0; d < 3; d++) {
+      neighbors[tri[j + d]]
+        .add(tri[j + ((d + 1) % 3)])
+        .add(tri[j + ((d + 2) % 3)]);
+    }
+  const smooth = [],
+    dest = [];
+  for (let i = 0; i < count; i++) {
+    let j = i * 11,
+      x = Math.abs(v[j]),
+      z = v[j + 2];
+    const w =
+      v[j + 4] >= 1
+        ? president && z > 1.536 && z < 1.6
+          ? 0.43
+          : 0
+        : x > 0.18 && z > 1.01
+          ? 0.32
+          : 0;
+    if (w > 0 && neighbors[i].size) {
+      smooth.push({
+        p: i * spacing,
+        near: Array.from(neighbors[i], (k) => k * spacing),
+        w,
+      });
+      dest.push(0, 0, 0);
+    }
+  }
+  return function smoothJoints(data) {
+    let i = 0;
+    for (const { p, near, w } of smooth) {
+      for (let d = 0; d < 3; d++) {
+        let v = 0;
+        for (const q of near) v += data[q + d];
+        dest[i++] = data[p + d] * (1 - w) + v * (w / near.length);
+      }
+    }
+    i = 0;
+    for (const { p } of smooth)
+      for (let d = 0; d < 3; d++) data[p + d] = dest[i++];
+  };
+}
+
+;
+// One reusable, tightly cropped WebGL surface for near-field characters.
+// Pose vertices are shared with the CPU path, including the hand sockets.
+// Lighting and self-shadow are evaluated at the actual display resolution.
+function portraitRenderer() {
+  const target = document.createElement("canvas");
+  const gl = target.getContext("webgl2", {
+    alpha: true,
+    antialias: true,
+    premultipliedAlpha: true,
+    depth: true,
+  });
+  if (!gl) return null;
+  let lost = false;
+  target.addEventListener("webglcontextlost", () => (lost = true));
+  const vert = `
+precision highp float;
+layout(location=0) in vec3 position;
+layout(location=1) in vec3 normal;
+layout(location=2) in vec2 st;
+uniform vec2 size,corner;
+uniform vec3 origin,light;
+uniform bool shadow;
+out vec3 N,P,S;
+out vec2 uv;
+void main(){
+  vec3 p=(position-vec3(origin.xy,0.))/origin.z;
+  p.y=-p.y;
+  vec3 right=normalize(cross(vec3(0,1,0),light));
+  vec3 up=cross(light,right);
+  vec3 d=p-vec3(0,.98,0);
+  vec3 lens=vec3(dot(d,right),dot(d,up),-dot(d,light))*.85;
+  vec2 xy=((position.xy-corner)/size*2.-1.)*vec2(1.,-1.);
+  gl_Position=shadow ? vec4(lens,1.) : vec4(xy,-p.z*.51,1.);
+  P=p;N=normal*vec3(1.,-1.,1.);
+  S=lens*.5+.5;uv=st;
+}`;
+  const frag = `
+precision highp float;
+precision highp sampler2DShadow;
+in vec3 N,P,S;
+in vec2 uv;
+uniform vec3 light,grade;
+uniform float key,wet,contrast;
+uniform int actor,kit;
+uniform sampler2D faceMap,clothMap,labels;
+uniform sampler2DShadow blockers;
+out vec4 color;
+float shadows(float nl){
+  if(any(lessThan(S,vec3(0.)))||any(greaterThan(S,vec3(1.))))return 1.;
+  vec3 p=S-vec3(0.,0.,.0016+.0025*(1.-nl));
+  vec2 d=vec2(.0019,.0008);
+  return .25*(texture(blockers,p+vec3(d,0.))+texture(blockers,p-vec3(d,0.))
+      +texture(blockers,p+vec3(d.y,-d.x,0.))+texture(blockers,p-vec3(d.y,-d.x,0.)));
+}
+vec3 film(vec3 x){
+  return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);
+}
+vec3 team(vec3 c){
+  float u=uv.x,v=uv.y;
+  bool centre=u>.302&&u<.698;
+  if(kit>0){
+    float label=texture(labels,uv).a;
+    if((centre&&v<.855)||(v>.31&&v<.56)){
+      float l=.78+min(1.,c.g*1.55)*.27;
+      if(v<.049||(centre&&abs(u-.5)>.166)||(!centre&&(v<.332||v>.535)))return vec3(.07,.105,.17)*l;
+      vec3 base=kit==1 ? vec3(.968,.366,.06) : kit==2 ? vec3(.095,.33,.73) :
+        kit==4 ? vec3(.04,.69,.38) : kit==5 ? vec3(.7,.27,.85) : vec3(.88,.94,.13);
+      if(centre && v>.54 && v<.835) l*=.965+.035*sin(uv.x*147.);
+      return l*mix(base,vec3(.97),kit==1||v<.49 ? label:0.);
+    }
+    if((v<.21||v>.86)&&c.g>.53&&abs(c.r-c.g)<.12)return vec3(.1,.11,.17);
+    if(actor==4||actor==9||actor==12)c*=vec3(.81,.78,.73);
+  }else if(actor>=5&&actor<=7){
+    if((u<.33||u>.67)&&v<.44)c=vec3(.032,.036,.051)+c.g*.19;
+    else if((u>.33&&u<.67)||(v>.44&&v<.8)){
+      if(c.g<.408)c=vec3(.055,.271,.555)+c.g*vec3(.18,.49,.89);
+      else if(c.r>.4&&c.g>.412&&c.b>.425&&abs(u-.5)>.008)c*=vec3(.14,.47,.94);
+    }
+  }
+  return c;
+}
+void main(){
+  vec3 n=normalize(N);
+  if(n.z<0.)n=-n;
+  bool head=uv.y>=1.,rim=uv.x<0.;
+  vec2 faceUV=uv-vec2(0,1);
+  if(actor==16&&faceUV.y<.22){
+    // Fit the crown above the temples, reducing stretching at the UV pole.
+    float falloff=1.-smoothstep(.085,.218,faceUV.y);
+    float seam=1.-smoothstep(.0,.13,abs(faceUV.x-.5));
+    faceUV.x+=(faceUV.x<.5?-.055:.055)*falloff*seam;
+    faceUV.y=max(.018,faceUV.y-.026*falloff);
+  }
+  vec3 face=texture(faceMap,faceUV,-.48).rgb;
+  if(actor==16&&head&&uv.y<1.17){
+    vec3 crown=texture(faceMap,vec2(.315+.58*(uv.x-.5),.05+.24*(uv.y-1.)),.0).rgb;
+    face=mix(face,crown,1.-smoothstep(1.111,1.158,uv.y));
+  }
+  vec3 cloth=team(texture(clothMap,uv,-.33).rgb);
+  vec3 base=head?face:cloth;
+  if(actor==1){
+    if(!head&&base.r<.36&&base.g<.37)base*=vec3(.77,.91,1.1);
+    if(head&&uv.y<1.46)base*=mix(vec3(1.),vec3(.55,.53,.53),1.-smoothstep(1.12,1.194,uv.y));
+  }
+  if(rim)base=vec3(.065,.085,.12);
+  bool eyes=head&&uv.y>1.85&&uv.x>.177&&uv.x<.36;
+  float skin=smoothstep(.03,.12,base.r-base.b)*smoothstep(.19,.48,base.r);
+  if(kit!=0&&!head)skin=0.;
+  if(head&&actor>=16)base*=vec3(.99,1.056,1.092);
+  if(head&&actor==1)base*=vec3(.92,.9,.89);
+  float nl=max(0.,dot(n,light));
+  float vis=shadows(nl);
+  vec3 halfV=normalize(light+vec3(0,0,1));
+  float spec=max(dot(n,halfV),0.);
+  float edge=pow(1.-clamp(n.z,0.,1.),3.);
+  vec3 sky=mix(vec3(.43,.36,.33),vec3(.76,.876,1.03),n.y*.5+.5);
+  vec3 diffuse=sky*(.72+.14*n.z)+vec3(1.,.945,.84)*key*vis*(nl+.085*skin);
+  float bounce=max(0.,dot(n,vec3(.77,.25,-.58)));
+  diffuse+=vec3(.22,.235,.255)*bounce;
+  float ao=mix(.38,1.,smoothstep(.035,.38,P.y));
+  if(!head)ao*=1.-.24*(1.-smoothstep(.24,.56,P.y))*(1.-smoothstep(.02,.23,abs(P.x)));
+  vec3 albedo=pow(max(base,vec3(0.)),vec3(2.16));
+  float sheen=(.006+skin*.028+wet*.034)*pow(spec,20.+18.*skin);
+  if(eyes||rim)sheen=.31*pow(spec,65.);
+  vec3 result=(albedo*diffuse+sheen*vis+(.007+.012*bounce)*edge*vec3(.87,.94,1.)) * grade*ao;
+  if(eyes)result*=actor>=16?vec3(1.,.85,.71):vec3(1.12);
+  result=mix(result,mix(result,film(result*.71),.37),contrast);
+  color=vec4(pow(max(vec3(0.),result),vec3(1./2.2)),1.);
+}`;
+  const program = gl.createProgram();
+  for (const [type, src] of [
+    [gl.VERTEX_SHADER, vert],
+    [gl.FRAGMENT_SHADER, frag],
+  ]) {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, "#version 300 es\n" + src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS))
+      throw Error(gl.getShaderInfoLog(sh));
+    gl.attachShader(program, sh);
+    gl.deleteShader(sh);
+  }
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS))
+    throw Error(gl.getProgramInfoLog(program));
+  gl.useProgram(program);
+  const u = {};
+  for (
+    let i = 0;
+    i < gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS);
+    i++
+  ) {
+    let n = gl.getActiveUniform(program, i).name;
+    u[n] = gl.getUniformLocation(program, n);
+  }
+  const pos = gl.createBuffer(),
+    norm = gl.createBuffer(),
+    uv = gl.createBuffer(),
+    index = gl.createBuffer();
+  const maps = new Map(),
+    T = gl.TEXTURE_2D;
+  // Bound GPU copies on mobile. Never evict a texture currently sampled
+  // by this draw, even when changing the entire squad in one frame.
+  let texels = 0;
+  function texture(pixels, unit) {
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    let obj = maps.get(pixels);
+    if (!obj) {
+      const w = Math.sqrt(pixels.length / 4);
+      obj = gl.createTexture();
+      gl.bindTexture(T, obj);
+      gl.texImage2D(T, 0, gl.RGBA, w, w, 0, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+      gl.texParameteri(T, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(T, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(T, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.generateMipmap(T);
+      texels += pixels.length / 4;
+      maps.set(pixels, obj);
+      while (texels > 11534336 && maps.size > 3) {
+        const old = maps.keys().next().value;
+        gl.deleteTexture(maps.get(old));
+        maps.delete(old);
+        texels -= old.length / 4;
+      }
+    } else {
+      maps.delete(pixels);
+      maps.set(pixels, obj);
+      gl.bindTexture(T, obj);
+    }
+  }
+  gl.uniform1i(u.faceMap, 0);
+  gl.uniform1i(u.clothMap, 1);
+  gl.uniform1i(u.labels, 2);
+  gl.uniform1i(u.blockers, 3);
+  const depth = gl.createTexture(),
+    fb = gl.createFramebuffer(),
+    D = 512;
+  gl.activeTexture(gl.TEXTURE3);
+  gl.bindTexture(T, depth);
+  gl.texStorage2D(T, 1, gl.DEPTH_COMPONENT24, D, D);
+  for (let a of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER])
+    gl.texParameteri(T, a, gl.LINEAR);
+  gl.texParameteri(T, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, T, depth, 0);
+  gl.drawBuffers([gl.NONE]);
+  gl.readBuffer(gl.NONE);
+  if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
+    return null;
+  gl.enable(gl.DEPTH_TEST);
+  const empty = new Uint8Array(4);
+  const shadowProg = gl.createProgram();
+  for (const [type, src] of [
+    [gl.VERTEX_SHADER, vert],
+    [gl.FRAGMENT_SHADER, "precision highp float; void main(){}"],
+  ]) {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, "#version 300 es\n" + src);
+    gl.compileShader(sh);
+    gl.attachShader(shadowProg, sh);
+    gl.deleteShader(sh);
+  }
+  gl.linkProgram(shadowProg);
+  if (!gl.getProgramParameter(shadowProg, gl.LINK_STATUS))
+    throw Error(gl.getProgramInfoLog(shadowProg));
+  const su = {};
+  for (const name of ["shadow", "light", "origin"])
+    su[name] = gl.getUniformLocation(shadowProg, name);
+  function attrib(slot, b, data, n, step = 0, skip = 0) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, b);
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.STREAM_DRAW);
+    gl.enableVertexAttribArray(slot);
+    gl.vertexAttribPointer(slot, n, gl.FLOAT, false, step, skip);
+  }
+  const render = (
+    cut,
+    left,
+    top,
+    ox,
+    oy,
+    scale,
+    xyz,
+    normals,
+    v,
+    tri,
+    id,
+    head,
+    tex,
+    kit,
+    print,
+  ) => {
+    if (lost || gl.isContextLost()) return false;
+    const w = cut.width,
+      h = cut.height;
+    if (target.width < w || target.height < h) {
+      target.width = Math.max(target.width, Math.ceil(w / 128) * 128);
+      target.height = Math.max(target.height, Math.ceil(h / 128) * 128);
+    }
+    attrib(0, pos, xyz, 3);
+    attrib(1, norm, normals, 3);
+    attrib(2, uv, v, 2, 44, 12);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, index);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, tri, gl.STREAM_DRAW);
+    const sun = Look.light,
+      view = Look.view,
+      az = -0.87 - view;
+    const light = [Math.sin(az) * 0.8, 0.6, Math.cos(az) * 0.8];
+    const project = (p) => {
+      gl.uniform3fv(p.light, light);
+      gl.uniform3f(p.origin, ox, oy, scale);
+    };
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.viewport(0, 0, D, D);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    if (Look.cfg.shadows) {
+      gl.useProgram(shadowProg);
+      project(su);
+      gl.uniform1i(su.shadow, 1);
+      gl.drawElements(gl.TRIANGLES, tri.length, gl.UNSIGNED_SHORT, 0);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, w, h);
+    gl.useProgram(program);
+    project(u);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.uniform2f(u.size, w, h);
+    gl.uniform2f(u.corner, left, top);
+    gl.uniform3fv(
+      u.grade,
+      sun.tint.map((a) => a * sun.ev),
+    );
+    gl.uniform1i(u.actor, id);
+    gl.uniform1i(u.kit, kit);
+    gl.uniform1f(
+      u.key,
+      sun.lamps ? 1.12 : 0.59 + (0.62 * sun.lux) / (sun.lux + 17000),
+    );
+    gl.uniform1f(u.wet, sun.wet ? 1 : 0);
+    gl.uniform1f(
+      u.contrast,
+      Look.cfg.grade && Look.cfg.tone === "aces" ? 1 : 0,
+    );
+    texture(head, 0);
+    texture(tex, 1);
+    texture(print || empty, 2);
+    gl.drawElements(gl.TRIANGLES, tri.length, gl.UNSIGNED_SHORT, 0);
+    cut
+      .getContext("2d")
+      .drawImage(target, 0, target.height - h, w, h, 0, 0, w, h);
+    return !gl.isContextLost();
+  };
+  const gpuInfo = gl.getExtension("WEBGL_debug_renderer_info");
+  render.software =
+    !!gpuInfo &&
+    /swiftshader|llvmpipe|software|lavapipe/i.test(
+      gl.getParameter(gpuInfo.UNMASKED_RENDERER_WEBGL),
+    );
+  return render;
+}
+
+;
 // Microsoft Rocketbox, MIT. World-space bone transforms sampled at 30 Hz.
 // Rasterise the deformed mesh into a local depth buffer so mobile browsers
 // and devices without a GPU can use the very same geometry and animation.
 const Cast = (() => {
-  let info,
+  let renderClose,
+    dressed,
+    info,
     motion,
     people,
     ready,
@@ -503,7 +1143,7 @@ const Cast = (() => {
           get("officials.bin").then((r) => r.arrayBuffer()),
           atlas("nicky", 1024, 1, 1),
           atlas("liam", 1024, 1, 1),
-          Look.q > 1 ? atlas("secretary", 2048, 1, 1) : null,
+          atlas("secretary", 2048, 1, 1),
         ].map((job) => Promise.resolve(job).then(progress)),
       );
     heads.push(nicky[0], liam[0]);
@@ -525,6 +1165,20 @@ const Cast = (() => {
         return hero;
       },
     );
+    dressed = people.slice();
+    dressed[1] = fitSpectacles(people[1], info.head);
+    for (let i of [16, 17])
+      dressed[i] = { ...people[i], tex: officialKit(people[i].tex, i === 17) };
+    for (const id of [1, 16, 17]) {
+      const rig = dressed[id];
+      rig.smooth = jointFilter(rig.vertices, rig.indices, 3);
+    }
+    try {
+      renderClose = portraitRenderer();
+    } catch (e) {
+      if (typeof capture !== "undefined") throw e;
+      renderClose = null;
+    }
   }
   // Jersey numbers and crest are mapped to the shirt UVs, so they deform with the torso.
   const badges = new Map();
@@ -560,13 +1214,13 @@ const Cast = (() => {
     badges.set(number, data);
     return data;
   }
-  function pose(id, clip, frame, angle, scale, kit, tilt, shirt) {
+  function pose(id, clip, frame, angle, scale, kit, tilt, shirt, direct) {
     const {
       vertices: v,
       indices: tri,
       tex,
       head,
-    } = scale <= 62 ? people[id].far : people[id];
+    } = scale <= 62 ? people[id].far : dressed[id];
     const print = jersey(id, kit, shirt);
     const wet = Look.light.wet,
       lutR = Look.luts[0],
@@ -597,12 +1251,15 @@ const Cast = (() => {
       ? Math.abs(Math.sin(frame * 0.39)) * 0.012
       : 0;
     const blink = (frame + id * 11 + 1) % 73 < 4;
+    const speaker = clip === "sit-talk";
+    if (speaker) clip = "sit";
     const seatedGesture = clip.startsWith("sit-");
     if (seatedGesture) clip = clip.slice(4);
     const stride = info.count * 12,
       offset = info.clips[clip][0] + frame * stride;
-    const co = Math.cos(angle),
-      si = Math.sin(angle);
+    const turn = seated && Math.abs(angle) < 1.53 && angle !== 0;
+    const co = turn ? 1 : Math.cos(angle),
+      si = turn ? 0 : Math.sin(angle);
     const w = Math.ceil(
         scale *
           (clip === "tumble"
@@ -652,6 +1309,10 @@ const Cast = (() => {
       m = sample;
       start = 0;
     }
+    if (turn) {
+      m = seatedTurn(m, start, stride, angle, speaker, frame);
+      start = 0;
+    }
     for (let j = 0, p = 0; j < v.length; j += 11, p += 3) {
       let a = v[j],
         b = v[j + 1],
@@ -659,6 +1320,17 @@ const Cast = (() => {
         X = 0,
         Y = 0,
         Z = 0;
+      if (id >= 16 && v[j + 4] < 1 && a > 0.22 && d > 1.015) {
+        const fullness =
+          Math.min(1, (a - 0.22) * 10) *
+          Math.min(1, Math.max(0, (0.605 - a) * 8));
+        b += (b + 0.011) * 0.18 * fullness;
+      }
+      if (id === 16 && v[j + 4] > 1) {
+        const crown = Math.min(1, Math.max(0, (d - 1.715) * 14));
+        a *= 1 + 0.09 * crown;
+        d += 0.007 * crown;
+      }
       if (fine && Look.cfg.motion && v[j + 4] > 1 && b < -0.069) {
         const eyes = Math.abs(Math.abs(a) - 0.034);
         if (eyes < 0.023 && Math.abs(d - 1.687) < 0.013) {
@@ -675,8 +1347,19 @@ const Cast = (() => {
         Y += (m[k + 4] * a + m[k + 5] * b + m[k + 6] * d + m[k + 7]) * s;
         Z += (m[k + 8] * a + m[k + 9] * b + m[k + 10] * d + m[k + 11]) * s;
       }
-      X *= width;
-      Y *= 1 + (width - 1) * 0.77;
+      // Keep Liam's shoulders broad without spreading his shoes or
+      // taking over a neighbour's arm rest in the narrow bucket row.
+      const fit = seated ? Math.max(0, Math.min(1, (Z - 0.6) * 2.65)) : 1;
+      X *= 1 + (width - 1) * fit;
+      if (seated) {
+        // The narrow seat is lower than the motion capture chair.
+        Z -= 0.044 * Math.min(1, Math.max(0, Z * 2.35));
+        if (Z < 1.1 && Math.abs(X) > 0.24)
+          X =
+            Math.sign(X) *
+            (0.24 + 0.062 * Math.tanh((Math.abs(X) - 0.24) / 0.062));
+      }
+      Y *= 1 + (width - 1) * 0.77 * fit;
       if (seated) Z += Math.max(Z - 0.47, 0) * (height - 1);
       else Z *= height;
       if (
@@ -697,6 +1380,7 @@ const Cast = (() => {
       xyz[p + 1] = oy - (Z - z * tilt) * scale;
       xyz[p + 2] = z * scale;
     }
+    if (fine && dressed[id].smooth) dressed[id].smooth(xyz);
     // Keep the whole body above its receiving plane, including the last
     // frames of the forward fall. Retain the vertical motion of the run.
     if (clip === "tumble" && frame >= 25) {
@@ -730,283 +1414,27 @@ const Cast = (() => {
         normals[i + 2] += dz;
       }
     }
-    for (let i = 0; i < normals.length; i += 3) {
-      const x = normals[i],
-        y = normals[i + 1],
-        z = normals[i + 2],
-        inv = 1 / (Math.sqrt(x * x + y * y + z * z) || 1);
-      const front = z < 0 ? -1 : 1;
-      lightAt[i / 3] = Look.shade(
-        x * inv * front,
-        y * inv * front,
-        z * inv * front,
-      );
-    }
-    let depth = new Float32Array(w * h);
-    depth.fill(-100000);
-    let surface = document.createElement("canvas");
-    surface.width = w;
-    surface.height = h;
-    let ctx = surface.getContext("2d"),
-      image = ctx.createImageData(w, h),
-      out = image.data;
-    for (let t = 0; t < tri.length; t += 3) {
-      let A = tri[t],
-        B = tri[t + 1],
-        C = tri[t + 2],
-        a = A * 3,
-        b = B * 3,
-        d = C * 3;
-      let x = xyz[a],
-        y = xyz[a + 1],
-        z = xyz[a + 2],
-        x1 = xyz[b] - x,
-        y1 = xyz[b + 1] - y,
-        z1 = xyz[b + 2] - z,
-        x2 = xyz[d] - x,
-        y2 = xyz[d + 1] - y,
-        z2 = xyz[d + 2] - z;
-      let det = x1 * y2 - x2 * y1;
-      if (Math.abs(det) < 0.0001) continue;
-      let sign = 1,
-        baseLight = sign * lightAt[A],
-        dl = sign * lightAt[B] - baseLight,
-        el = sign * lightAt[C] - baseLight;
-      let u = v[A * 11 + 3],
-        r = v[A * 11 + 4],
-        du = v[B * 11 + 3] - u,
-        dr = v[B * 11 + 4] - r,
-        eu = v[C * 11 + 3] - u,
-        er = v[C * 11 + 4] - r;
-      let left = Math.max(0, Math.ceil(x + Math.min(0, x1, x2))),
-        right = Math.min(w - 1, Math.floor(x + Math.max(0, x1, x2))),
-        top = Math.max(0, Math.ceil(y + Math.min(0, y1, y2))),
-        bottom = Math.min(h - 1, Math.floor(y + Math.max(0, y1, y2)));
-      for (let j = top; j <= bottom; j++)
-        for (let i = left; i <= right; i++) {
-          let f = ((i - x) * y2 - (j - y) * x2) / det,
-            q = ((j - y) * x1 - (i - x) * y1) / det;
-          if (f < -0.00001 || q < -0.00001 || f + q > 1.00001) continue;
-          let pos = j * w + i,
-            D = z + z1 * f + z2 * q;
-          if (D < depth[pos]) continue;
-          depth[pos] = D;
-          let U = u + du * f + eu * q,
-            V = r + dr * f + er * q,
-            index =
-              V >= 1
-                ? ((((V - 1) * hsize) | 0) * hsize + ((U * hsize) | 0)) * 4
-                : (((V * 1024) | 0) * 1024 + ((U * 1024) | 0)) * 4;
-          let cloth = V >= 1 ? head : tex,
-            R = cloth[index],
-            G = cloth[index + 1],
-            L = cloth[index + 2];
-          let light = baseLight + dl * f + el * q;
-          if (kit && V < 1) {
-            const center = U > 0.302 && U < 0.698;
-            if ((center && V < 0.855) || (V > 0.31 && V < 0.56)) {
-              let lum = 0.79 + Math.min(1, G / 165) * 0.24;
-              let label =
-                print[(((V * 256) | 0) * 256 + ((U * 256) | 0)) * 4 + 3];
-              if (
-                V < 0.049 ||
-                (Math.abs(U - 0.5) > 0.166 && center) ||
-                (!center && (V < 0.332 || V > 0.535))
-              ) {
-                R = 21;
-                G = 35;
-                L = 57;
-              } else if (label > 75 && (kit === 1 || V < 0.49)) {
-                R = G = L = 246;
-              } else if (kit === 1) {
-                R = 242 * lum;
-                G = 95 * lum;
-                L = 19 * lum;
-              } else if (kit === 4) {
-                R = 9 * lum;
-                G = 177 * lum;
-                L = 102 * lum;
-              } else if (kit === 5) {
-                R = 177 * lum;
-                G = 71 * lum;
-                L = 216 * lum;
-              } else if (kit === 2) {
-                R = 24 * lum;
-                G = 90 * lum;
-                L = 193 * lum;
-              } else {
-                R = 224 * lum;
-                G = 241 * lum;
-                L = 41 * lum;
-              }
-            } else if (
-              (V < 0.21 || V > 0.86) &&
-              G > 135 &&
-              Math.abs(R - G) < 30
-            ) {
-              R = G = 27;
-              L = 41;
-            } else if (id === 4 || id === 9 || id === 12) {
-              R *= 0.81;
-              G *= 0.78;
-              L *= 0.73;
-            }
-          } else if (id >= 5 && id <= 7 && V < 1) {
-            if ((U < 0.33 || U > 0.67) && V < 0.44) {
-              let v = 8 + G * 0.19;
-              R = v;
-              G = v + 1;
-              L = v + 5;
-            } else if ((U > 0.33 && U < 0.67) || (V > 0.44 && V < 0.8)) {
-              if (G < 104) {
-                R = 14 + G * 0.18;
-                G = 69 + G * 0.49;
-                L = 142 + G * 0.89;
-              } else if (
-                R > 100 &&
-                G > 105 &&
-                L > 108 &&
-                Math.abs(U - 0.5) > 0.008
-              ) {
-                R *= 0.14;
-                G *= 0.47;
-                L *= 0.94;
-              }
-            } else if (id !== 5 && V > 0.8 && R > G + 10) {
-              R *= 1.32;
-              G *= 1.46;
-              L *= 1.55;
-            }
-          }
-          if (id >= 16 && V < 1 && R > G * 1.81 && G < 108) {
-            const v = R / 158;
-            if (id === 16) {
-              R = 23 * v;
-              G = 28 * v;
-              L = 32 * v;
-            } else {
-              R = 14 * v;
-              G = 97 * v;
-              L = 181 * v;
-            }
-            if (
-              U > 0.535 &&
-              U < 0.559 &&
-              V > 0.577 &&
-              V < 0.615 &&
-              Math.abs(U - 0.547) < Math.min(0.012, (0.616 - V) * 0.72)
-            ) {
-              R = 246;
-              G = 228;
-              L = 196;
-              if (V > 0.582 && V < 0.606 && Math.abs(U - 0.547) < 0.008) {
-                R = 239;
-                G = 91;
-                L = 16;
-              }
-            }
-          }
-          if (
-            id === 17 &&
-            V < 1 &&
-            (V < 0.44 || (U > 0.292 && U < 0.707 && V > 0.89))
-          ) {
-            R *= 0.49;
-            G *= 0.52;
-            L *= 0.61;
-          }
-          if (id === 16 && V >= 1 && v[A * 11 + 2] > 1.745 && R > 63) {
-            const hair = Math.max(0.24, 1 - (v[A * 11 + 2] - 1.745) * 25);
-            R *= hair;
-            G *= hair;
-            L *= hair;
-          }
-          if (fine) {
-            const grain =
-              ((Math.imul(index >> 2, 2654435761) >>> 24) - 128) * 0.00034;
-            if (V >= 1) {
-              light = 0.83 * light + 0.155 + grain * 0.46;
-              if (R > G + 16 && R > L + 13) {
-                R *= 1.035;
-                L *= 0.96;
-              }
-              if (wet) light *= 0.9;
-              if (V > 1.85 && U < 0.36 && U > 0.18) {
-                light *= 1.075;
-                if (G > 110 && U > 0.25 && U < 0.262) light += 0.14;
-              }
-            } else {
-              const rib =
-                (Math.floor(U * 390) + Math.floor(V * (kit ? 513 : 697))) & 1;
-              light += grain * 0.85 + (rib ? 0.016 : -0.016);
-              if (wet) light = light * 0.83 + 0.23 * Math.max(0, light - 1);
-              if (kit && v[A * 11 + 2] < 0.21) {
-                R *= 0.78 + 0.04 * (id % 5);
-                L *= 0.88 + 0.07 * (id % 4);
-              }
-            }
-          }
-          if (id === 1 && V < 1 && R < 75 && G < 75) {
-            R *= 0.78;
-            G *= 1.02;
-            L *= 1.36;
-          }
-          let n = pos * 4;
-          const row = Math.min(255, Math.max(0, (light * 140) | 0)) << 8;
-          out[n] = lutR[row + Math.min(R | 0, 255)];
-          out[n + 1] = lutG[row + Math.min(G | 0, 255)];
-          out[n + 2] = lutB[row + Math.min(L | 0, 255)];
-          out[n + 3] = 255;
-        }
-    }
-    ctx.putImageData(image, 0, 0);
-    // Frames attached to the head bone, with temples visible in profile.
-    if (id === 1) {
-      let k = start + info.head * 12;
-      function pt(a, b, d) {
-        let X = m[k] * a + m[k + 1] * b + m[k + 2] * d + m[k + 3],
-          Y = m[k + 4] * a + m[k + 5] * b + m[k + 6] * d + m[k + 7],
-          Z = m[k + 8] * a + m[k + 9] * b + m[k + 10] * d + m[k + 11];
-        return [
-          ox + (X * co - Y * si) * scale,
-          oy - (Z + (Y * co + X * si) * tilt) * scale,
-        ];
-      }
-      ctx.strokeStyle = "#111620";
-      ctx.lineWidth = Math.max(1, scale * 0.0054);
-      ctx.lineJoin = "round";
-      for (let s of [-1, 1]) {
-        if (co > 0) {
-          ctx.beginPath();
-          for (let [a, d] of [
-            [0.009, 1.704],
-            [0.073, 1.705],
-            [0.067, 1.67],
-            [0.014, 1.67],
-            [0.009, 1.704],
-          ])
-            ctx.lineTo(...pt(s * a, -0.113, d));
-          ctx.stroke();
-        }
-        if (s * si < 0) {
-          ctx.beginPath();
-          ctx.moveTo(...pt(s * 0.073, -0.11, 1.699));
-          ctx.lineTo(...pt(s * 0.085, 0.002, 1.693));
-          ctx.stroke();
-        }
-      }
-      if (co > 0) {
-        ctx.beginPath();
-        ctx.moveTo(...pt(-0.01, -0.114, 1.693));
-        ctx.lineTo(...pt(0.01, -0.114, 1.693));
-        ctx.stroke();
-      }
-    }
     // Hand attachment for the referee’s card and Matthew’s bottle.
     const k = start + 56 * 12;
     let x = m[k] * -0.615 - m[k + 1] * 0.087 + m[k + 2] * 1.012 + m[k + 3],
       y = m[k + 4] * -0.615 - m[k + 5] * 0.087 + m[k + 6] * 1.012 + m[k + 7],
       z = m[k + 8] * -0.615 - m[k + 9] * 0.087 + m[k + 10] * 1.012 + m[k + 11];
+    const feet = [];
+    if (scale >= 96) {
+      for (const s of [-1, 1]) {
+        let lo = Infinity,
+          hi = -Infinity,
+          sole = -Infinity;
+        for (let i = 0, p = 0; i < v.length; i += 11, p += 3) {
+          if (v[i + 2] > 0.062 || v[i] * s <= 0) continue;
+          lo = Math.min(lo, xyz[p]);
+          hi = Math.max(hi, xyz[p]);
+          sole = Math.max(sole, xyz[p + 1]);
+        }
+        if (isFinite(lo))
+          feet.push([((lo + hi) * 0.5 - ox) / scale, (sole - oy) / scale]);
+      }
+    }
     // Crop transparent margins out of the pose cache.
     let left = w,
       top = h,
@@ -1023,10 +1451,270 @@ const Cast = (() => {
     top = Math.max(0, Math.floor(top) - 3);
     cut.width = Math.ceil(right) - left + 4;
     cut.height = Math.ceil(bottom) - top + 4;
-    cut.getContext("2d").drawImage(surface, -left, -top);
-    surface.width = surface.height = 1;
+    const gpu =
+      !direct &&
+      scale >= 145 &&
+      Look.cfg.actors &&
+      renderClose &&
+      renderClose(
+        cut,
+        left,
+        top,
+        ox,
+        oy,
+        scale,
+        xyz,
+        normals,
+        v,
+        tri,
+        id,
+        head,
+        tex,
+        kit,
+        print,
+      );
+    if (!gpu) {
+      for (let i = 0; i < normals.length; i += 3) {
+        const x = normals[i],
+          y = normals[i + 1],
+          z = normals[i + 2],
+          inv = 1 / (Math.sqrt(x * x + y * y + z * z) || 1);
+        const front = z < 0 ? -1 : 1;
+        lightAt[i / 3] = Look.shade(
+          x * inv * front,
+          y * inv * front,
+          z * inv * front,
+        );
+      }
+      let depth = new Float32Array(w * h);
+      depth.fill(-100000);
+      let surface = document.createElement("canvas");
+      surface.width = w;
+      surface.height = h;
+      let ctx = surface.getContext("2d"),
+        image = ctx.createImageData(w, h),
+        out = image.data;
+      for (let t = 0; t < tri.length; t += 3) {
+        let A = tri[t],
+          B = tri[t + 1],
+          C = tri[t + 2],
+          a = A * 3,
+          b = B * 3,
+          d = C * 3;
+        let x = xyz[a],
+          y = xyz[a + 1],
+          z = xyz[a + 2],
+          x1 = xyz[b] - x,
+          y1 = xyz[b + 1] - y,
+          z1 = xyz[b + 2] - z,
+          x2 = xyz[d] - x,
+          y2 = xyz[d + 1] - y,
+          z2 = xyz[d + 2] - z;
+        let det = x1 * y2 - x2 * y1;
+        if (Math.abs(det) < 0.0001) continue;
+        let sign = 1,
+          baseLight = sign * lightAt[A],
+          dl = sign * lightAt[B] - baseLight,
+          el = sign * lightAt[C] - baseLight;
+        let u = v[A * 11 + 3],
+          r = v[A * 11 + 4],
+          du = v[B * 11 + 3] - u,
+          dr = v[B * 11 + 4] - r,
+          eu = v[C * 11 + 3] - u,
+          er = v[C * 11 + 4] - r;
+        let left = Math.max(0, Math.ceil(x + Math.min(0, x1, x2))),
+          right = Math.min(w - 1, Math.floor(x + Math.max(0, x1, x2))),
+          top = Math.max(0, Math.ceil(y + Math.min(0, y1, y2))),
+          bottom = Math.min(h - 1, Math.floor(y + Math.max(0, y1, y2)));
+        for (let j = top; j <= bottom; j++)
+          for (let i = left; i <= right; i++) {
+            let f = ((i - x) * y2 - (j - y) * x2) / det,
+              q = ((j - y) * x1 - (i - x) * y1) / det;
+            if (f < -0.00001 || q < -0.00001 || f + q > 1.00001) continue;
+            let pos = j * w + i,
+              D = z + z1 * f + z2 * q;
+            if (D < depth[pos]) continue;
+            depth[pos] = D;
+            let U = u + du * f + eu * q,
+              V = r + dr * f + er * q,
+              index =
+                V >= 1
+                  ? ((((V - 1) * hsize) | 0) * hsize + ((U * hsize) | 0)) * 4
+                  : (((V * 1024) | 0) * 1024 + ((U * 1024) | 0)) * 4;
+            let cloth = V >= 1 ? head : tex,
+              R = cloth[index],
+              G = cloth[index + 1],
+              L = cloth[index + 2];
+            if (U < 0 && id === 1) {
+              R = 21;
+              G = 24;
+              L = 27;
+            }
+            let light = baseLight + dl * f + el * q;
+            if (kit && V < 1) {
+              const center = U > 0.302 && U < 0.698;
+              if ((center && V < 0.855) || (V > 0.31 && V < 0.56)) {
+                let lum = 0.79 + Math.min(1, G / 165) * 0.24;
+                let label =
+                  print[(((V * 256) | 0) * 256 + ((U * 256) | 0)) * 4 + 3];
+                if (
+                  V < 0.049 ||
+                  (Math.abs(U - 0.5) > 0.166 && center) ||
+                  (!center && (V < 0.332 || V > 0.535))
+                ) {
+                  R = 21;
+                  G = 35;
+                  L = 57;
+                } else if (label > 75 && (kit === 1 || V < 0.49)) {
+                  R = G = L = 246;
+                } else if (kit === 1) {
+                  R = 242 * lum;
+                  G = 95 * lum;
+                  L = 19 * lum;
+                } else if (kit === 4) {
+                  R = 9 * lum;
+                  G = 177 * lum;
+                  L = 102 * lum;
+                } else if (kit === 5) {
+                  R = 177 * lum;
+                  G = 71 * lum;
+                  L = 216 * lum;
+                } else if (kit === 2) {
+                  R = 24 * lum;
+                  G = 90 * lum;
+                  L = 193 * lum;
+                } else {
+                  R = 224 * lum;
+                  G = 241 * lum;
+                  L = 41 * lum;
+                }
+              } else if (
+                (V < 0.21 || V > 0.86) &&
+                G > 135 &&
+                Math.abs(R - G) < 30
+              ) {
+                R = G = 27;
+                L = 41;
+              } else if (id === 4 || id === 9 || id === 12) {
+                R *= 0.81;
+                G *= 0.78;
+                L *= 0.73;
+              }
+            } else if (id >= 5 && id <= 7 && V < 1) {
+              if ((U < 0.33 || U > 0.67) && V < 0.44) {
+                let v = 8 + G * 0.19;
+                R = v;
+                G = v + 1;
+                L = v + 5;
+              } else if ((U > 0.33 && U < 0.67) || (V > 0.44 && V < 0.8)) {
+                if (G < 104) {
+                  R = 14 + G * 0.18;
+                  G = 69 + G * 0.49;
+                  L = 142 + G * 0.89;
+                } else if (
+                  R > 100 &&
+                  G > 105 &&
+                  L > 108 &&
+                  Math.abs(U - 0.5) > 0.008
+                ) {
+                  R *= 0.14;
+                  G *= 0.47;
+                  L *= 0.94;
+                }
+              } else if (id !== 5 && V > 0.8 && R > G + 10) {
+                R *= 1.32;
+                G *= 1.46;
+                L *= 1.55;
+              }
+            }
+            if (id >= 16 && scale <= 62 && V < 1 && R > G * 1.81 && G < 108) {
+              const v = R / 158;
+              if (id === 16) {
+                R = 23 * v;
+                G = 28 * v;
+                L = 32 * v;
+              } else {
+                R = 14 * v;
+                G = 97 * v;
+                L = 181 * v;
+              }
+              if (
+                U > 0.535 &&
+                U < 0.559 &&
+                V > 0.577 &&
+                V < 0.615 &&
+                Math.abs(U - 0.547) < Math.min(0.012, (0.616 - V) * 0.72)
+              ) {
+                R = 246;
+                G = 228;
+                L = 196;
+                if (V > 0.582 && V < 0.606 && Math.abs(U - 0.547) < 0.008) {
+                  R = 239;
+                  G = 91;
+                  L = 16;
+                }
+              }
+            }
+            if (
+              id === 17 &&
+              V < 1 &&
+              (V < 0.44 || (U > 0.292 && U < 0.707 && V > 0.89))
+            ) {
+              R *= 0.49;
+              G *= 0.52;
+              L *= 0.61;
+            }
+            if (id === 16 && V >= 1 && v[A * 11 + 2] > 1.745 && R > 63) {
+              const hair = Math.max(0.24, 1 - (v[A * 11 + 2] - 1.745) * 25);
+              R *= hair;
+              G *= hair;
+              L *= hair;
+            }
+            if (fine) {
+              const grain =
+                ((Math.imul(index >> 2, 2654435761) >>> 24) - 128) * 0.00034;
+              if (V >= 1) {
+                light = 0.83 * light + 0.155 + grain * 0.46;
+                if (R > G + 16 && R > L + 13) {
+                  R *= 1.035;
+                  L *= 0.96;
+                }
+                if (wet) light *= 0.9;
+                if (V > 1.85 && U < 0.36 && U > 0.18) {
+                  light *= 1.075;
+                  if (G > 110 && U > 0.25 && U < 0.262) light += 0.14;
+                }
+              } else {
+                const rib =
+                  (Math.floor(U * 390) + Math.floor(V * (kit ? 513 : 697))) & 1;
+                light += grain * 0.85 + (rib ? 0.016 : -0.016);
+                if (wet) light = light * 0.83 + 0.23 * Math.max(0, light - 1);
+                if (kit && v[A * 11 + 2] < 0.21) {
+                  R *= 0.78 + 0.04 * (id % 5);
+                  L *= 0.88 + 0.07 * (id % 4);
+                }
+              }
+            }
+            if (id === 1 && V < 1 && R < 75 && G < 75) {
+              R *= 0.78;
+              G *= 1.02;
+              L *= 1.36;
+            }
+            let n = pos * 4;
+            const row = Math.min(255, Math.max(0, (light * 140) | 0)) << 8;
+            out[n] = lutR[row + Math.min(R | 0, 255)];
+            out[n + 1] = lutG[row + Math.min(G | 0, 255)];
+            out[n + 2] = lutB[row + Math.min(L | 0, 255)];
+            out[n + 3] = 255;
+          }
+      }
+      ctx.putImageData(image, 0, 0);
+      cut.getContext("2d").drawImage(surface, -left, -top);
+      surface.width = surface.height = 1;
+    }
     return {
       surface: cut,
+      feet,
       ox: ox - left,
       oy: oy - top,
       scale,
@@ -1047,7 +1735,7 @@ const Cast = (() => {
     tilt = 0.22,
     shirt,
   ) {
-    const motionName = clip.replace("sit-", "");
+    const motionName = clip === "sit-talk" ? "sit" : clip.replace("sit-", "");
     const length = info.clips[motionName][1];
     if (["trip", "kick", "bottle", "tumble", "card", "whistle"].includes(clip))
       time = Math.min(time, (length - 1) / 30);
@@ -1059,30 +1747,54 @@ const Cast = (() => {
           : Look.q === 0
             ? 3
             : 2;
+    if (!far && renderClose?.software) {
+      if (
+        clip === "sit" ||
+        clip === "relaxed" ||
+        clip === "scan" ||
+        clip === "nervous" ||
+        clip === "idle"
+      )
+        step = 8;
+      if (clip === "sit-talk") step = 3;
+    }
     let f = Math.floor(((Math.max(0, time) * 30) % length) / step) * step;
-    let a = Math.round((angle * (far ? 4 : 12)) / Math.PI) % (far ? 8 : 24),
-      scale = far
-        ? k < 38
-          ? 38
-          : 62
-        : Math.min(
-            [207, 286, 451, 546][Look.q],
-            k < 111
-              ? 110
-              : k < 198
-                ? 198
-                : k < 320
-                  ? 302
-                  : [288, 355, 451, 546][Look.q],
-          );
-    // Cap supporting characters by on-screen coverage, preserving full detail
-    // for Matthew, Nicky and the head coach in the closer two-shots.
+    const steps = far ? 4 : 24;
+    let a = Math.round((angle * steps) / Math.PI) % (2 * steps);
+    const density = ctx.getTransform().a;
+    const screen = k * Math.max(1, Math.abs(density));
     const lead = id === 1 || id === 16 || id === 17;
-    if (!far && k < 398 && !lead)
-      scale = Math.min(scale, [139, 169, 227, 312][Look.q]);
-    if (!far && k < 398 && lead)
-      scale = Math.min(scale, [175, 200, 285, 365][Look.q]);
+    const limit = lead
+      ? [405, 708, 840, 1000][Look.q]
+      : [304, 491, 620, 778][Look.q];
+    // Thumbnail cards and distant runners need no offscreen GL readback.
+    let scale = far
+      ? k < 38
+        ? 38
+        : 62
+      : screen < 102
+        ? 110
+        : Math.min(limit, Math.ceil((screen * 1.14) / 48) * 48);
+    if (
+      ctx.canvas.width === 192 &&
+      ctx.canvas.height === 120 &&
+      renderClose?.software
+    )
+      scale = 144;
+    if (renderClose?.software && !lead && scale < 250 && clip !== "sit-talk")
+      scale = Math.min(scale, 144);
+    // On CPU-backed WebGL a depth pass and synchronous readback for
+    // every moving player stalls a brawl or camera sweep. Rasterise
+    // those poses directly, keeping the high-quality path for the bench,
+    // the two speakers, and the red-card close-up.
+    const direct = !!(
+      renderClose?.software &&
+      g &&
+      ((g.view && g.chat === null) || (g.scene && g.scene.id !== "exit"))
+    );
+    if (direct && !far) scale = Math.min(scale, [190, 225, 288, 340][Look.q]);
     let key = [
+      direct,
       Look.serial,
       Math.round(Look.view * 4),
       id,
@@ -1100,11 +1812,12 @@ const Cast = (() => {
         id,
         clip,
         f,
-        (a * Math.PI) / (far ? 4 : 12),
+        (a * Math.PI) / steps,
         scale,
         kit,
         tilt,
         shirt,
+        direct,
       );
       pixels += o.surface.width * o.surface.height;
       while (
@@ -1125,7 +1838,11 @@ const Cast = (() => {
       ["sit", "relaxed", "scan", "nervous", "scratch", "shrug"].includes(
         clip,
       ) || clip.startsWith("sit-");
-    if (ctx.canvas.id === "pitch" && clip !== "tumble" && clip !== "exit")
+    if (
+      (ctx.canvas.id === "pitch" || (seated && ctx.canvas.width >= 300)) &&
+      clip !== "tumble" &&
+      clip !== "exit"
+    )
       Look.shadow(ctx, x, y, k, o, seated);
     let s = k / o.scale;
     ctx.drawImage(
@@ -1144,7 +1861,10 @@ const Cast = (() => {
         throw e;
       })),
     // Share the already decoded bind meshes and skeleton with the office.
-    venueRig: () => ({ people, info, motion, jersey }),
+    venueRig: () => ({ people, dressed, info, motion, jersey }),
+    get closeRenderer() {
+      return renderClose ? "webgl2" : "cpu";
+    },
     officeRig: () => ({ matt: people[1], polo: people[16], info, motion }),
     draw,
   };
@@ -2036,9 +2756,9 @@ function officePrints(match, images) {
 function makeOffice() {
   const mesh = officeMesh(),
     { box, pipe, round, quad, tile, onDesk } = mesh;
-  const wood = 0x8b532f,
+  const wood = 0x774429,
     dark = 0x57321e,
-    oak = 0xa96f45,
+    oak = 0xa2663a,
     leather = 0x1c2630,
     cream = 0xeee1c7,
     metal = 0x353b43,
@@ -2048,7 +2768,7 @@ function makeOffice() {
     pipe([x, y, z], [x, y + h, z], r, r, c, m, segments);
   box(0, -0.05, 0, 5.2, 0.1, 4.6, 0x9c6644, 10);
   box(0, 2.83, 0, 5.2, 0.1, 4.6, cream);
-  box(0, 1.39, -2.27, 5.2, 2.8, 0.12, 0xc46533);
+  box(0, 1.39, -2.27, 5.2, 2.8, 0.12, 0xa15434);
   box(0, 1.39, 2.27, 5.2, 2.8, 0.12, 0x425362);
   box(2.52, 1.39, 0, 0.12, 2.8, 4.54, 0xc9b798);
   for (let dir of [-1, 1]) {
@@ -2086,7 +2806,7 @@ function makeOffice() {
     box(x, y, z + dir * 0.021, w + 0.024, h + 0.024, 0.012, 0xd3ac71, 7);
     tile(x, y, z + 0.03 * dir, w, h, id, dir);
   }
-  frame(-0.134, 1.514, -2.177, 0.613, 0.746, 1);
+  frame(-0.117, 1.446, -2.177, 0.553, 0.681, 1);
   frame(-1.112, 1.49, -2.176, 0.94, 0.49, 3);
   frame(1.123, 1.49, 2.177, 1.1, 0.9, 2, -1);
   frame(-1.04, 1.62, 2.176, 0.74, 0.84, 6, -1);
@@ -2202,7 +2922,12 @@ function makeOffice() {
     8,
     32,
   );
-  cyl(0.823, 1.17, -1.91, 0.17, 0.012, brass, 7);
+  cyl(0.823, 1.171, -1.91, 0.169, 0.009, brass, 7);
+  cyl(0.823, 1.394, -1.91, 0.105, 0.006, brass, 7);
+  cyl(0.823, 0.904, -1.91, 0.062, 0.009, brass, 7);
+  cyl(0.823, 0.911, -1.91, 0.033, 0.023, brass, 7);
+  cyl(0.905, 1.088, -1.91, 0.002, 0.093, brass, 7, 6);
+  round(0.905, 1.088, -1.91, 0.006, 0.009, 0.006, brass, 7, 8);
   pipe([-0.94, 0.875, -1.91], [-0.94, 1.076, -1.91], 0.092, 0.13, cream, 0, 20);
   for (let i = 0; i < 25; i++) {
     let a = i * 2.4,
@@ -2315,7 +3040,7 @@ function makeOffice() {
       mesh.data[(base + q) * 12 + 6] =
         0.501 + (i + (q === 1 || q === 2 ? 1 : 0)) * 0.0248;
   }
-  box(0.216, 0.777, -0.297, 0.274, 0.037, 0.063, 0x2a231d, 6);
+  box(0.216, 0.772, -0.297, 0.274, 0.029, 0.063, 0x2a231d, 6);
   box(0.216, 0.818, -0.297, 0.256, 0.078, 0.012, brass, 7);
   tile(0.216, 0.817, -0.289, 0.244, 0.068, 4);
   return { ...mesh.pack(), startOfCasters };
@@ -2344,24 +3069,24 @@ function headDetails(president) {
   const extra = officeMesh(),
     { pipe, round } = extra;
   const tint = president ? 0x393230 : 0x111824,
-    r = president ? 0.00129 : 0.0034;
+    r = president ? 0.00129 : 0.00273;
   for (let side of [-1, 1]) {
     let last;
     for (let j = 0; j <= 32; j++) {
       const a = (j * Math.PI) / 16;
       const p =
           side *
-          (0.039 +
-            0.031 * Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** 0.48),
+          (0.036 +
+            0.0295 * Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** 0.48),
         y =
           1.685 +
-          0.016 * Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** 0.57;
+          0.017 * Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** 0.57;
       const point = [p, -0.136 + 0.021 * Math.pow(p / 0.073, 2), y];
       if (last) pipe(last, point, r, r, tint, 7, 6, false);
       last = point;
     }
     pipe(
-      [side * 0.068, -0.116, 1.694],
+      [side * 0.066, -0.117, 1.694],
       [side * 0.085, -0.064, 1.694],
       r * 1.28,
       r * 1.45,
@@ -2378,12 +3103,11 @@ function headDetails(president) {
       7,
       7,
     );
-    round(side * 0.071, -0.116, 1.694, 0.003, 0.003, 0.003, 0x9b846c, 7, 6);
+    round(side * 0.066, -0.117, 1.694, 0.003, 0.003, 0.003, 0x9b846c, 7, 6);
   }
   pipe([-0.01, -0.137, 1.694], [0.01, -0.137, 1.694], r, r, tint, 7, 8);
   if (president) {
-    // A fitted, soft-edged beard under the lip. Its lower rim turns back
-    // towards the throat so the jaw reads from the side and from below.
+    // Hair follows the same head bone as the scalp and glasses.
     const { vertex, indices } = extra;
     const { unit } = OfficeMath;
     function grid(rows, cols, sample) {
@@ -2395,53 +3119,27 @@ function headDetails(president) {
           if (i && j) indices.push(a - 1, a, k, a - 1, k, k - 1);
         }
     }
-    grid(18, 52, (t, u) => {
-      const a = (u - 0.5) * 3.35,
-        ca = Math.cos(a),
-        sa = Math.sin(a),
-        edge = Math.abs(sa);
-      const top = 1.594 + 0.068 * edge ** 1.6;
-      const bulge = Math.sin(t * Math.PI);
-      const bottom = Math.max(0, (t - 0.677) * 3.096);
-      const z =
-        top -
-        (0.083 + 0.003 * ca) * t +
-        0.019 * bottom * bottom +
-        0.0013 * Math.sin(56 * a);
-      const X =
-        (0.061 + 0.021 * bulge - 0.026 * bottom ** 2 - 0.016 * edge ** 9) * sa;
-      const Y =
-        -0.029 -
-        ca * (0.094 + 0.027 * bulge - 0.068 * bottom ** 2) +
-        0.0011 * Math.sin(41 * a + 7 * t);
-      return [
-        [X, Y, z],
-        [sa, -ca, 0.34 - 1.67 * t],
-        0.5 + 0.155 * sa,
-        0.475 - 0.053 * edge + 0.143 * t + 0.004 * Math.sin(17 * a + t * 3),
-      ];
-    });
     // A swept crown with a soft hairline at the temples.
     grid(18, 48, (t, u) => {
       const theta = Math.PI * 2 * u;
       const c = Math.cos(theta),
         s = Math.sin(theta);
-      const turn = t * (1.846 - 0.49 * c + 0.096 * Math.sin(3 * theta + 0.85));
+      const turn = t * (1.715 - 0.72 * c + 0.096 * Math.sin(3 * theta + 0.85));
       const r = Math.sin(turn);
       const wave =
         r *
         (0.0025 * Math.sin(19 * theta - 2 * turn) +
           0.003 * Math.sin(9 * theta + 7 * turn));
-      const z = 1.712 + (0.123 + 0.009 * s * r + wave) * Math.cos(turn);
+      const z = 1.712 + (0.111 + 0.007 * s * r + wave) * Math.cos(turn);
       const taper = Math.min(1, Math.max(0, (t - 0.64) * 2.8));
       const X =
-        s * r * (0.096 + 0.57 * wave - 0.012 * taper * taper) - 0.008 * (1 - r);
+        s * r * (0.093 + 0.76 * wave - 0.012 * taper * taper) - 0.008 * (1 - r);
       const Y = -0.018 - c * r * (0.108 + 0.72 * wave - 0.029 * taper * taper);
       return [
         [X, Y, z],
         [s * r, -c * r, Math.cos(turn)],
-        0.133 + X * 0.873,
-        0.181 + 0.69 * Y + 0.011 * r,
+        0.147 + X * 1.46,
+        0.15 + 0.94 * Y + 0.009 * r,
       ];
     });
   }
@@ -2487,24 +3185,23 @@ function officeCharacter(rig, president) {
     data[p + 7] = v[j + 4] - (head ? 1 : 0);
     data[p + 8] = (president ? 1 : 3) + (head ? 0 : 1);
     data[p + 9] = data[p + 10] = data[p + 11] = 1;
+    if (president && !head && a > 0.22 && z > 1.015) {
+      // Restore upper-arm volume under the now shorter right sleeve.
+      const amount = saturate((a - 0.22) * 10) * saturate((0.605 - a) * 8);
+      bind[j + 1] += (b + 0.011) * 0.21 * amount;
+    }
     if (president && head) {
-      if (z < 1.564) {
-        const neck = saturate((1.564 - z) * 21) * saturate((z - 1.465) * 23);
-        bind[j] *= 1 - 0.096 * neck;
-        bind[j + 1] *= 1 - 0.12 * neck;
-      }
-      const beard =
-        saturate((1.641 - z) * 17.5) *
-        saturate((-b - 0.006) * 20) *
-        saturate((z - 1.485) * 19);
-      bind[j] *= 1 + beard * 0.235 + 0.105 * saturate((1.688 - z) * 31);
-      bind[j + 1] -=
-        0.014 * beard +
-        0.041 *
-          saturate((1.585 - z) * 28) *
-          saturate((z - 1.487) * 14) *
-          saturate((-b - 0.024) * 35);
-      bind[j + 2] -= 0.034 * beard;
+      // Shape the beard on the existing animated jaw so the surface is
+      // continuous at the lip, ears and under the chin. Preserve the neck.
+      const front = saturate((-b + 0.012) * 19);
+      const jaw =
+        saturate((1.658 - z) * 18) * saturate((z - 1.51) * 19) * front;
+      const chin =
+        saturate((1.611 - z) * 31) * saturate((z - 1.5) * 16) * front;
+      const neck = saturate((1.557 - z) * 31);
+      bind[j] *= 1 + 0.271 * jaw + 0.081 * chin - 0.15 * neck;
+      bind[j + 1] -= 0.009 * jaw + 0.009 * chin;
+      bind[j + 2] -= 0.006 * jaw + 0.025 * chin;
       const hair = saturate((z - 1.729) * 17);
       bind[j + 2] +=
         hair *
@@ -2513,23 +3210,24 @@ function officeCharacter(rig, president) {
           0.0015 * Math.sin(a * 206 + z * 79));
       bind[j] *= 1 + 0.202 * hair;
       bind[j + 1] -= hair * 0.005;
-      // Move the salt-and-pepper edge onto the jaw and fill in the temples.
-      let V = data[p + 7],
-        U = data[p + 6];
+      // Keep the eye and tooth UV islands intact.
+      const U = data[p + 6],
+        V = data[p + 7];
       if (V < 0.73) {
         data[p + 7] +=
-          saturate((V - 0.41) * 10) * 0.092 * saturate((0.715 - V) * 6.6) -
-          0.044 * saturate((0.249 - V) * 11) * saturate(V * 13);
+          (0.017 * saturate((V - 0.32) * 12) +
+            0.088 * saturate((V - 0.425) * 17)) *
+            saturate((0.709 - V) * 8) -
+          0.026 * saturate((0.252 - V) * 11) * saturate(V * 13);
         data[p + 6] +=
           Math.sign(U - 0.5) *
-          saturate(Math.abs(U - 0.5) * 6) *
-          saturate((0.28 - V) * 13) *
-          0.027;
+          saturate(Math.abs(U - 0.5) * 8) *
+          saturate((0.255 - V) * 12) *
+          0.028;
       }
-      if (b < -0.087 && z > 1.58 && z < 1.665)
-        data[p + 7] += 0.014 * Math.max(0, 1 - Math.abs(z - 1.612) * 19);
     }
   }
+  const smoothJoints = jointFilter(v, tri, 12, president);
   function animate(t, beat, phase, cheeky, talking) {
     const speaking = president ? phase !== 1 : phase === 1;
     const verbal = speaking && talking > 0,
@@ -2568,7 +3266,7 @@ function officeCharacter(rig, president) {
       v1 = Math.cos(nod),
       v2 = Math.sin(nod);
     const head = pivot(5, 0, 0, 1.575);
-    const width = president ? 1.255 : 1.05;
+    const width = president ? 1.15 : 1.05;
     const blink =
       gesture *
       Math.max(0, Math.cos((t + (president ? 1.32 : 0)) * 1.876) * 100 - 99);
@@ -2587,7 +3285,7 @@ function officeCharacter(rig, president) {
       0.107 +
       activity *
         (president
-          ? 0.68 + 1.18 * lift
+          ? 0.73 + 0.841 * lift
           : cheeky
             ? 0.78 + 0.98 * lift
             : 0.49 + 0.85 * lift);
@@ -2595,6 +3293,10 @@ function officeCharacter(rig, president) {
     const elbowAt = president
       ? pivot(55, -0.41615, 0.01921, 1.22987)
       : pivot(36, 0.41615, 0.01921, 1.22987);
+    const wrist = president
+      ? pivot(56, -0.595, -0.074, 1.033)
+      : pivot(37, 0.595, -0.074, 1.033);
+    const bendWrist = activity * (0.39 - 0.26 * lift);
     const E = Math.cos(armTurn),
       S = Math.sin(armTurn);
     function put(p, x, y, z, headWeight, armWeight) {
@@ -2613,15 +3315,17 @@ function officeCharacter(rig, president) {
         y += headWeight * (yy * v1 - Z * v2 - Y);
         z += headWeight * (yy * v2 + Z * v1 - Z);
       }
+      // Tuck the chin towards the collar and allow the shoulders to settle.
+      if (president) z -= 0.026 * saturate((z - 1.1) * 9);
       let bend =
         Math.max(0, z - 0.65) * (lean + gesture * 0.007 * Math.sin(t * 2.55));
       y -= bend;
       z -= bend * 0.107;
-      const depth = president ? 1.098 : 1.04;
+      const depth = president ? 1.05 : 1.04;
       const torso = president
-        ? saturate((1.25 - z) * 7) * saturate((z - 0.5) * 7)
+        ? saturate((1.23 - z) * 5) * saturate((z - 0.5) * 7)
         : 0;
-      x *= 1 + torso * (0.093 + 0.144 * saturate((0.23 - Math.abs(x)) * 17));
+      x *= 1 + torso * (0.131 + 0.192 * saturate((0.23 - Math.abs(x)) * 17));
       if (president)
         y -=
           torso *
@@ -2653,6 +3357,7 @@ function officeCharacter(rig, president) {
         Y = 0,
         Z = 0,
         weight = 0,
+        palm = 0,
         arm = 0;
       if (bind[j + 4] >= 1 && b < -0.068) {
         if (
@@ -2689,7 +3394,10 @@ function officeCharacter(rig, president) {
             bones[k + 11]) *
           s;
         if (id >= 5 && id < 34) weight += s;
-        if (president ? id >= 55 && id < 72 : id >= 36 && id < 53) arm += s;
+        if (president ? id >= 55 && id < 72 : id >= 36 && id < 53) {
+          arm += s;
+          if (id !== (president ? 55 : 36)) palm += s;
+        }
       }
       if (president && bind[j + 4] < 1 && Y < 0)
         Y -=
@@ -2697,14 +3405,22 @@ function officeCharacter(rig, president) {
           saturate((Z - 0.68) * 4) *
           saturate((1.16 - Z) * 6) *
           saturate((0.23 - Math.abs(X)) * 16);
+      if (palm && bendWrist) {
+        const c = Math.cos(bendWrist) - 1,
+          s = Math.sin(bendWrist);
+        const y = Y - wrist[1],
+          z = Z - wrist[2];
+        Y += palm * (c * y + s * z);
+        Z += palm * (c * z - s * y);
+      }
       put(p, X, Y, Z, weight, arm);
       data[p + 3] = data[p + 4] = data[p + 5] = 0;
     }
+    smoothJoints(data);
     for (let p = 0; p < details.data.length; p += 12) {
       const g = details.data,
         k = 60;
-      const jawDrop = g[p + 8] === 1 && g[p + 2] < 1.65 ? mouth * 0.73 : 0;
-      const pos = pivot(5, g[p], g[p + 1], g[p + 2] - jawDrop);
+      const pos = pivot(5, g[p], g[p + 1], g[p + 2]);
       put(p + offset, ...pos, 1, 0);
       for (let j = 0; j < 3; j++) {
         let i = k + [0, 8, 4][j];
@@ -2758,42 +3474,24 @@ function officeClothes(rig) {
     c.putImageData(new ImageData(data, n, n), 0, 0);
     return cv;
   };
-  let polo = new Uint8ClampedArray(rig.polo.tex);
+  const polo = shortSleeves(rig.polo.tex);
   for (let p = 0; p < polo.length; p += 4) {
-    let r = polo[p],
-      g = polo[p + 1];
-    if (r > g * 1.71 && g < 110) {
-      let fold = 9 + (r - 70) * 0.29;
+    const r = polo[p],
+      g = polo[p + 1],
+      x = (p >> 2) % 1024,
+      y = p >> 12;
+    if ((x > 318 && x < 706 && y < 897) || (y > 442 && y < 640 && r > g)) {
+      let fold = 5 + (r - 65) * 0.319;
+      if (y > 625 && (x < 307 || x > 715))
+        fold *= 0.79 + 0.18 * Math.cos(2.6 * x);
       polo[p] = fold;
-      polo[p + 1] = fold + 1;
-      polo[p + 2] = fold + 4;
+      polo[p + 1] = fold + 2;
+      polo[p + 2] = fold + 5;
     }
   }
   const black = from(polo, 1024),
     c = black.getContext("2d");
-  c.fillStyle = "#17191d";
-  c.beginPath();
-  c.moveTo(450, 510);
-  c.lineTo(477, 495);
-  c.lineTo(512, 556);
-  c.lineTo(548, 495);
-  c.lineTo(577, 510);
-  c.lineTo(553, 554);
-  c.lineTo(520, 544);
-  c.lineTo(519, 600);
-  c.lineTo(505, 600);
-  c.lineTo(505, 544);
-  c.lineTo(470, 554);
-  c.fill();
-  c.strokeStyle = "#3e4043";
-  c.lineWidth = 1.5;
-  c.stroke();
-  for (let k = 0; k < 2; k++) {
-    c.fillStyle = "#414045";
-    c.beginPath();
-    c.arc(512, 555 + k * 25, 3, 0, 7);
-    c.fill();
-  }
+  poloCollar(c);
   c.fillStyle = "#efe9d9";
   c.beginPath();
   c.moveTo(551, 575);
@@ -2807,6 +3505,13 @@ function officeClothes(rig) {
   c.font = "bold 6px Arial";
   c.fillText("SWIEQI", 553, 584);
   c.fillText("UNITED", 554, 591);
+  c.beginPath();
+  c.moveTo(556, 594);
+  c.lineTo(575, 594);
+  c.lineTo(565, 605);
+  c.fill();
+  c.fillStyle = "#ff8035";
+  c.fillRect(563, 595, 4, 4);
   const blue = new Uint8ClampedArray(rig.matt.tex);
   for (let p = 0; p < blue.length; p += 4)
     if (blue[p] < 80 && blue[p + 1] < 80) {
@@ -2900,11 +3605,11 @@ function officeGPU(canvas, meshes, textures) {
    return v/9.;
  }
  vec3 surface(){
-   if(kind==1)return texture(justin,uv).rgb;
-   if(kind==2)return texture(polo,uv).rgb;
-   if(kind==3)return texture(matt,uv).rgb;
-   if(kind==4)return texture(suit,uv).rgb;
-   if(kind==5||kind==11)return texture(art,uv).rgb;
+   if(kind==1)return texture(justin,uv,-.62).rgb;
+   if(kind==2)return texture(polo,uv,-.44).rgb;
+   if(kind==3)return texture(matt,uv,-.62).rgb;
+   if(kind==4)return texture(suit,uv,-.44).rgb;
+   if(kind==5||kind==11)return texture(art,uv,-.38).rgb;
    if(kind==6||kind==10){
      vec2 q=vec2(P.x+.7*P.z,.86*P.z+P.y*1.91);
      if(kind==10){
@@ -2940,30 +3645,47 @@ function officeGPU(canvas, meshes, textures) {
    }
    float diffuse=cosine*shadow;
    bool skin=kind==1||kind==3;
-   if(skin)diffuse=(.18+.82*cosine)*(.5+.5*vis);
+   bool eyes=skin&&uv.y>.84&&uv.x>.202;
+   if(skin)diffuse=max(.0,dot(n,L)*.78+.22)*(.36+.64*vis);
+   if(eyes)albedo*=vec3(.86,.85,.82);
    vec3 lamp=vec3(.823,1.22,-1.91)-P;
-   float tungsten=.2*max(.1,dot(n,normalize(lamp)))/(.08+dot(lamp,lamp));
-   float daylight=1.07;
+   float tungsten=.168*max(.1,dot(n,normalize(lamp)))/(.08+dot(lamp,lamp));
+   float daylight=smoothstep(-2.2,-.36,P.z)*.35+.79;
    if(kind==0||kind==6||kind==10){
     float band=P.y+P.x*.45+P.z*.22;
-    daylight+=.24*smoothstep(.075,.084,abs(fract(band*6.1)-.5))*smoothstep(-1.2,.3,P.x);
+    daylight+=.27*smoothstep(.078,.132,abs(fract(band*6.1)-.5))*smoothstep(-1.2,.3,P.x);
    }
-   vec3 lights=vec3(.318,.345,.386)+vec3(.105,.12,.145)*n.y+
-       vec3(1.018,.928,.821)*diffuse*daylight+
-       vec3(.99,.49,.16)*tungsten+
-       vec3(.24,.15,.1)*max(0.,dot(n,D));
-   if(skin)lights+=vec3(.02,.012,.012);
+   vec3 lights=vec3(.23,.248,.278)+vec3(.11,.12,.15)*n.y+
+       vec3(1.14,1.10,1.02)*diffuse*daylight+
+       vec3(1.12,.51,.21)*tungsten+
+       vec3(.22,.15,.106)*max(0.,dot(n,D));
+   if(skin)lights+=vec3(.058,.024,.021);
+   if(kind==2||kind==4) {
+     // Broad occlusion across the lower shirt, inside the sleeves and
+     // beneath the chin, independent of the key-light shadow map.
+     occlusion*=.59+.41*smoothstep(.61,.991,P.y);
+     if(kind==2)occlusion*=1.-.49*exp(-34.*abs(P.y-1.159)-11.*abs(P.x));
+   }
+   if(skin&&kind==1&&uv.y<.82) occlusion*=.39+.61*smoothstep(1.12,1.237,P.y);
    vec3 rgb=albedo*albedo*max(lights,.02)*occlusion;
-   float gloss=kind==7?.55:kind==6?.078:skin?.038:kind==9?.015:.022;
+   float gloss=kind==7?.47:kind==6?.041:skin?.044:kind==9?.014:kind==2?.017:.016;
    float f=pow(1.-max(dot(n,V),0.),3.);
    vec3 H=normalize(L+V);
    rgb+=vec3(.94,.88,.75)*gloss*pow(max(dot(n,H),0.),kind==7?54.:31.)*shadow;
    rgb+=vec3(.91,.56,.29)*f*max(0.,dot(n,D))*(kind==7?.67:skin?.102:.044);
+   if(eyes)rgb+=vec3(.94,.97,1.)*.4*pow(max(0.,dot(n,H)),128.);
    if(kind==7){
-     float r=reflect(-V,n).y;
-     rgb+=albedo*(.1+.36*pow(abs(r),6.)+.35*smoothstep(.67,.99,sin(12.*r)));
+     vec3 r=reflect(-V,n);
+     float window=smoothstep(.63,.98,-r.x);
+     float ceiling=.34*pow(abs(r.y),9.);
+     float blind=.034+.049*cos(31.*r.y);
+     rgb=rgb*.7+albedo*(.041+ceiling+window*(.72+blind));
    }
-   if(kind==8)rgb=albedo*vec3(1.65,1.155,.87);
+   if(kind==8){
+     float cloth=1.-.065*pow(abs(sin(72.*atan(n.z,n.x))),4.);
+     float rim=1.-.19*smoothstep(.034,.12,abs(P.y-1.29));
+     rgb=albedo*vec3(1.88,1.24,.81)*(.71+.4*max(0.,dot(n,V)))*rim*cloth;
+   }
    if(kind==0||kind==6||kind==10){
      if(P.z< -1.51&&P.y>.84){
        float shelfDistance=abs(P.x)-1.17;
@@ -2971,15 +3693,28 @@ function officeGPU(canvas, meshes, textures) {
        rgb*=1.-alcove*smoothstep(-.13,.05,shelfDistance);
        rgb+=vec3(.097,.049,.012)*exp(-6.*length(lamp));
      }
-     rgb*=.976+.048*hash(floor((P.xy+P.zy)*530.));
+     rgb*=.96+.08*hash(floor((P.xy+P.zy)*530.));
    }
    if(kind==11)rgb=albedo*vec3(1.18,1.31,1.46)+.19;
    if(kind==9)rgb+=.003*hash(floor(P.xy*640.));
+   if(kind==2||kind==4) {
+     vec3 thread=vec3(.048,.06,.085);
+     rgb+=thread*f*(.12+.66*max(0.,dot(n,L)))*smoothstep(.66,1.14,P.y);
+   }
+   if(kind==6&&P.y>.743&&P.y<.757){
+     // The tabletop catches a broad, rough reflection of the window.
+     vec3 r=reflect(-V,n);
+     float gleam=smoothstep(.35,.91,-r.x)*smoothstep(.0,.44,r.y);
+     rgb+=vec3(.079,.081,.094)*gleam;
+   }
    if(kind==2||kind==4)rgb*=.95+.098*hash(floor(uv*1200.));
    vec2 screen=gl_FragCoord.xy/viewport-.5;
    float vignette=1.-.53*dot(screen,screen);
    vec3 display=sqrt(max(rgb,0.))*vignette;
-   display= (display-.41)*1.052+.41;
+   display= (display-.41)*1.042+.41;
+   // Soft shoulder retains gradients in lamps and bright skin.
+   vec3 high=max(display-.79,0.);
+   display=display-high+high/(1.+high*3.86);
    display+=.013*(hash(gl_FragCoord.xy)-.5);
    pixel=vec4(display,1.);
  }`,
@@ -3024,11 +3759,23 @@ function officeGPU(canvas, meshes, textures) {
     throw Error("Office depth target unavailable");
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   gl.useProgram(main);
+  const anisotropic = gl.getExtension("EXT_texture_filter_anisotropic");
   const upload = textures.map((pic, i) => {
     const tex = own(gl.createTexture(), "deleteTexture");
     gl.activeTexture(gl.TEXTURE0 + i);
     gl.bindTexture(gl.TEXTURE_2D, tex);
     param(gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    if (anisotropic && Look.q > 0 && i === 4) {
+      const samples = Math.min(
+        4,
+        gl.getParameter(anisotropic.MAX_TEXTURE_MAX_ANISOTROPY_EXT),
+      );
+      gl.texParameterf(
+        gl.TEXTURE_2D,
+        anisotropic.TEXTURE_MAX_ANISOTROPY_EXT,
+        samples,
+      );
+    }
     param(gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     param(gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     param(gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
@@ -3461,6 +4208,11 @@ const Hearing = (() => {
       if (!w || !h) return;
       portrait = w < h;
       compact = !portrait && h < 530;
+      const tools = $("officeTools");
+      tools.style.top =
+        portrait || compact
+          ? $("location").offsetTop + $("location").offsetHeight + 6 + "px"
+          : "";
       width = compact ? w - meeting.offsetWidth : w;
       heightPx = portrait ? h - meeting.offsetHeight : h;
       heightPx = Math.max(155, heightPx);
@@ -3470,10 +4222,10 @@ const Hearing = (() => {
       const maxArea =
         (cv.dataset.backend === "software"
           ? 390000
-          : [600000, 975000, 2090000, 2900000][Look.q]) * scale;
+          : [730000, 1480000, 2500000, 3650000][Look.q]) * scale;
       const d = Math.min(
         devicePixelRatio || 1,
-        1.65,
+        [2, 2.65, 3, 3][Look.q],
         Math.sqrt(maxArea / (width * heightPx)),
       );
       let W = Math.round(width * d),
@@ -3487,8 +4239,15 @@ const Hearing = (() => {
       const tight = portrait || compact;
       let viewMode =
         mode === "speaker" ? (stage === 1 ? "matt" : "justin") : mode;
-      const shift =
-        portrait && heightPx < 423 ? -0.233 : tight ? -0.125 : 0.128;
+      const shift = portrait
+        ? heightPx < 360
+          ? -0.35
+          : heightPx < 423
+            ? -0.256
+            : -0.148
+        : compact
+          ? -0.13
+          : 0.092;
       if (viewMode === "file")
         return {
           eye: [0.004, 1.242, 0.135],
@@ -3528,7 +4287,7 @@ const Hearing = (() => {
         ? 0.049 *
           Math.sin(Math.min(1, (elapsed - entered) * 0.44) * Math.PI * 0.5)
         : 0;
-      const lateral = portrait ? -0.421 : compact ? -0.467 : -0.444;
+      const lateral = portrait ? -0.402 : compact ? -0.467 : -0.444;
       const sway =
         cv.dataset.backend === "webgl" && Look.cfg.cinema
           ? 0.006 * Math.sin(elapsed * 0.78)
@@ -3537,7 +4296,7 @@ const Hearing = (() => {
         eye: [lateral + sway, 1.356 + sway, d * (1.24 - move)],
         focus: [m ? -0.018 : 0.015, 1.103, -0.74 * d],
         fov:
-          (tight ? Math.max(31, 22 / aspect) : 33.4) *
+          (tight ? Math.max(30, 22.8 / aspect) : 31.7) *
           (stage === 2 ? 0.939 : 1) *
           zoom,
         shift: stage === 2 ? shift - 0.044 : shift,
@@ -3607,6 +4366,11 @@ const Hearing = (() => {
           }
         }
       }
+      // Decoding may finish between canvas creation and the first visible frame.
+      if (textures[0] !== pictures.justin && pictures.justin.naturalWidth) {
+        textures[0] = pictures.justin;
+        renderer.upload[0](textures[0]);
+      }
       let beat = elapsed - entered;
       justin.animate(elapsed, beat, stage, cheeky, duration - beat);
       matt.animate(elapsed, beat, stage, cheeky, duration - beat);
@@ -3629,7 +4393,7 @@ const Hearing = (() => {
           if (samples === 12) {
             let newScale =
               spent > 0.53
-                ? Math.max(0.37, scale * 0.73)
+                ? Math.max(0.51, scale * 0.73)
                 : spent < 0.256
                   ? Math.min(1, scale + 0.09)
                   : scale;
@@ -3816,6 +4580,7 @@ const Hearing = (() => {
       if (!img.naturalWidth)
         on(img, "load", () => {
           let i = name === "justin" ? 0 : 4;
+          if (i === 0 && textures[0] === img) return;
           textures[i] = i === 0 ? img : officePrints(match, pictures);
           renderer.upload[i](textures[i]);
           render();
@@ -4374,28 +5139,8 @@ function buildCentenary(v) {
     sideline = p.width / 2;
   G("field");
   F(0, 0, 0, e.fenceX * 2, a.front * 2, 0x3f833b, M.turf);
-  const paint = (x, z, w, l) => F(x, 0.009, z, w, l, 0xf5f4e8, M.lines);
-  function ring(x, z, rad, start = 0, end = pi * 2, width = p.line) {
-    const n = Math.max(12, Math.ceil((end - start) * rad * 2.5)),
-      step = (end - start) / n;
-    for (let j = 0; j < n; j++) {
-      let angle = start + (j + 0.5) * step;
-      Q(
-        [x + rad * Math.cos(angle), 0.01, z + rad * Math.sin(angle)],
-        [
-          -Math.sin(angle) * rad * step * 1.013,
-          0,
-          Math.cos(angle) * rad * step * 1.013,
-        ],
-        [width * Math.cos(angle), 0, width * Math.sin(angle)],
-        0xf5f5ed,
-        M.lines,
-      );
-    }
-  }
-  paint(0, 0, p.line, p.width);
-  ring(0, 0, p.circle);
-  ring(0, 0, p.spot / 2, 0, 2 * pi, p.spot);
+  // Paint is integrated into the pitch shader so lines narrower than one
+  // pixel at seated height remain continuous across the field.
   function goal(x, z, dir, scale = 1) {
     let [mouth, h, depth, thick] = p.goal;
     mouth *= scale;
@@ -4422,24 +5167,10 @@ function buildCentenary(v) {
     F((x + rear) * 0.5, h, z, depth, mouth, W, M.net, 1);
   }
   for (let j of sides) {
-    paint(0, j * sideline, p.length, p.line);
-    paint(j * half, 0, p.line, p.width);
-    for (let [length, width] of [p.box, p.six]) {
-      paint(j * (half - length), 0, p.line, width);
-      for (let i of sides)
-        paint(j * (half - length * 0.5), (i * width) / 2, length, p.line);
-    }
-    const cx = j * (half - p.penalty),
-      arc = Math.acos((p.box[0] - p.penalty) / p.circle),
-      arg = j > 0 ? pi : 0;
-    ring(cx, 0, p.circle, arg - arc, arg + arc);
-    ring(cx, 0, p.spot / 2, 0, 2 * pi, p.spot);
     goal(j * half, 0, j);
     for (let i of sides) {
       const X = j * half,
-        Z = i * sideline,
-        u = j < 0 ? (i < 0 ? 0 : -r) : i < 0 ? r : pi;
-      ring(X, Z, p.corner, u, u + r);
+        Z = i * sideline;
       T(X, 0, Z, p.flag, 0.022, 0xf8f8f5);
       quad(
         [X, p.flag, Z],
@@ -4477,38 +5208,81 @@ function buildCentenary(v) {
       for (let i = p.zone[2]; i < p.zone[3]; i += 0.81)
         F(j * x, 0.03, -i, 0.081, 0.44, W, M.lines);
   }
-  // Hollow bucket backs curve forward at the edges. Lip, pan and pedestal
-  // share one instance transform. The coarse mesh omits return edges.
-  function bucket(m, fine) {
+  // The distant stand stays inexpensive. Each dugout chair has a continuous
+  // moulded pan and lumbar curve with returned edges and a rolled front.
+  template("bucket", (m) => {
     m.box(0, 0.64, 0.03, 0.98, 0.123, 0.78, W);
     m.box(0, 0.34, 0.13, 0.17, 0.63, 0.39, W);
-    const cnt = fine ? 8 : 2;
-    function edge(i, b) {
-      const u = (2 * i) / cnt - 1;
+    function edge(u, b) {
       return [
         u * 0.496,
         0.69 + b * (0.74 - 0.102 * u ** 4),
         0.36 + 0.125 * b - 0.22 * u * u,
       ];
     }
-    for (let i = 0; i < cnt; i++) {
-      let pa = edge(i, 0),
-        pb = edge(i + 1, 0),
-        pc = edge(i + 1, 1),
-        pd = edge(i, 1);
-      m.quad(pa, pb, pc, pd, W);
-      if (fine)
-        m.quad(
-          pd,
-          pc,
-          [pc[0], pc[1] - 0.021, pc[2] - 0.082],
-          [pd[0], pd[1] - 0.021, pd[2] - 0.082],
-          W,
-        );
-    }
-  }
-  template("bucket", (m) => bucket(m, false));
-  template("chair", (m) => bucket(m, true));
+    for (let i of [-1, 0])
+      m.quad(edge(i, 0), edge(i + 1, 0), edge(i + 1, 1), edge(i, 1), W);
+  });
+  template("chair", (m) => {
+    const { sub, unit, cross } = OfficeMath;
+    const profile = [
+      // height, depth, half width, side rise, back wrap
+      [0.61, -0.37, 0.43, 0.045, 0.041],
+      [0.638, -0.413, 0.456, 0.044, 0.049],
+      [0.688, -0.399, 0.478, 0.051, 0.044],
+      [0.716, -0.32, 0.488, 0.063, 0.028],
+      [0.69, -0.045, 0.49, 0.093, 0.025],
+      [0.683, 0.191, 0.491, 0.11, -0.069],
+      [0.713, 0.306, 0.49, 0.094, -0.146],
+      [0.798, 0.359, 0.484, 0.045, -0.178],
+      [0.962, 0.352, 0.477, 0.017, -0.158],
+      [1.223, 0.441, 0.459, -0.024, -0.157],
+      [1.385, 0.46, 0.45, -0.083, -0.155],
+      [1.418, 0.469, 0.412, -0.084, -0.126],
+      [1.418, 0.506, 0.41, -0.083, -0.124],
+      [1.393, 0.524, 0.41, -0.083, -0.124],
+    ];
+    const segments = 14,
+      stride = segments + 1,
+      edges = [];
+    const at = (i, j) => {
+      const [y, z, w, rise, wrap] = profile[j];
+      const u = (i / segments) * 2 - 1;
+      return [
+        u * w,
+        y + rise * (0.52 * u ** 2 + 0.48 * u ** 6),
+        z + wrap * u ** 2,
+      ];
+    };
+    for (let j = 0; j < profile.length; j++)
+      for (let i = 0; i <= segments; i++) {
+        const a = at(i, j),
+          du = sub(at(i + 1, j), at(i - 1, j)),
+          dv = sub(
+            at(i, Math.min(j + 1, profile.length - 1)),
+            at(i, Math.max(j - 1, 0)),
+          ),
+          n = unit(cross(dv, du));
+        const v = m.vertex(a, n, W);
+        if (i && j)
+          m.indices.push(
+            v - stride - 1,
+            v - 1,
+            v,
+            v - stride - 1,
+            v,
+            v - stride,
+          );
+        if (!j || (i && i !== segments)) continue;
+        const b = at(i, j - 1);
+        const reverse = ([x, y, z]) => [x * 0.964, y - 0.018, z + 0.028];
+        edges.push([a, b, reverse(b), reverse(a)]);
+        // Keep a regular vertex grid for indexed strips. Return faces
+        // are appended once the main shell is complete.
+      }
+    for (const edge of edges) m.quad(...edge, W);
+    m.box(0, 0.619, 0.002, 0.724, 0.105, 0.459, W);
+  });
   // South stand, in ascending height.
   const wall = a.front,
     deck = a.podium,
@@ -4827,7 +5601,7 @@ function buildCentenary(v) {
         bw - joint,
         bh - joint,
         thick + rand() * 0.018,
-        tint(0xdec899, 0.94 + 0.113 * rand()),
+        tint(0xdac096, 0.917 + 0.151 * rand()),
         M.stone,
       );
     }
@@ -5075,7 +5849,20 @@ function buildCentenary(v) {
       );
       for (let y of [0.25, 0.85, cy]) {
         B(x, y, back + 0.018, 0.088, 0.115, 0.029, S, M.steel);
-        L([x, y, back + 0.021], [x, y, back + 0.056], d.bolt, D);
+        for (const dy of [-0.033, 0.033]) {
+          L(
+            [x, y + dy, back + 0.031],
+            [x, y + dy, back + 0.041],
+            d.bolt * 1.4,
+            D,
+          );
+          L(
+            [x, y + dy, back + 0.038],
+            [x, y + dy, back + 0.048],
+            d.bolt,
+            light,
+          );
+        }
       }
       B(x, 0.04, back, 0.171, 0.05, 0.213, S, M.steel);
     }
@@ -5086,7 +5873,9 @@ function buildCentenary(v) {
       [d.height, d.front],
       [d.height, back + d.curveRadius],
     ]) {
-      B(center, y, z, d.length + 0.043, 0.057, 0.058, 0xc6c9c7, M.steel);
+      B(center, y, z, d.length + 0.043, 0.044, 0.053, 0xc6c9c7, M.steel);
+      B(center, y - 0.026, z, d.length, 0.008, 0.045, D, M.rubber);
+      B(center, y + 0.019, z + 0.027, d.length, 0.006, 0.003, W, M.steel);
     }
     B(center, 0.306, d.seatZ, d.length - 0.19, 0.112, 0.203, D, M.steel);
     B(center, 0.155, d.seatZ - 0.456, d.length - 0.16, 0.23, 0.036, 0x8a4353);
@@ -5097,69 +5886,92 @@ function buildCentenary(v) {
         0.052,
         d.seatZ,
         ...d.seat,
-        tint(0xb65e75, 0.77 + rand() * 0.32),
+        tint(0xbd4d62, 0.8 + rand() * 0.27),
         M.seat,
         pi,
         "chair",
       );
       B(x, 0.164, d.seatZ, 0.094, 0.314, 0.178, D, M.steel);
-      F(x, 0.035, d.seatZ, 0.552, 0.557, 0x411925, M.shade);
-      if (j % 2 === 0) {
+      B(x, 0.034, d.seatZ, 0.148, 0.036, 0.245, black, M.steel);
+      F(x, 0.018, d.seatZ, 0.431, 0.534, 0x411925, M.shade);
+      // Leave space for the knees and feet of each animated player.
+      const aisle = x + d.seatPitch * 0.5;
+      if (j % 3 === 2 && j % 4 !== 1 && j < d.seats - 1) {
         const [rad, h] = d.bottle,
-          bz = d.seatZ + 0.684;
-        B(
-          x + 0.206,
-          0.04 + h / 2,
-          bz,
-          rad,
-          h,
-          rad,
-          0x99b6c4,
-          M.steel,
-          0,
-          "drum",
-        );
-        B(
-          x + 0.206,
-          0.04 + h * 0.55,
-          bz,
-          rad + 0.001,
-          0.097,
-          rad + 0.001,
-          0x237895,
-          M.paint,
-          0,
-          "drum",
-        );
-        B(
-          x + 0.206,
-          0.054 + h,
-          bz,
-          rad * 0.61,
-          0.031,
-          rad * 0.61,
-          0x1b5b94,
-          M.paint,
-          0,
-          "drum",
-        );
+          bz = d.seatZ + 0.118;
+        const bottle = (lo, hi, r, color, surface = M.paint) =>
+          B(
+            aisle,
+            0.017 + 0.5 * (lo + hi) * h,
+            bz,
+            rad * r,
+            (hi - lo) * h,
+            rad * r,
+            color,
+            surface,
+            0,
+            "drum",
+          );
+        bottle(0, 0.82, 1, 0xc0dfeb, M.steel);
+        bottle(0.055, 0.096, 1.05, 0x6da6b6);
+        bottle(0.217, 0.594, 1.029, 0x1e6b9b);
+        bottle(0.52, 0.569, 1.035, W);
+        bottle(0.79, 0.856, 0.91, 0x88afba, M.steel);
+        bottle(0.85, 0.895, 0.73, 0xa9d2df);
+        bottle(0.89, 0.959, 0.68, 0x003e62);
+        bottle(0.95, 1, 0.419, 0xf17327);
+        F(aisle, 0.02, bz, 0.17, 0.18, black, M.shade);
       }
-      if (j % 4 === 0) {
+      if (j % 4 === 1) {
         const [w, h, l] = d.bag,
-          Z = d.seatZ + 0.414;
-        B(x - 0.05, 0.049 + h / 2, Z, w, h, l, 0x202b3a, M.rubber);
+          Z = d.seatZ + 0.006;
+        const width = w * 0.93,
+          depth = l * 0.48;
         B(
-          x - 0.05,
-          0.049 + h / 2,
-          Z + l / 2,
-          w * 0.89,
-          h * 0.64,
-          0.027,
-          0x313e51,
+          aisle,
+          0.018 + h * 0.45,
+          Z,
+          width,
+          h * 0.9,
+          depth * 2,
+          0x22334c,
+          M.rubber,
         );
-        for (let u of [-0.148, 0.048])
-          B(x + u, 0.171, Z, 0.044, h + 0.04, l + 0.037, 0x121820);
-        B(x - 0.051, 0.321, Z, 0.218, 0.025, 0.027, black);
+        B(
+          aisle,
+          0.021 + h * 0.39,
+          Z + depth,
+          width * 0.89,
+          h * 0.55,
+          0.027,
+          0x374963,
+          M.rubber,
+        );
+        B(
+          aisle,
+          0.021 + h * 0.649,
+          Z + depth + 0.014,
+          width * 0.834,
+          0.008,
+          0.004,
+          0x80969b,
+          M.steel,
+        );
+        for (const sign of sides) {
+          const X = aisle + sign * 0.117;
+          B(
+            X,
+            0.129,
+            Z,
+            0.034,
+            h * 0.916,
+            depth * 2 + 0.038,
+            0x101623,
+            M.rubber,
+          );
+        }
+        B(aisle, 0.233, Z + depth + 0.028, 0.256, 0.02, 0.021, black);
+        F(aisle, 0.019, Z, 0.79, 0.506, black, M.shade);
       }
     }
   }
@@ -5345,7 +6157,10 @@ uniform sampler2D grain,plants,signs,scores,crowd,people;
 uniform vec3 eye;
 uniform vec4 roof,deck,pitchInfo;
 uniform vec2 dugouts;
-uniform vec4 shelter;
+uniform vec4 shelter,fabrication,course,boxes,circles;
+uniform float paintWidth;
+uniform mat4 shadowMatrix;
+uniform highp sampler2DShadow shelterShadow;
 uniform float goalWidth,cut;
 uniform vec3 towers[4];
 in vec3 P,N,base;
@@ -5360,6 +6175,47 @@ float edge(vec2 uv,float width){
  vec2 aa=max(vec2(.0001),fwidth(uv));
  vec2 wire=1.-smoothstep(vec2(width)-aa*.5,vec2(width)+aa*.5,q);
  return max(wire.x,wire.y)*(1.-smoothstep(.28,1.03,max(aa.x,aa.y)));
+}
+// Hardware comparison taps cover about 25 mm in the technical area.
+float frameShadow(vec3 p,vec3 n) {
+ vec3 q=(shadowMatrix*vec4(p+n*.012,1.)).xyz;
+ q.z-=.002;
+ if(any(lessThan(q,vec3(0.)))||any(greaterThan(q,vec3(1.))))return 0.;
+ vec2 dt=.53/vec2(textureSize(shelterShadow,0));
+ float sum=texture(shelterShadow,q+vec3(dt,0.))+
+           texture(shelterShadow,q-vec3(dt,0.))+
+           texture(shelterShadow,q+vec3(-dt.x,dt.y,0.))+
+           texture(shelterShadow,q+vec3(dt.x,-dt.y,0.));
+ return 1.-sum*.25;
+}
+// Derive a softly changing normal from multiscale paving and masonry grain.
+vec3 relief(vec3 n,float h,float strength){
+ vec3 a=dFdx(P), b=dFdy(P);
+ vec3 s=cross(b,n), t=cross(n,a);
+ float area=dot(a,s);
+ vec3 slope=sign(area)*(s*dFdx(h)+t*dFdy(h));
+ return normalize(max(abs(area),.0000001)*n-strength*slope);
+}
+// Analytic field markings in metres. Fold about the centre, then
+// integrate narrow markings over a pixel footprint at shallow angles.
+float stripe(float d){
+ float dx=clamp(fwidth(d),.001,4.);
+ float width=max(paintWidth,.89*dx);
+ return sat(.5+(.5*width-abs(d))/dx)*clamp(2.*paintWidth/dx,.327,1.);
+}
+float fieldPaint(vec2 p){
+ vec2 a=abs(p);
+ vec2 corner=pitchInfo.xy-a;
+ vec2 goal=vec2(corner.x,a.y);
+ float arc=length(goal-vec2(circles.y,0.));
+ float line=max(stripe(p.x),stripe(length(p)-circles.x));
+ line=max(line,stripe(max(goal.x-boxes.x,goal.y-boxes.y)));
+ line=max(line,stripe(max(goal.x-boxes.z,goal.y-boxes.w)));
+ line=max(line,stripe(arc-circles.x)*step(boxes.x,goal.x));
+ line=max(line,stripe(length(corner)-circles.z));
+ line=max(line,step(min(length(p),arc),circles.w));
+ float border=min(corner.x,corner.y);
+ return max(line*step(0.,border),stripe(border));
 }
 float castRoof(vec3 p){
  vec3 hit=p+sun*((roof.z-p.y)/max(.04,sun.y));
@@ -5385,7 +6241,12 @@ void main(){
  vec3 key=mix(sun,normalize(vec3(-.54,.88,-.33)),flash);
  float direct=clamp((1.-weather.x)*1.34,.047,1.);
  float shade=castRoof(P);
- float detail=1.;
+ float lx=abs(P.x)-dugouts.x;
+ float inRow=1.-smoothstep(dugouts.y-.13,dugouts.y+.14,abs(lx));
+ float benchDepth=P.z-fabrication.z;
+ float seatOcclusion=inRow*(1.-smoothstep(.05,.81,abs(benchDepth)));
+ float grainMicro=texture(grain,world*.461,-1.).b-.5;
+ float nearField=1.-smoothstep(5.,30.,dist);
  float ambient=1.;
  float diff=max(0.,dot(n,key));
  if(kind==6){
@@ -5393,23 +6254,34 @@ void main(){
     vec2 tu=P.xz*vec2(.088,.104);
     float tufts=texture(grain,tu).b-.5;
     float angle=dot(normalize(V.xz+vec2(.001)),key.xz);
-    float contrast=(.42+.49*abs(angle))*(.032+.019*direct);
+    float contrast=(.75+.48*abs(angle))*(.054+.033*direct);
     float roll=sin(3.14159265*(P.x/pitchInfo.w+.5));
-    float sheen=(sign(roll)*contrast*(.34+angle*.43+V.z*.51));
+    float sheen=sign(roll)*contrast*(.53+.47*abs(angle));
     float seam=smoothstep(.0,.032,abs(roll));
-    c=mix(vec3(.333,.391,.215),vec3(.158,.462,.153),.59+.37*direct);
-    c*=1.+sheen+tufts*.162+noise*.043+.045*(fibre.g-.5);
-    c*=.984+.016*seam;
+    c=mix(vec3(.202,.349,.144),vec3(.183,.359,.127),.28+.58*direct);
+    // Vary the pile on three scales. Fine fibres merge into the broken
+    // streaks left by brushing the pitch at a low, grazing angle.
+    vec3 pile=texture(grain,P.xz*vec2(.17,.089),-1.42).rgb-.5;
+    float brush=texture(grain,P.xz*vec2(.056,.014),-1.).g-.5;
+    float patches=texture(grain,P.xz*.0089).r-.5;
+    c*=1.+sheen+tufts*.28+noise*.153+pile.b*.42+brush*.33+pile.g*.29+grainMicro*.29;
+    c*=vec3(1.)+patches*vec3(.61,.26,.12);
+    c*=.933+.067*seam;
     float closeup=1.-smoothstep(3.,21.,dist);
     c*=1.+.218*(texture(grain,P.xz*vec2(.87,.49)).g-.5)*closeup;
     c*=1.+closeup*(.48*(fibre.b-.52)-.28*step(fibre.b,.235));
     float rake=texture(grain,vec2(P.x*.042,P.z*.12)).g-.5;
-    c*=1.+rake*.065;
+    c*=1.+rake*.23;
     if(slot==1)c*=vec3(.86,.94,.91);
     c*=1.-.197*(1.-smoothstep(.035,.51,V.y))*step(.1,key.y)*step(.35,direct)*(1.-direct);
     // Grazing sheen on the synthetic fibres, brightest toward the sun.
     c+=vec3(.282,.195,.074)*pow(max(.0,dot(-V,key)),4.)*direct;
     c+=vec3(.15,.079,.027)*direct*pow(max(0.,angle*-1.),2.)*(1.-smoothstep(.0,.52,V.y));
+    if(slot==0){
+      float paint=fieldPaint(P.xz);
+      vec3 chalk=vec3(.91,.922,.889)*(1.+noise*.103+grainMicro*.181);
+      c=mix(c,chalk,paint);
+    }
     diff=max(0.,key.y+.24*(fibre.b-.5)*closeup);
     // Masts, goal supports and their crossbars projected onto the pile.
     vec2 foot=P.xz;
@@ -5426,14 +6298,46 @@ void main(){
       vec2 v=vec2(float(i)*pitchInfo.x,float(j)*goalWidth*.5)-foot;
       if(dot(dir,v)>0.&&dot(dir,v)<2.44*length(key.xz)/max(.03,key.y))shade=max(shade,1.-smoothstep(.033,.08,abs(dot(side,v))));
     }
-    if(abs(P.x)<pitchInfo.x+3.&&P.z>pitchInfo.y)ambient*=.79+.21*smoothstep(.0,2.3,deck.x-P.z);
+    if(abs(P.x)<pitchInfo.x+3.&&P.z>pitchInfo.y)ambient*=.66+.34*smoothstep(.0,2.3,deck.x-P.z);
+    // Long, soft contact under the stand. Trace the sightline to the sun.
+    if(P.z>pitchInfo.y-19.&&key.z>.05&&abs(P.x)<pitchInfo.x+4.){
+      float y=(deck.x-P.z)*key.y/key.z;
+      shade=max(shade,1.-smoothstep(2.6,3.8,y));
+    }
  }else if(kind==1||kind==5){
-    gloss=kind==1?.134:.087; if(kind==5&&P.z>deck.x)c*=1.143;
-    c*=1.+grit*.098+noise*.059;
-    if(kind==5&&P.z>deck.x)ambient=.68+.32*smoothstep(0.,.61,U.y);
+    gloss=kind==1?.185:.101;
+    c*=1.+grit*.081+noise*.066+grainMicro*.137;
+    if(kind==5&&P.z>deck.x){
+       c*=1.143; ambient=.72+.28*smoothstep(0.,.61,U.y);
+    }else if(kind==5){
+       // The moulded seat back catches a cool, broad highlight at its lip.
+       float up=smoothstep(.34,.79,P.y);
+       ambient*=.7+.3*up;
+       c+=vec3(.09,.061,.042)*pow(up,4.);
+       c+=vec3(.13,.135,.14)*pow(1.-sat(dot(n,V)),3.);
+       c*=.86+.14*smoothstep(.0,.13,length(vec2(benchDepth+.145,P.y-.399)));
+       // A broad occlusion under the sitter, avoiding free-floating thighs.
+       float lateral=abs(fract(lx/fabrication.w+.5)-.5);
+       ambient*=.66+.34*smoothstep(.12,.43,lateral);
+    }else{
+       vec3 reflected=reflect(-V,n);
+       float skyLight=smoothstep(-.28,.63,reflected.y);
+       c=mix(c,mix(vec3(.17,.13,.142),vec3(.92,.958,.985),skyLight),.23);
+       c+=vec3(.171,.178,.184)*pow(1.-sat(dot(n,V)),4.);
+       c*=.71+.29*smoothstep(.01,.28,P.y);
+    }
  }else if(kind==3||kind==4){
-    float rim=pow(1.-abs(dot(n,V)),3.);
+    float rim=pow(1.-sat(abs(dot(n,V))),3.);
     float runs=texture(grain,world*vec2(1.7,.083)).r;
+    if(kind==4&&abs(n.x)<.01){
+      float cylBase=shelter.z-fabrication.y;
+      float cylCentre=shelter.x-shelter.y+fabrication.y;
+      if(P.y>cylBase && P.z<cylCentre && abs(lx)<dugouts.y+.01){
+        n=normalize(P-vec3(P.x,cylBase,cylCentre));
+        if(dot(n,V)<0.)n=-n;
+        rim=pow(1.-sat(dot(n,V)),3.);
+      }
+    }
     vec3 ref=reflect(-V,n);
     float clouds=texture(air,ref.xz*.093).r;
     vec3 reflected=mix(vec3(.41,.57,.64),vec3(.93,.96,.98),clouds);
@@ -5441,8 +6345,16 @@ void main(){
     float dust=smoothstep(.529,.79,runs*.45+scratches*.55);
     float streak=texture(grain,vec2(world.x*2.1,world.y*.072)).r;
     dust+=.47*smoothstep(.59,.85,streak)*smoothstep(.39,.68,scratches);
-    c=mix(c,reflected,.49+.46*rim)*mix(1.,.51,flash);
-    alpha=clamp((kind==3?.24:.157)+rim*.36+dust*.24+grit*.115,.044,.76);
+    float horizon=smoothstep(-.02,.16,ref.y);
+    reflected=mix(vec3(.144,.21,.152),reflected,horizon);
+    c=mix(c,reflected,.78+.21*rim)*mix(1.,.48,flash);
+    float seal=0.;
+    if(kind==4){
+      float rib=abs(fract((lx+dugouts.y)/fabrication.x+.5)-.5)*fabrication.x;
+      seal=1.-smoothstep(.024,.068,rib);
+      c*=1.-.53*seal;
+    }
+    alpha=clamp((kind==3?.24:.124)+rim*.47+dust*.32+grit*.135+.18*seal,.04,.81);
     float reflection=pow(max(dot(ref,key),0.),135.);
     c+=vec3(.86,.85,.73)*reflection;alpha+=.38*reflection;
     emissive=1.;
@@ -5453,20 +6365,45 @@ void main(){
       c*=.69+.31*smoothstep(.0,.55+noise*.25,P.y);
       c*=1.-.28*smoothstep(.048,.404,runs)*smoothstep(.05,.82,fract(P.y*.35));
     }
+    if(kind==8 && nearField>0.){
+      // Alternating courses have a worn edge and dark, recessed mortar.
+      float row=floor(P.y/course.y);
+      vec2 uv=vec2((P.x+course.w)/course.x-.5*mod(row,2.)+.5,P.y/course.y);
+      vec2 gap=(.5-abs(fract(uv)-.5))*course.xy;
+      float edgeDist=min(gap.x,gap.y)+grit*.007;
+      float lip=smoothstep(.003,.018,edgeDist);
+      float stain=texture(grain,world*vec2(.32,.048)).r;
+      float pores=texture(grain,world*.83,-1.2).g-.5;
+      float pits=smoothstep(.171,.383,-pores);
+      float h=lip*.002+noise*.007+pores*.00037;
+      n=relief(n,h,nearField);
+      diff=max(0.,dot(n,key));
+      if(P.y<course.z-.06) c*=.88+.12*lip;
+      float seep=smoothstep(.17,.74,stain)*smoothstep(.37,course.z,P.y);
+      c*=1.076-.175*seep-.133*pits+.175*pores+.047*noise;
+      c*=.91+.09*smoothstep(0.,.15,abs(P.y-course.z+.048));
+      c*=.62+.38*smoothstep(.06,1.52,P.y+noise*.174);
+    }
     if(kind==16)c*=.914+.086*cos(P.x*48.+P.z*39.);
     if(kind==17){
-      if(P.z < -35.58) {
-        float toSeat=abs(P.z+37.17);
-        float across=abs(abs(P.x)-dugouts.x);
-        ambient*=1.-.49*(1.-smoothstep(.11,.76,toSeat))*(1.-smoothstep(dugouts.y-.12,dugouts.y+.21,across));
-      }
-      c*=1.-.125*edge(world*1.35,.007);
+      ambient*=1.-.54*seatOcclusion;
+      vec2 slab=world*1.35;
+      float grout=edge(slab,.006);
+      float colourShift=hash(floor(slab))-.5;
+      float aggregate=texture(grain,world*.415,-1.3).g-.5;
+      c*=.922+.095*colourShift-.186*grout+.44*aggregate+.44*grainMicro;
+      c=mix(c,vec3(.74,.595,.567),smoothstep(.11,.29,grit+noise*.38)*.17);
+      n=relief(n,aggregate*.0009-grout*.0018+noise*.0015,nearField);
+      diff=max(0.,dot(n,key));
+      if(weather.x>.98)gloss=.152;
       vec2 canopy=P.xz+key.xz*(shelter.z/max(.075,key.y));
-      if(abs(abs(canopy.x)-dugouts.x)<dugouts.y&&abs(canopy.y-shelter.x)<shelter.y){
-        shade=max(shade,.24+.64*edge(canopy*vec2(.46,.55),.02));
-      }
+      if(abs(abs(canopy.x)-dugouts.x)<dugouts.y&&abs(canopy.y-shelter.x)<shelter.y)
+        shade=max(shade,.182);
     }
     if(kind==20&&dist>500.)c*=.93+.092*sin(P.y*1.7+P.x*.078);
+ }else if(kind==7){
+    c*=.98+grainMicro*.32+grit*.27;
+    gloss=.031;ambient*=.82+.18*n.y;
  }else if(kind==9||kind==10){
     vec2 cell=world*(slot==1?1./pitchInfo.z:kind==10?14.1:6.415);
     if(kind==10)cell=mat2(.707,.707,-.707,.707)*cell;
@@ -5495,29 +6432,34 @@ void main(){
     c=mix(vec3(.158),mix(vec3(.64,.68,.69),vec3(1.74,1.78,1.94),flash),spot);
     emissive=1.;
  }else if(kind==21){
-    c*=.99+grit*.114;
+    c*=.924+grit*.15+grainMicro*.24+noise*.171;
  }else if(kind==22){
-    c=vec3(.042,.028,.029);alpha=.32*(1.-smoothstep(.28,.51,length(U-.5)));emissive=1.;
+    c=vec3(.042,.028,.029);alpha=.52*(1.-smoothstep(.28,.51,length(U-.5)));emissive=1.;
  }else if(kind==26){
     c=texture(people,U).rgb*base;
     gloss=.037;
     ambient*=.78+.22*smoothstep(.21,1.1,P.y);
  }
  if(P.z>deck.x-.5&&P.z<deck.x+deck.y&&P.y<roof.z-.2&&abs(P.x)<roof.x*.5){
-    ambient*=.87;shade=max(shade,.57);
+    ambient*=.69+.146*(1.-smoothstep(1.,9.,P.z-deck.x));shade=max(shade,.76);
  }
- if(P.z< -34.&&P.z> -39.&&P.y<2.3 && abs(abs(P.x)-dugouts.x)<dugouts.y){
-    ambient*=.894+.106*smoothstep(-37.4,-35.6,P.z);
-    if(P.y<1.)ambient*=.85+.15*smoothstep(-37.5,-36.4,P.z);
+ if(P.z< -33.&&P.z> -41.&&P.y<3.&&abs(P.x)<19.8){
+    float inShade=inRow*(1.-smoothstep(-.21,1.4,benchDepth));
+    ambient*=1.-(.107+.156*(1.-smoothstep(.14,1.36,P.y)))*inShade;
+    if(kind!=4&&kind!=22&&kind!=9&&kind!=10){
+      float blocker=frameShadow(P,n);
+      shade=max(shade,blocker);
+      ambient*=1.-(.071+.064*direct)*blocker;
+    }
  }
  vec3 warm=mix(vec3(1.14,.848,.641),vec3(1.024,1.019,.984),smoothstep(.015,.58,sun.y));
- vec3 indirect=mix(vec3(.86,.896,.948),vec3(.666,.716,.788),direct)+.102*n.y;
- vec3 energy=(indirect+direct*(1.-shade)*warm*diff*.472)*ambient;
+ vec3 indirect=mix(vec3(.789,.827,.875),vec3(.571,.653,.744),direct)+.161*n.y;
+ vec3 energy=(indirect+direct*(1.-shade)*warm*diff*.57)*ambient;
  energy+=vec3(.097,.068,.032)*(1.-max(n.y,0.))*(.43+direct);
  vec3 halfVec=normalize(key+V);
  vec3 lit=c*energy+gloss*(1.-shade)*pow(max(0.,dot(n,halfVec)),32.);
  vec3 night=vec3(.193,.239,.341)+vec3(.64,.671,.701)*(.57+.43*n.y)*(1.-smoothstep(43.,102.,length(P.xz)));
- lit=mix(lit,night*c,flash);
+ lit=mix(lit,night*c*ambient*(1.-.245*shade),flash);
  vec3 rgb=mix(lit,c,emissive);
  float haze=1.-exp(-max(dist-9.,0.)*(.00074+.00069*weather.x));
  haze=min(haze,.58);
@@ -5703,6 +6645,19 @@ function stadiumRenderer(canvas, scene, images) {
     s.pitch.net,
     s.pitch.roll,
   ]);
+  put("boxes", [
+    s.pitch.box[0],
+    s.pitch.box[1] * 0.5,
+    s.pitch.six[0],
+    s.pitch.six[1] * 0.5,
+  ]);
+  put("circles", [
+    s.pitch.circle,
+    s.pitch.penalty,
+    s.pitch.corner,
+    s.pitch.spot,
+  ]);
+  gl.uniform1f(loc(world, "paintWidth"), s.pitch.line);
   gl.uniform1f(loc(world, "goalWidth"), s.pitch.goal[0]);
   gl.uniform2f(loc(world, "dugouts"), s.dugout.centres[1], s.dugout.length / 2);
   put("shelter", [
@@ -5715,6 +6670,110 @@ function stadiumRenderer(canvas, scene, images) {
     loc(world, "towers[0]"),
     s.perimeter.masts.flatMap(([x, z]) => [x, s.perimeter.pole[0], z]),
   );
+  // Static sun-space depth for the two shelters. The shear casts onto
+  // ground XZ in a narrow strip, so small bolts do not cost a stadium-wide
+  // shadow map. Turning or zooming reuses the same WebGL depth texture.
+  const shadowPass = program(
+    `
+    layout(location=0) in vec3 point;
+    layout(location=3) in vec3 A;
+    layout(location=4) in vec3 B;
+    layout(location=5) in vec3 C;
+    layout(location=6) in vec3 origin;
+    uniform mat4 shadowMatrix;
+    void main(){
+      vec3 p=origin+A*point.x+B*point.y+C*point.z;
+      gl_Position=vec4((shadowMatrix*vec4(p,1.)).xyz*2.-1.,1.);
+    }`,
+    "void main(){}",
+  );
+  const shadowMap = gl.createTexture(),
+    shadowBuffer = gl.createFramebuffer(),
+    shadowWidth = Look.q < 1 ? 1024 : 2048,
+    shadowHeight = shadowWidth * 0.25;
+  gl.activeTexture(gl.TEXTURE8);
+  gl.bindTexture(gl.TEXTURE_2D, shadowMap);
+  gl.texStorage2D(
+    gl.TEXTURE_2D,
+    1,
+    gl.DEPTH_COMPONENT16,
+    shadowWidth,
+    shadowHeight,
+  );
+  for (const p of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
+    gl.texParameteri(gl.TEXTURE_2D, p, gl.CLAMP_TO_EDGE);
+  for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER])
+    gl.texParameteri(gl.TEXTURE_2D, p, gl.LINEAR);
+  gl.texParameteri(
+    gl.TEXTURE_2D,
+    gl.TEXTURE_COMPARE_MODE,
+    gl.COMPARE_REF_TO_TEXTURE,
+  );
+  gl.bindFramebuffer(gl.FRAMEBUFFER, shadowBuffer);
+  gl.framebufferTexture2D(
+    gl.FRAMEBUFFER,
+    gl.DEPTH_ATTACHMENT,
+    gl.TEXTURE_2D,
+    shadowMap,
+    0,
+  );
+  gl.drawBuffers([gl.NONE]);
+  gl.readBuffer(gl.NONE);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.uniform1i(loc(world, "shelterShadow"), 8);
+  gl.uniform4f(
+    loc(world, "fabrication"),
+    s.dugout.length / (s.dugout.posts - 1),
+    s.dugout.curveRadius,
+    s.dugout.seatZ,
+    s.dugout.seatPitch,
+  );
+  gl.uniform4f(
+    loc(world, "course"),
+    s.perimeter.block[0],
+    s.perimeter.block[1],
+    s.perimeter.wall[1],
+    s.perimeter.fenceX,
+  );
+  let shadowWeather;
+  const casters = batches.filter(
+    (b) =>
+      !b.alpha && ["bench0", "bench1", "score", "boundary"].includes(b.zone),
+  );
+  function lightShelter(weather, sun, night, draw) {
+    if (shadowWeather === weather) return;
+    const [x, height, z] = night ? [-0.54, 0.88, -0.33] : sun;
+    const y = Math.max(0.05, height);
+    const m = new Float32Array([
+      1 / 40,
+      0,
+      0,
+      0,
+      -x / (40 * y),
+      -z / (12 * y),
+      -1 / 8,
+      0,
+      0,
+      1 / 12,
+      0,
+      0,
+      0.5,
+      39 / 12,
+      7.5 / 8,
+      1,
+    ]);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, shadowBuffer);
+    gl.viewport(0, 0, shadowWidth, shadowHeight);
+    gl.useProgram(shadowPass);
+    gl.uniformMatrix4fv(loc(shadowPass, "shadowMatrix"), false, m);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    for (const b of casters) draw(b);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.useProgram(world);
+    gl.uniformMatrix4fv(loc(world, "shadowMatrix"), false, m);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    shadowWeather = weather;
+  }
   gl.depthFunc(gl.LEQUAL);
   const vp = loc(world, "vp");
   const record = { draws: 0, primitives: 0, frames: 0 };
@@ -5934,6 +6993,7 @@ function stadiumRenderer(canvas, scene, images) {
       record.draws++;
       record.primitives += (b.n * b.count) / 3;
     }
+    lightShelter(weather, sun, night, draw);
     gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     for (let b of visibleBatches) if (!b.alpha) draw(b);
     gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
@@ -6078,7 +7138,7 @@ function stadiumPass() {
 // the same rig and colour space as the touchline actors. Atlas pixels are
 // sourced from the already decoded kit, not from reference photography.
 function stadiumLineup(scene, images) {
-  const { people, info, motion, jersey } = Cast.venueRig();
+  const { people, dressed, info, motion, jersey } = Cast.venueRig();
   const d = CentenarySpec.dugout,
     half = d.seats >> 1;
   const atlas = document.createElement("canvas"),
@@ -6117,20 +7177,6 @@ function stadiumLineup(scene, images) {
             v = j / cell,
             center = u > 0.302 && u < 0.698,
             o = (j * cell + i) * 4;
-          if (kit >= 16) {
-            const r = a[o],
-              g = a[o + 1];
-            if (r > g * 1.81 && g < 108) {
-              const tone = kit === 16 ? [23, 28, 32] : [14, 97, 181];
-              const mark =
-                v > 0.577 &&
-                v < 0.615 &&
-                Math.abs(u - 0.547) < Math.min(0.012, (0.616 - v) * 0.72);
-              for (let k = 0; k < 3; k++)
-                a[o + k] = mark ? [242, 156, 75][k] : (tone[k] * r) / 158;
-            }
-            continue;
-          }
           if (kit === 6) {
             const G = a[o + 1];
             if ((u < 0.33 || u > 0.67) && v < 0.44) {
@@ -6175,9 +7221,10 @@ function stadiumLineup(scene, images) {
       head,
       tex,
     } = far ? people[id].far : people[id];
-    if (!bodySlots.has(tex)) bodySlots.set(tex, bodySlots.size);
-    if (!kit) kit = id >= 16 ? id : id >= 5 && id <= 7 ? 6 : 0;
-    const body = put(tex, "body" + bodySlots.get(tex) + "-" + kit, kit);
+    const fabric = id >= 16 ? dressed[id].tex : tex;
+    if (!bodySlots.has(fabric)) bodySlots.set(fabric, bodySlots.size);
+    if (!kit) kit = id >= 5 && id <= 7 ? 6 : 0;
+    const body = put(fabric, "body" + bodySlots.get(fabric) + "-" + kit, kit);
     const face = lap ? body : put(head, "face" + id);
     const [base, count] = info.clips[clip],
       start = base + 12 * info.count * (phase % count);
@@ -6199,6 +7246,7 @@ function stadiumLineup(scene, images) {
               motion[n + 3]);
         }
       }
+      data[p + 1] -= 0.044 * Math.min(1, Math.max(0, data[p + 1] * 2.35));
       const isHead = v[j + 4] >= 1,
         tile = isHead ? face : body;
       data[p + 6] = ((tile % 8) + clamp(v[j + 3], 0.003, 0.997)) / 8;
@@ -6365,10 +7413,13 @@ function pitch() {
   function architecture(g, view, opts = {}, cast) {
     const frame = centenary(c, W, H, ratio, g, view, opts);
     if (!frame) return false;
-    plate(["centenary", ...frame.id, !!cast, Look.serial], () => {
-      c.drawImage(frame.canvas, 0, 0, W, H);
-      if (cast) cast(true, 0, true);
-    });
+    plate(
+      ["centenary", ...frame.id, !!cast, g.chat, g.seatIndex, Look.serial],
+      () => {
+        c.drawImage(frame.canvas, 0, 0, W, H);
+        if (cast) cast(true, 0, true);
+      },
+    );
     return true;
   }
   function walkingCamera(x, z) {
@@ -6425,8 +7476,18 @@ function pitch() {
     layer = null;
     W = innerWidth;
     H = innerHeight;
-    ratio = Math.min(1.5, devicePixelRatio, Math.sqrt(2250000 / (W * H)));
-    ratio = Math.min(1.65, ratio * Look.ratio);
+    // Render type, eyes and fine outlines at phone pixel density. The
+    // moving stadium pass has its own budget independent of this layer.
+    const density = Math.min(devicePixelRatio, [1.75, 2.4, 2.75, 3][Look.q]);
+    const maxPixels = [980000, 1750000, 2600000, 3600000][Look.q];
+    ratio = Math.min(
+      Math.sqrt(maxPixels / (W * H)),
+      density *
+        Math.max(
+          devicePixelRatio > 1.3 ? 0.89 : 0.78,
+          Look.ratio / (Look.q === 1 ? 0.88 : 1),
+        ),
+    );
     canvas.width = Math.round(W * ratio);
     canvas.height = Math.round(H * ratio);
     previousPlate = "";
@@ -7223,7 +8284,7 @@ function pitch() {
       }
       if (sc) {
         actors.sort((a, b) => a.z - b.z).forEach(actor);
-        lens.background(c, W, H, 1.65);
+        lens.background(c, W, H, 1.21);
         incidentShot(c, W, H, sc);
         return;
       }
@@ -7303,32 +8364,49 @@ function pitch() {
     if (close) {
       // Reverse angle facing the bench, with a closer lens for conversations.
       let chatting = g.chat !== null;
-      const closeF = focal(chatting ? 67 : 52, W, H);
-      let k = Math.min(
-          closeF / (chatting ? 7.2 : 6.65),
-          H * (chatting ? 0.453 : 0.402),
-          W * (chatting ? 0.51 : 0.385),
-        ),
-        base = H * (chatting ? 0.88 : 0.84);
-      if (narrow) base = H * (chatting ? 0.625 : 0.762);
-      if (seatedHere && chatting) base -= H * 0.018;
-      if (chatting && !seatedHere) {
-        k = Math.min(k, H * 0.37);
-        base = H * (narrow ? 0.62 : 0.884);
-      }
-      if (chatting && Look.cfg.cinema) {
-        k *= 1 + 0.021 * (1 - Math.exp(-g.sceneTime * 0.9));
-        base += k * 0.009 * Math.sin(g.sceneTime * 1.6);
-      }
-      let index = stadiumSeat(g),
+      const index = stadiumSeat(g),
         row = stadiumBench(index);
+      // A reverse angle keeps Nicky to Matt's left and Liam to his right.
+      // Guests called over from elsewhere take the adjacent seat for the chat.
+      const partner = chatting ? castList[g.chat] : null;
+      const side =
+        seatedHere && chatting
+          ? (g.venue
+              ? Math.sign(partner[1] - g.x)
+              : Math.sign(row.indexOf(g.chat) - index)) || 1
+          : 1;
+      const closeF = focal(61, W, H);
+      let k = Math.min(closeF / 5.75, H * 0.403, W * 0.502),
+        base = H * (narrow ? 0.81 : 0.843);
+      if (chatting) {
+        const portraitLimit = seatedHere ? 0.76 : 0.48;
+        k = Math.min(
+          H * (seatedHere ? (narrow ? 0.378 : 0.49) : narrow ? 0.28 : 0.386),
+          W * portraitLimit,
+        );
+        base =
+          H * (seatedHere ? (narrow ? 0.731 : 0.887) : narrow ? 0.659 : 0.865);
+      }
+      if (chatting && seatedHere) {
+        const adjacent = index + side,
+          old = row.indexOf(g.chat);
+        [row[adjacent], row[old]] = [row[old], row[adjacent]];
+      }
       function neighbours(real, clock, outer = false) {
         for (let i of benchCrew) {
-          if (real && outer !== Math.abs(row.indexOf(i) - index) > 1) continue;
+          if (chatting && (i === g.chat || !Look.cfg.extras)) continue;
+          if (
+            !chatting &&
+            real &&
+            outer !== Math.abs(row.indexOf(i) - index) > 1
+          )
+            continue;
           let p = castList[i];
-          const offset = real
-            ? (row.indexOf(i) - index) * CentenarySpec.dugout.seatPitch
-            : p[1] - g.x;
+          const offset =
+            real || chatting
+              ? (row.indexOf(i) - index - (chatting ? side * 0.5 : 0)) *
+                (real ? CentenarySpec.dugout.seatPitch : 0.85)
+              : p[1] - g.x;
           if (Math.abs(offset * k) > W / 2 + 0.41 * k) continue;
           Cast.draw(
             c,
@@ -7354,13 +8432,14 @@ function pitch() {
       }
       if (seatedHere && !g.venue) {
         const d = CentenarySpec.dugout;
-        const x = stadiumSeatX(1, index) + (chatting ? 0.5 * d.seatPitch : 0);
+        const x =
+          stadiumSeatX(1, index) + (chatting ? side * 0.5 * d.seatPitch : 0);
         const radius = 4.9,
           y = 1.21;
         // A fixed plate during dialogue lets the conversation camera breathe
         // without rebuilding the entire stadium every animation tick.
-        const size = chatting ? Math.min(closeF / 7.2, H * 0.453, W * 0.51) : k;
-        const foot = chatting ? H * ((narrow ? 0.625 : 0.88) - 0.018) : base;
+        const size = k;
+        const foot = base;
         const cam = stadiumCamera(
           [x, y, d.seatZ + radius],
           [x, y, d.seatZ],
@@ -7371,7 +8450,7 @@ function pitch() {
         // The two immediate neighbours breathe on their own clocks. The
         // outer row shares the cached plate, avoiding a full GL readback
         // for every change in a substitute's seated pose.
-        surveyed = architecture(g, cam, {}, chatting ? null : neighbours);
+        surveyed = architecture(g, cam, {}, neighbours);
       }
       if (seatedHere && !surveyed) {
         skies[g.venue] ??= load("ground" + g.venue + ".jpg");
@@ -7380,7 +8459,7 @@ function pitch() {
           floorUnderSeats();
           let width = 6.96 * k,
             height = width / 3;
-          let center = W / 2 - (chatting ? 0.425 * k : g.x * k);
+          let center = W / 2 - (chatting ? side * 0.425 * k : g.x * k);
           let top = base - k * 0.47 - height * 0.685;
           c.fillStyle = "#112035";
           c.fillRect(0, 0, W, base);
@@ -7426,37 +8505,14 @@ function pitch() {
         });
       }
       if (chatting) {
-        if (seatedHere && Look.cfg.extras && W > H) {
-          let group = [12, 15, 13, 20].filter((x) => x !== g.chat);
-          for (let j = 0; j < group.length; j++) {
-            let a = castList[group[j]],
-              right = j % 2;
-            let px =
-              W / 2 +
-              (right ? 1 : -1) *
-                ((1.5 + (j >> 1)) *
-                  (surveyed ? CentenarySpec.dugout.seatPitch : 0.85)) *
-                k;
-            if (px < -0.38 * k || px > W + 0.38 * k) continue;
-            Cast.draw(
-              c,
-              px,
-              base,
-              k,
-              a[3],
-              seatPose(group[j]),
-              benchClock(group[j], t),
-              right ? 0.26 : -0.26,
-              a[4],
-              0.03,
-            );
-          }
-        }
-        lens.background(c, W, H, 1.34);
+        if (seatedHere && !surveyed) neighbours(false, t);
+        if (!seatedHere) lens.background(c, W, H, 1.14);
         let p = castList[g.chat],
-          space = seatedHere
-            ? k * (surveyed ? CentenarySpec.dugout.seatPitch / 2 : 0.425)
-            : Math.min(W * 0.219, k * 0.63);
+          space =
+            side *
+            (seatedHere
+              ? k * (surveyed ? CentenarySpec.dugout.seatPitch / 2 : 0.425)
+              : Math.min(W * 0.219, k * 0.63));
         Cast.draw(
           c,
           W / 2 - space,
@@ -7471,7 +8527,7 @@ function pitch() {
               ? "talk"
               : "idle",
           g.sceneTime,
-          1.01,
+          seatedHere ? side * 0.98 : 0.93,
           0,
           0.03,
         );
@@ -7489,7 +8545,7 @@ function pitch() {
               ? "idle"
               : "talk",
           g.sceneTime,
-          -1.02,
+          seatedHere ? -side * 0.98 : -0.93,
           p[4],
           0.03,
           p[6],
@@ -10018,9 +11074,9 @@ function incidentShot(c, W, H, scene) {
       let matt = t >= 3.7 && t < 4.96;
       if (Look.cfg.cinema) {
         let near =
-            Math.min(H * 0.44, W * 0.47) *
+            Math.min(H * 0.47, W * 0.68) *
             (1 + 0.025 * Math.sin((t - 1.78) * 1.1)),
-          base = H * (W < H ? 0.7 : 1.01);
+          base = W < H ? H * 0.15 + 1.98 * near : H * 1.067;
         let a = matt ? 1 : -1;
         Cast.draw(
           c,
@@ -10037,7 +11093,7 @@ function incidentShot(c, W, H, scene) {
         Cast.draw(
           c,
           W * 0.5 + a * near * 0.72,
-          base + near * 0.57,
+          base + near * (matt ? 0.79 : 0.55),
           near * 1.28,
           matt ? 17 : 1,
           "idle",

@@ -175,6 +175,19 @@ function stadiumRenderer(canvas, scene, images) {
     s.pitch.net,
     s.pitch.roll,
   ]);
+  put("boxes", [
+    s.pitch.box[0],
+    s.pitch.box[1] * 0.5,
+    s.pitch.six[0],
+    s.pitch.six[1] * 0.5,
+  ]);
+  put("circles", [
+    s.pitch.circle,
+    s.pitch.penalty,
+    s.pitch.corner,
+    s.pitch.spot,
+  ]);
+  gl.uniform1f(loc(world, "paintWidth"), s.pitch.line);
   gl.uniform1f(loc(world, "goalWidth"), s.pitch.goal[0]);
   gl.uniform2f(loc(world, "dugouts"), s.dugout.centres[1], s.dugout.length / 2);
   put("shelter", [
@@ -187,6 +200,110 @@ function stadiumRenderer(canvas, scene, images) {
     loc(world, "towers[0]"),
     s.perimeter.masts.flatMap(([x, z]) => [x, s.perimeter.pole[0], z]),
   );
+  // Static sun-space depth for the two shelters. The shear casts onto
+  // ground XZ in a narrow strip, so small bolts do not cost a stadium-wide
+  // shadow map. Turning or zooming reuses the same WebGL depth texture.
+  const shadowPass = program(
+    `
+    layout(location=0) in vec3 point;
+    layout(location=3) in vec3 A;
+    layout(location=4) in vec3 B;
+    layout(location=5) in vec3 C;
+    layout(location=6) in vec3 origin;
+    uniform mat4 shadowMatrix;
+    void main(){
+      vec3 p=origin+A*point.x+B*point.y+C*point.z;
+      gl_Position=vec4((shadowMatrix*vec4(p,1.)).xyz*2.-1.,1.);
+    }`,
+    "void main(){}",
+  );
+  const shadowMap = gl.createTexture(),
+    shadowBuffer = gl.createFramebuffer(),
+    shadowWidth = Look.q < 1 ? 1024 : 2048,
+    shadowHeight = shadowWidth * 0.25;
+  gl.activeTexture(gl.TEXTURE8);
+  gl.bindTexture(gl.TEXTURE_2D, shadowMap);
+  gl.texStorage2D(
+    gl.TEXTURE_2D,
+    1,
+    gl.DEPTH_COMPONENT16,
+    shadowWidth,
+    shadowHeight,
+  );
+  for (const p of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
+    gl.texParameteri(gl.TEXTURE_2D, p, gl.CLAMP_TO_EDGE);
+  for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER])
+    gl.texParameteri(gl.TEXTURE_2D, p, gl.LINEAR);
+  gl.texParameteri(
+    gl.TEXTURE_2D,
+    gl.TEXTURE_COMPARE_MODE,
+    gl.COMPARE_REF_TO_TEXTURE,
+  );
+  gl.bindFramebuffer(gl.FRAMEBUFFER, shadowBuffer);
+  gl.framebufferTexture2D(
+    gl.FRAMEBUFFER,
+    gl.DEPTH_ATTACHMENT,
+    gl.TEXTURE_2D,
+    shadowMap,
+    0,
+  );
+  gl.drawBuffers([gl.NONE]);
+  gl.readBuffer(gl.NONE);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.uniform1i(loc(world, "shelterShadow"), 8);
+  gl.uniform4f(
+    loc(world, "fabrication"),
+    s.dugout.length / (s.dugout.posts - 1),
+    s.dugout.curveRadius,
+    s.dugout.seatZ,
+    s.dugout.seatPitch,
+  );
+  gl.uniform4f(
+    loc(world, "course"),
+    s.perimeter.block[0],
+    s.perimeter.block[1],
+    s.perimeter.wall[1],
+    s.perimeter.fenceX,
+  );
+  let shadowWeather;
+  const casters = batches.filter(
+    (b) =>
+      !b.alpha && ["bench0", "bench1", "score", "boundary"].includes(b.zone),
+  );
+  function lightShelter(weather, sun, night, draw) {
+    if (shadowWeather === weather) return;
+    const [x, height, z] = night ? [-0.54, 0.88, -0.33] : sun;
+    const y = Math.max(0.05, height);
+    const m = new Float32Array([
+      1 / 40,
+      0,
+      0,
+      0,
+      -x / (40 * y),
+      -z / (12 * y),
+      -1 / 8,
+      0,
+      0,
+      1 / 12,
+      0,
+      0,
+      0.5,
+      39 / 12,
+      7.5 / 8,
+      1,
+    ]);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, shadowBuffer);
+    gl.viewport(0, 0, shadowWidth, shadowHeight);
+    gl.useProgram(shadowPass);
+    gl.uniformMatrix4fv(loc(shadowPass, "shadowMatrix"), false, m);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    for (const b of casters) draw(b);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.useProgram(world);
+    gl.uniformMatrix4fv(loc(world, "shadowMatrix"), false, m);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    shadowWeather = weather;
+  }
   gl.depthFunc(gl.LEQUAL);
   const vp = loc(world, "vp");
   const record = { draws: 0, primitives: 0, frames: 0 };
@@ -406,6 +523,7 @@ function stadiumRenderer(canvas, scene, images) {
       record.draws++;
       record.primitives += (b.n * b.count) / 3;
     }
+    lightShelter(weather, sun, night, draw);
     gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     for (let b of visibleBatches) if (!b.alpha) draw(b);
     gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);

@@ -4,24 +4,24 @@ function headDetails(president) {
   const extra = officeMesh(),
     { pipe, round } = extra;
   const tint = president ? 0x393230 : 0x111824,
-    r = president ? 0.00129 : 0.0034;
+    r = president ? 0.00129 : 0.00273;
   for (let side of [-1, 1]) {
     let last;
     for (let j = 0; j <= 32; j++) {
       const a = (j * Math.PI) / 16;
       const p =
           side *
-          (0.039 +
-            0.031 * Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** 0.48),
+          (0.036 +
+            0.0295 * Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** 0.48),
         y =
           1.685 +
-          0.016 * Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** 0.57;
+          0.017 * Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** 0.57;
       const point = [p, -0.136 + 0.021 * Math.pow(p / 0.073, 2), y];
       if (last) pipe(last, point, r, r, tint, 7, 6, false);
       last = point;
     }
     pipe(
-      [side * 0.068, -0.116, 1.694],
+      [side * 0.066, -0.117, 1.694],
       [side * 0.085, -0.064, 1.694],
       r * 1.28,
       r * 1.45,
@@ -38,12 +38,11 @@ function headDetails(president) {
       7,
       7,
     );
-    round(side * 0.071, -0.116, 1.694, 0.003, 0.003, 0.003, 0x9b846c, 7, 6);
+    round(side * 0.066, -0.117, 1.694, 0.003, 0.003, 0.003, 0x9b846c, 7, 6);
   }
   pipe([-0.01, -0.137, 1.694], [0.01, -0.137, 1.694], r, r, tint, 7, 8);
   if (president) {
-    // A fitted, soft-edged beard under the lip. Its lower rim turns back
-    // towards the throat so the jaw reads from the side and from below.
+    // Hair follows the same head bone as the scalp and glasses.
     const { vertex, indices } = extra;
     const { unit } = OfficeMath;
     function grid(rows, cols, sample) {
@@ -55,53 +54,27 @@ function headDetails(president) {
           if (i && j) indices.push(a - 1, a, k, a - 1, k, k - 1);
         }
     }
-    grid(18, 52, (t, u) => {
-      const a = (u - 0.5) * 3.35,
-        ca = Math.cos(a),
-        sa = Math.sin(a),
-        edge = Math.abs(sa);
-      const top = 1.594 + 0.068 * edge ** 1.6;
-      const bulge = Math.sin(t * Math.PI);
-      const bottom = Math.max(0, (t - 0.677) * 3.096);
-      const z =
-        top -
-        (0.083 + 0.003 * ca) * t +
-        0.019 * bottom * bottom +
-        0.0013 * Math.sin(56 * a);
-      const X =
-        (0.061 + 0.021 * bulge - 0.026 * bottom ** 2 - 0.016 * edge ** 9) * sa;
-      const Y =
-        -0.029 -
-        ca * (0.094 + 0.027 * bulge - 0.068 * bottom ** 2) +
-        0.0011 * Math.sin(41 * a + 7 * t);
-      return [
-        [X, Y, z],
-        [sa, -ca, 0.34 - 1.67 * t],
-        0.5 + 0.155 * sa,
-        0.475 - 0.053 * edge + 0.143 * t + 0.004 * Math.sin(17 * a + t * 3),
-      ];
-    });
     // A swept crown with a soft hairline at the temples.
     grid(18, 48, (t, u) => {
       const theta = Math.PI * 2 * u;
       const c = Math.cos(theta),
         s = Math.sin(theta);
-      const turn = t * (1.846 - 0.49 * c + 0.096 * Math.sin(3 * theta + 0.85));
+      const turn = t * (1.715 - 0.72 * c + 0.096 * Math.sin(3 * theta + 0.85));
       const r = Math.sin(turn);
       const wave =
         r *
         (0.0025 * Math.sin(19 * theta - 2 * turn) +
           0.003 * Math.sin(9 * theta + 7 * turn));
-      const z = 1.712 + (0.123 + 0.009 * s * r + wave) * Math.cos(turn);
+      const z = 1.712 + (0.111 + 0.007 * s * r + wave) * Math.cos(turn);
       const taper = Math.min(1, Math.max(0, (t - 0.64) * 2.8));
       const X =
-        s * r * (0.096 + 0.57 * wave - 0.012 * taper * taper) - 0.008 * (1 - r);
+        s * r * (0.093 + 0.76 * wave - 0.012 * taper * taper) - 0.008 * (1 - r);
       const Y = -0.018 - c * r * (0.108 + 0.72 * wave - 0.029 * taper * taper);
       return [
         [X, Y, z],
         [s * r, -c * r, Math.cos(turn)],
-        0.133 + X * 0.873,
-        0.181 + 0.69 * Y + 0.011 * r,
+        0.147 + X * 1.46,
+        0.15 + 0.94 * Y + 0.009 * r,
       ];
     });
   }
@@ -147,24 +120,23 @@ function officeCharacter(rig, president) {
     data[p + 7] = v[j + 4] - (head ? 1 : 0);
     data[p + 8] = (president ? 1 : 3) + (head ? 0 : 1);
     data[p + 9] = data[p + 10] = data[p + 11] = 1;
+    if (president && !head && a > 0.22 && z > 1.015) {
+      // Restore upper-arm volume under the now shorter right sleeve.
+      const amount = saturate((a - 0.22) * 10) * saturate((0.605 - a) * 8);
+      bind[j + 1] += (b + 0.011) * 0.21 * amount;
+    }
     if (president && head) {
-      if (z < 1.564) {
-        const neck = saturate((1.564 - z) * 21) * saturate((z - 1.465) * 23);
-        bind[j] *= 1 - 0.096 * neck;
-        bind[j + 1] *= 1 - 0.12 * neck;
-      }
-      const beard =
-        saturate((1.641 - z) * 17.5) *
-        saturate((-b - 0.006) * 20) *
-        saturate((z - 1.485) * 19);
-      bind[j] *= 1 + beard * 0.235 + 0.105 * saturate((1.688 - z) * 31);
-      bind[j + 1] -=
-        0.014 * beard +
-        0.041 *
-          saturate((1.585 - z) * 28) *
-          saturate((z - 1.487) * 14) *
-          saturate((-b - 0.024) * 35);
-      bind[j + 2] -= 0.034 * beard;
+      // Shape the beard on the existing animated jaw so the surface is
+      // continuous at the lip, ears and under the chin. Preserve the neck.
+      const front = saturate((-b + 0.012) * 19);
+      const jaw =
+        saturate((1.658 - z) * 18) * saturate((z - 1.51) * 19) * front;
+      const chin =
+        saturate((1.611 - z) * 31) * saturate((z - 1.5) * 16) * front;
+      const neck = saturate((1.557 - z) * 31);
+      bind[j] *= 1 + 0.271 * jaw + 0.081 * chin - 0.15 * neck;
+      bind[j + 1] -= 0.009 * jaw + 0.009 * chin;
+      bind[j + 2] -= 0.006 * jaw + 0.025 * chin;
       const hair = saturate((z - 1.729) * 17);
       bind[j + 2] +=
         hair *
@@ -173,23 +145,24 @@ function officeCharacter(rig, president) {
           0.0015 * Math.sin(a * 206 + z * 79));
       bind[j] *= 1 + 0.202 * hair;
       bind[j + 1] -= hair * 0.005;
-      // Move the salt-and-pepper edge onto the jaw and fill in the temples.
-      let V = data[p + 7],
-        U = data[p + 6];
+      // Keep the eye and tooth UV islands intact.
+      const U = data[p + 6],
+        V = data[p + 7];
       if (V < 0.73) {
         data[p + 7] +=
-          saturate((V - 0.41) * 10) * 0.092 * saturate((0.715 - V) * 6.6) -
-          0.044 * saturate((0.249 - V) * 11) * saturate(V * 13);
+          (0.017 * saturate((V - 0.32) * 12) +
+            0.088 * saturate((V - 0.425) * 17)) *
+            saturate((0.709 - V) * 8) -
+          0.026 * saturate((0.252 - V) * 11) * saturate(V * 13);
         data[p + 6] +=
           Math.sign(U - 0.5) *
-          saturate(Math.abs(U - 0.5) * 6) *
-          saturate((0.28 - V) * 13) *
-          0.027;
+          saturate(Math.abs(U - 0.5) * 8) *
+          saturate((0.255 - V) * 12) *
+          0.028;
       }
-      if (b < -0.087 && z > 1.58 && z < 1.665)
-        data[p + 7] += 0.014 * Math.max(0, 1 - Math.abs(z - 1.612) * 19);
     }
   }
+  const smoothJoints = jointFilter(v, tri, 12, president);
   function animate(t, beat, phase, cheeky, talking) {
     const speaking = president ? phase !== 1 : phase === 1;
     const verbal = speaking && talking > 0,
@@ -228,7 +201,7 @@ function officeCharacter(rig, president) {
       v1 = Math.cos(nod),
       v2 = Math.sin(nod);
     const head = pivot(5, 0, 0, 1.575);
-    const width = president ? 1.255 : 1.05;
+    const width = president ? 1.15 : 1.05;
     const blink =
       gesture *
       Math.max(0, Math.cos((t + (president ? 1.32 : 0)) * 1.876) * 100 - 99);
@@ -247,7 +220,7 @@ function officeCharacter(rig, president) {
       0.107 +
       activity *
         (president
-          ? 0.68 + 1.18 * lift
+          ? 0.73 + 0.841 * lift
           : cheeky
             ? 0.78 + 0.98 * lift
             : 0.49 + 0.85 * lift);
@@ -255,6 +228,10 @@ function officeCharacter(rig, president) {
     const elbowAt = president
       ? pivot(55, -0.41615, 0.01921, 1.22987)
       : pivot(36, 0.41615, 0.01921, 1.22987);
+    const wrist = president
+      ? pivot(56, -0.595, -0.074, 1.033)
+      : pivot(37, 0.595, -0.074, 1.033);
+    const bendWrist = activity * (0.39 - 0.26 * lift);
     const E = Math.cos(armTurn),
       S = Math.sin(armTurn);
     function put(p, x, y, z, headWeight, armWeight) {
@@ -273,15 +250,17 @@ function officeCharacter(rig, president) {
         y += headWeight * (yy * v1 - Z * v2 - Y);
         z += headWeight * (yy * v2 + Z * v1 - Z);
       }
+      // Tuck the chin towards the collar and allow the shoulders to settle.
+      if (president) z -= 0.026 * saturate((z - 1.1) * 9);
       let bend =
         Math.max(0, z - 0.65) * (lean + gesture * 0.007 * Math.sin(t * 2.55));
       y -= bend;
       z -= bend * 0.107;
-      const depth = president ? 1.098 : 1.04;
+      const depth = president ? 1.05 : 1.04;
       const torso = president
-        ? saturate((1.25 - z) * 7) * saturate((z - 0.5) * 7)
+        ? saturate((1.23 - z) * 5) * saturate((z - 0.5) * 7)
         : 0;
-      x *= 1 + torso * (0.093 + 0.144 * saturate((0.23 - Math.abs(x)) * 17));
+      x *= 1 + torso * (0.131 + 0.192 * saturate((0.23 - Math.abs(x)) * 17));
       if (president)
         y -=
           torso *
@@ -313,6 +292,7 @@ function officeCharacter(rig, president) {
         Y = 0,
         Z = 0,
         weight = 0,
+        palm = 0,
         arm = 0;
       if (bind[j + 4] >= 1 && b < -0.068) {
         if (
@@ -349,7 +329,10 @@ function officeCharacter(rig, president) {
             bones[k + 11]) *
           s;
         if (id >= 5 && id < 34) weight += s;
-        if (president ? id >= 55 && id < 72 : id >= 36 && id < 53) arm += s;
+        if (president ? id >= 55 && id < 72 : id >= 36 && id < 53) {
+          arm += s;
+          if (id !== (president ? 55 : 36)) palm += s;
+        }
       }
       if (president && bind[j + 4] < 1 && Y < 0)
         Y -=
@@ -357,14 +340,22 @@ function officeCharacter(rig, president) {
           saturate((Z - 0.68) * 4) *
           saturate((1.16 - Z) * 6) *
           saturate((0.23 - Math.abs(X)) * 16);
+      if (palm && bendWrist) {
+        const c = Math.cos(bendWrist) - 1,
+          s = Math.sin(bendWrist);
+        const y = Y - wrist[1],
+          z = Z - wrist[2];
+        Y += palm * (c * y + s * z);
+        Z += palm * (c * z - s * y);
+      }
       put(p, X, Y, Z, weight, arm);
       data[p + 3] = data[p + 4] = data[p + 5] = 0;
     }
+    smoothJoints(data);
     for (let p = 0; p < details.data.length; p += 12) {
       const g = details.data,
         k = 60;
-      const jawDrop = g[p + 8] === 1 && g[p + 2] < 1.65 ? mouth * 0.73 : 0;
-      const pos = pivot(5, g[p], g[p + 1], g[p + 2] - jawDrop);
+      const pos = pivot(5, g[p], g[p + 1], g[p + 2]);
       put(p + offset, ...pos, 1, 0);
       for (let j = 0; j < 3; j++) {
         let i = k + [0, 8, 4][j];
@@ -418,42 +409,24 @@ function officeClothes(rig) {
     c.putImageData(new ImageData(data, n, n), 0, 0);
     return cv;
   };
-  let polo = new Uint8ClampedArray(rig.polo.tex);
+  const polo = shortSleeves(rig.polo.tex);
   for (let p = 0; p < polo.length; p += 4) {
-    let r = polo[p],
-      g = polo[p + 1];
-    if (r > g * 1.71 && g < 110) {
-      let fold = 9 + (r - 70) * 0.29;
+    const r = polo[p],
+      g = polo[p + 1],
+      x = (p >> 2) % 1024,
+      y = p >> 12;
+    if ((x > 318 && x < 706 && y < 897) || (y > 442 && y < 640 && r > g)) {
+      let fold = 5 + (r - 65) * 0.319;
+      if (y > 625 && (x < 307 || x > 715))
+        fold *= 0.79 + 0.18 * Math.cos(2.6 * x);
       polo[p] = fold;
-      polo[p + 1] = fold + 1;
-      polo[p + 2] = fold + 4;
+      polo[p + 1] = fold + 2;
+      polo[p + 2] = fold + 5;
     }
   }
   const black = from(polo, 1024),
     c = black.getContext("2d");
-  c.fillStyle = "#17191d";
-  c.beginPath();
-  c.moveTo(450, 510);
-  c.lineTo(477, 495);
-  c.lineTo(512, 556);
-  c.lineTo(548, 495);
-  c.lineTo(577, 510);
-  c.lineTo(553, 554);
-  c.lineTo(520, 544);
-  c.lineTo(519, 600);
-  c.lineTo(505, 600);
-  c.lineTo(505, 544);
-  c.lineTo(470, 554);
-  c.fill();
-  c.strokeStyle = "#3e4043";
-  c.lineWidth = 1.5;
-  c.stroke();
-  for (let k = 0; k < 2; k++) {
-    c.fillStyle = "#414045";
-    c.beginPath();
-    c.arc(512, 555 + k * 25, 3, 0, 7);
-    c.fill();
-  }
+  poloCollar(c);
   c.fillStyle = "#efe9d9";
   c.beginPath();
   c.moveTo(551, 575);
@@ -467,6 +440,13 @@ function officeClothes(rig) {
   c.font = "bold 6px Arial";
   c.fillText("SWIEQI", 553, 584);
   c.fillText("UNITED", 554, 591);
+  c.beginPath();
+  c.moveTo(556, 594);
+  c.lineTo(575, 594);
+  c.lineTo(565, 605);
+  c.fill();
+  c.fillStyle = "#ff8035";
+  c.fillRect(563, 595, 4, 4);
   const blue = new Uint8ClampedArray(rig.matt.tex);
   for (let p = 0; p < blue.length; p += 4)
     if (blue[p] < 80 && blue[p + 1] < 80) {

@@ -2,7 +2,9 @@
 // Rasterise the deformed mesh into a local depth buffer so mobile browsers
 // and devices without a GPU can use the very same geometry and animation.
 const Cast = (() => {
-  let info,
+  let renderClose,
+    dressed,
+    info,
     motion,
     people,
     ready,
@@ -85,7 +87,7 @@ const Cast = (() => {
           get("officials.bin").then((r) => r.arrayBuffer()),
           atlas("nicky", 1024, 1, 1),
           atlas("liam", 1024, 1, 1),
-          Look.q > 1 ? atlas("secretary", 2048, 1, 1) : null,
+          atlas("secretary", 2048, 1, 1),
         ].map((job) => Promise.resolve(job).then(progress)),
       );
     heads.push(nicky[0], liam[0]);
@@ -107,6 +109,20 @@ const Cast = (() => {
         return hero;
       },
     );
+    dressed = people.slice();
+    dressed[1] = fitSpectacles(people[1], info.head);
+    for (let i of [16, 17])
+      dressed[i] = { ...people[i], tex: officialKit(people[i].tex, i === 17) };
+    for (const id of [1, 16, 17]) {
+      const rig = dressed[id];
+      rig.smooth = jointFilter(rig.vertices, rig.indices, 3);
+    }
+    try {
+      renderClose = portraitRenderer();
+    } catch (e) {
+      if (typeof capture !== "undefined") throw e;
+      renderClose = null;
+    }
   }
   // Jersey numbers and crest are mapped to the shirt UVs, so they deform with the torso.
   const badges = new Map();
@@ -142,13 +158,13 @@ const Cast = (() => {
     badges.set(number, data);
     return data;
   }
-  function pose(id, clip, frame, angle, scale, kit, tilt, shirt) {
+  function pose(id, clip, frame, angle, scale, kit, tilt, shirt, direct) {
     const {
       vertices: v,
       indices: tri,
       tex,
       head,
-    } = scale <= 62 ? people[id].far : people[id];
+    } = scale <= 62 ? people[id].far : dressed[id];
     const print = jersey(id, kit, shirt);
     const wet = Look.light.wet,
       lutR = Look.luts[0],
@@ -179,12 +195,15 @@ const Cast = (() => {
       ? Math.abs(Math.sin(frame * 0.39)) * 0.012
       : 0;
     const blink = (frame + id * 11 + 1) % 73 < 4;
+    const speaker = clip === "sit-talk";
+    if (speaker) clip = "sit";
     const seatedGesture = clip.startsWith("sit-");
     if (seatedGesture) clip = clip.slice(4);
     const stride = info.count * 12,
       offset = info.clips[clip][0] + frame * stride;
-    const co = Math.cos(angle),
-      si = Math.sin(angle);
+    const turn = seated && Math.abs(angle) < 1.53 && angle !== 0;
+    const co = turn ? 1 : Math.cos(angle),
+      si = turn ? 0 : Math.sin(angle);
     const w = Math.ceil(
         scale *
           (clip === "tumble"
@@ -234,6 +253,10 @@ const Cast = (() => {
       m = sample;
       start = 0;
     }
+    if (turn) {
+      m = seatedTurn(m, start, stride, angle, speaker, frame);
+      start = 0;
+    }
     for (let j = 0, p = 0; j < v.length; j += 11, p += 3) {
       let a = v[j],
         b = v[j + 1],
@@ -241,6 +264,17 @@ const Cast = (() => {
         X = 0,
         Y = 0,
         Z = 0;
+      if (id >= 16 && v[j + 4] < 1 && a > 0.22 && d > 1.015) {
+        const fullness =
+          Math.min(1, (a - 0.22) * 10) *
+          Math.min(1, Math.max(0, (0.605 - a) * 8));
+        b += (b + 0.011) * 0.18 * fullness;
+      }
+      if (id === 16 && v[j + 4] > 1) {
+        const crown = Math.min(1, Math.max(0, (d - 1.715) * 14));
+        a *= 1 + 0.09 * crown;
+        d += 0.007 * crown;
+      }
       if (fine && Look.cfg.motion && v[j + 4] > 1 && b < -0.069) {
         const eyes = Math.abs(Math.abs(a) - 0.034);
         if (eyes < 0.023 && Math.abs(d - 1.687) < 0.013) {
@@ -257,8 +291,19 @@ const Cast = (() => {
         Y += (m[k + 4] * a + m[k + 5] * b + m[k + 6] * d + m[k + 7]) * s;
         Z += (m[k + 8] * a + m[k + 9] * b + m[k + 10] * d + m[k + 11]) * s;
       }
-      X *= width;
-      Y *= 1 + (width - 1) * 0.77;
+      // Keep Liam's shoulders broad without spreading his shoes or
+      // taking over a neighbour's arm rest in the narrow bucket row.
+      const fit = seated ? Math.max(0, Math.min(1, (Z - 0.6) * 2.65)) : 1;
+      X *= 1 + (width - 1) * fit;
+      if (seated) {
+        // The narrow seat is lower than the motion capture chair.
+        Z -= 0.044 * Math.min(1, Math.max(0, Z * 2.35));
+        if (Z < 1.1 && Math.abs(X) > 0.24)
+          X =
+            Math.sign(X) *
+            (0.24 + 0.062 * Math.tanh((Math.abs(X) - 0.24) / 0.062));
+      }
+      Y *= 1 + (width - 1) * 0.77 * fit;
       if (seated) Z += Math.max(Z - 0.47, 0) * (height - 1);
       else Z *= height;
       if (
@@ -279,6 +324,7 @@ const Cast = (() => {
       xyz[p + 1] = oy - (Z - z * tilt) * scale;
       xyz[p + 2] = z * scale;
     }
+    if (fine && dressed[id].smooth) dressed[id].smooth(xyz);
     // Keep the whole body above its receiving plane, including the last
     // frames of the forward fall. Retain the vertical motion of the run.
     if (clip === "tumble" && frame >= 25) {
@@ -312,283 +358,27 @@ const Cast = (() => {
         normals[i + 2] += dz;
       }
     }
-    for (let i = 0; i < normals.length; i += 3) {
-      const x = normals[i],
-        y = normals[i + 1],
-        z = normals[i + 2],
-        inv = 1 / (Math.sqrt(x * x + y * y + z * z) || 1);
-      const front = z < 0 ? -1 : 1;
-      lightAt[i / 3] = Look.shade(
-        x * inv * front,
-        y * inv * front,
-        z * inv * front,
-      );
-    }
-    let depth = new Float32Array(w * h);
-    depth.fill(-100000);
-    let surface = document.createElement("canvas");
-    surface.width = w;
-    surface.height = h;
-    let ctx = surface.getContext("2d"),
-      image = ctx.createImageData(w, h),
-      out = image.data;
-    for (let t = 0; t < tri.length; t += 3) {
-      let A = tri[t],
-        B = tri[t + 1],
-        C = tri[t + 2],
-        a = A * 3,
-        b = B * 3,
-        d = C * 3;
-      let x = xyz[a],
-        y = xyz[a + 1],
-        z = xyz[a + 2],
-        x1 = xyz[b] - x,
-        y1 = xyz[b + 1] - y,
-        z1 = xyz[b + 2] - z,
-        x2 = xyz[d] - x,
-        y2 = xyz[d + 1] - y,
-        z2 = xyz[d + 2] - z;
-      let det = x1 * y2 - x2 * y1;
-      if (Math.abs(det) < 0.0001) continue;
-      let sign = 1,
-        baseLight = sign * lightAt[A],
-        dl = sign * lightAt[B] - baseLight,
-        el = sign * lightAt[C] - baseLight;
-      let u = v[A * 11 + 3],
-        r = v[A * 11 + 4],
-        du = v[B * 11 + 3] - u,
-        dr = v[B * 11 + 4] - r,
-        eu = v[C * 11 + 3] - u,
-        er = v[C * 11 + 4] - r;
-      let left = Math.max(0, Math.ceil(x + Math.min(0, x1, x2))),
-        right = Math.min(w - 1, Math.floor(x + Math.max(0, x1, x2))),
-        top = Math.max(0, Math.ceil(y + Math.min(0, y1, y2))),
-        bottom = Math.min(h - 1, Math.floor(y + Math.max(0, y1, y2)));
-      for (let j = top; j <= bottom; j++)
-        for (let i = left; i <= right; i++) {
-          let f = ((i - x) * y2 - (j - y) * x2) / det,
-            q = ((j - y) * x1 - (i - x) * y1) / det;
-          if (f < -0.00001 || q < -0.00001 || f + q > 1.00001) continue;
-          let pos = j * w + i,
-            D = z + z1 * f + z2 * q;
-          if (D < depth[pos]) continue;
-          depth[pos] = D;
-          let U = u + du * f + eu * q,
-            V = r + dr * f + er * q,
-            index =
-              V >= 1
-                ? ((((V - 1) * hsize) | 0) * hsize + ((U * hsize) | 0)) * 4
-                : (((V * 1024) | 0) * 1024 + ((U * 1024) | 0)) * 4;
-          let cloth = V >= 1 ? head : tex,
-            R = cloth[index],
-            G = cloth[index + 1],
-            L = cloth[index + 2];
-          let light = baseLight + dl * f + el * q;
-          if (kit && V < 1) {
-            const center = U > 0.302 && U < 0.698;
-            if ((center && V < 0.855) || (V > 0.31 && V < 0.56)) {
-              let lum = 0.79 + Math.min(1, G / 165) * 0.24;
-              let label =
-                print[(((V * 256) | 0) * 256 + ((U * 256) | 0)) * 4 + 3];
-              if (
-                V < 0.049 ||
-                (Math.abs(U - 0.5) > 0.166 && center) ||
-                (!center && (V < 0.332 || V > 0.535))
-              ) {
-                R = 21;
-                G = 35;
-                L = 57;
-              } else if (label > 75 && (kit === 1 || V < 0.49)) {
-                R = G = L = 246;
-              } else if (kit === 1) {
-                R = 242 * lum;
-                G = 95 * lum;
-                L = 19 * lum;
-              } else if (kit === 4) {
-                R = 9 * lum;
-                G = 177 * lum;
-                L = 102 * lum;
-              } else if (kit === 5) {
-                R = 177 * lum;
-                G = 71 * lum;
-                L = 216 * lum;
-              } else if (kit === 2) {
-                R = 24 * lum;
-                G = 90 * lum;
-                L = 193 * lum;
-              } else {
-                R = 224 * lum;
-                G = 241 * lum;
-                L = 41 * lum;
-              }
-            } else if (
-              (V < 0.21 || V > 0.86) &&
-              G > 135 &&
-              Math.abs(R - G) < 30
-            ) {
-              R = G = 27;
-              L = 41;
-            } else if (id === 4 || id === 9 || id === 12) {
-              R *= 0.81;
-              G *= 0.78;
-              L *= 0.73;
-            }
-          } else if (id >= 5 && id <= 7 && V < 1) {
-            if ((U < 0.33 || U > 0.67) && V < 0.44) {
-              let v = 8 + G * 0.19;
-              R = v;
-              G = v + 1;
-              L = v + 5;
-            } else if ((U > 0.33 && U < 0.67) || (V > 0.44 && V < 0.8)) {
-              if (G < 104) {
-                R = 14 + G * 0.18;
-                G = 69 + G * 0.49;
-                L = 142 + G * 0.89;
-              } else if (
-                R > 100 &&
-                G > 105 &&
-                L > 108 &&
-                Math.abs(U - 0.5) > 0.008
-              ) {
-                R *= 0.14;
-                G *= 0.47;
-                L *= 0.94;
-              }
-            } else if (id !== 5 && V > 0.8 && R > G + 10) {
-              R *= 1.32;
-              G *= 1.46;
-              L *= 1.55;
-            }
-          }
-          if (id >= 16 && V < 1 && R > G * 1.81 && G < 108) {
-            const v = R / 158;
-            if (id === 16) {
-              R = 23 * v;
-              G = 28 * v;
-              L = 32 * v;
-            } else {
-              R = 14 * v;
-              G = 97 * v;
-              L = 181 * v;
-            }
-            if (
-              U > 0.535 &&
-              U < 0.559 &&
-              V > 0.577 &&
-              V < 0.615 &&
-              Math.abs(U - 0.547) < Math.min(0.012, (0.616 - V) * 0.72)
-            ) {
-              R = 246;
-              G = 228;
-              L = 196;
-              if (V > 0.582 && V < 0.606 && Math.abs(U - 0.547) < 0.008) {
-                R = 239;
-                G = 91;
-                L = 16;
-              }
-            }
-          }
-          if (
-            id === 17 &&
-            V < 1 &&
-            (V < 0.44 || (U > 0.292 && U < 0.707 && V > 0.89))
-          ) {
-            R *= 0.49;
-            G *= 0.52;
-            L *= 0.61;
-          }
-          if (id === 16 && V >= 1 && v[A * 11 + 2] > 1.745 && R > 63) {
-            const hair = Math.max(0.24, 1 - (v[A * 11 + 2] - 1.745) * 25);
-            R *= hair;
-            G *= hair;
-            L *= hair;
-          }
-          if (fine) {
-            const grain =
-              ((Math.imul(index >> 2, 2654435761) >>> 24) - 128) * 0.00034;
-            if (V >= 1) {
-              light = 0.83 * light + 0.155 + grain * 0.46;
-              if (R > G + 16 && R > L + 13) {
-                R *= 1.035;
-                L *= 0.96;
-              }
-              if (wet) light *= 0.9;
-              if (V > 1.85 && U < 0.36 && U > 0.18) {
-                light *= 1.075;
-                if (G > 110 && U > 0.25 && U < 0.262) light += 0.14;
-              }
-            } else {
-              const rib =
-                (Math.floor(U * 390) + Math.floor(V * (kit ? 513 : 697))) & 1;
-              light += grain * 0.85 + (rib ? 0.016 : -0.016);
-              if (wet) light = light * 0.83 + 0.23 * Math.max(0, light - 1);
-              if (kit && v[A * 11 + 2] < 0.21) {
-                R *= 0.78 + 0.04 * (id % 5);
-                L *= 0.88 + 0.07 * (id % 4);
-              }
-            }
-          }
-          if (id === 1 && V < 1 && R < 75 && G < 75) {
-            R *= 0.78;
-            G *= 1.02;
-            L *= 1.36;
-          }
-          let n = pos * 4;
-          const row = Math.min(255, Math.max(0, (light * 140) | 0)) << 8;
-          out[n] = lutR[row + Math.min(R | 0, 255)];
-          out[n + 1] = lutG[row + Math.min(G | 0, 255)];
-          out[n + 2] = lutB[row + Math.min(L | 0, 255)];
-          out[n + 3] = 255;
-        }
-    }
-    ctx.putImageData(image, 0, 0);
-    // Frames attached to the head bone, with temples visible in profile.
-    if (id === 1) {
-      let k = start + info.head * 12;
-      function pt(a, b, d) {
-        let X = m[k] * a + m[k + 1] * b + m[k + 2] * d + m[k + 3],
-          Y = m[k + 4] * a + m[k + 5] * b + m[k + 6] * d + m[k + 7],
-          Z = m[k + 8] * a + m[k + 9] * b + m[k + 10] * d + m[k + 11];
-        return [
-          ox + (X * co - Y * si) * scale,
-          oy - (Z + (Y * co + X * si) * tilt) * scale,
-        ];
-      }
-      ctx.strokeStyle = "#111620";
-      ctx.lineWidth = Math.max(1, scale * 0.0054);
-      ctx.lineJoin = "round";
-      for (let s of [-1, 1]) {
-        if (co > 0) {
-          ctx.beginPath();
-          for (let [a, d] of [
-            [0.009, 1.704],
-            [0.073, 1.705],
-            [0.067, 1.67],
-            [0.014, 1.67],
-            [0.009, 1.704],
-          ])
-            ctx.lineTo(...pt(s * a, -0.113, d));
-          ctx.stroke();
-        }
-        if (s * si < 0) {
-          ctx.beginPath();
-          ctx.moveTo(...pt(s * 0.073, -0.11, 1.699));
-          ctx.lineTo(...pt(s * 0.085, 0.002, 1.693));
-          ctx.stroke();
-        }
-      }
-      if (co > 0) {
-        ctx.beginPath();
-        ctx.moveTo(...pt(-0.01, -0.114, 1.693));
-        ctx.lineTo(...pt(0.01, -0.114, 1.693));
-        ctx.stroke();
-      }
-    }
     // Hand attachment for the referee’s card and Matthew’s bottle.
     const k = start + 56 * 12;
     let x = m[k] * -0.615 - m[k + 1] * 0.087 + m[k + 2] * 1.012 + m[k + 3],
       y = m[k + 4] * -0.615 - m[k + 5] * 0.087 + m[k + 6] * 1.012 + m[k + 7],
       z = m[k + 8] * -0.615 - m[k + 9] * 0.087 + m[k + 10] * 1.012 + m[k + 11];
+    const feet = [];
+    if (scale >= 96) {
+      for (const s of [-1, 1]) {
+        let lo = Infinity,
+          hi = -Infinity,
+          sole = -Infinity;
+        for (let i = 0, p = 0; i < v.length; i += 11, p += 3) {
+          if (v[i + 2] > 0.062 || v[i] * s <= 0) continue;
+          lo = Math.min(lo, xyz[p]);
+          hi = Math.max(hi, xyz[p]);
+          sole = Math.max(sole, xyz[p + 1]);
+        }
+        if (isFinite(lo))
+          feet.push([((lo + hi) * 0.5 - ox) / scale, (sole - oy) / scale]);
+      }
+    }
     // Crop transparent margins out of the pose cache.
     let left = w,
       top = h,
@@ -605,10 +395,270 @@ const Cast = (() => {
     top = Math.max(0, Math.floor(top) - 3);
     cut.width = Math.ceil(right) - left + 4;
     cut.height = Math.ceil(bottom) - top + 4;
-    cut.getContext("2d").drawImage(surface, -left, -top);
-    surface.width = surface.height = 1;
+    const gpu =
+      !direct &&
+      scale >= 145 &&
+      Look.cfg.actors &&
+      renderClose &&
+      renderClose(
+        cut,
+        left,
+        top,
+        ox,
+        oy,
+        scale,
+        xyz,
+        normals,
+        v,
+        tri,
+        id,
+        head,
+        tex,
+        kit,
+        print,
+      );
+    if (!gpu) {
+      for (let i = 0; i < normals.length; i += 3) {
+        const x = normals[i],
+          y = normals[i + 1],
+          z = normals[i + 2],
+          inv = 1 / (Math.sqrt(x * x + y * y + z * z) || 1);
+        const front = z < 0 ? -1 : 1;
+        lightAt[i / 3] = Look.shade(
+          x * inv * front,
+          y * inv * front,
+          z * inv * front,
+        );
+      }
+      let depth = new Float32Array(w * h);
+      depth.fill(-100000);
+      let surface = document.createElement("canvas");
+      surface.width = w;
+      surface.height = h;
+      let ctx = surface.getContext("2d"),
+        image = ctx.createImageData(w, h),
+        out = image.data;
+      for (let t = 0; t < tri.length; t += 3) {
+        let A = tri[t],
+          B = tri[t + 1],
+          C = tri[t + 2],
+          a = A * 3,
+          b = B * 3,
+          d = C * 3;
+        let x = xyz[a],
+          y = xyz[a + 1],
+          z = xyz[a + 2],
+          x1 = xyz[b] - x,
+          y1 = xyz[b + 1] - y,
+          z1 = xyz[b + 2] - z,
+          x2 = xyz[d] - x,
+          y2 = xyz[d + 1] - y,
+          z2 = xyz[d + 2] - z;
+        let det = x1 * y2 - x2 * y1;
+        if (Math.abs(det) < 0.0001) continue;
+        let sign = 1,
+          baseLight = sign * lightAt[A],
+          dl = sign * lightAt[B] - baseLight,
+          el = sign * lightAt[C] - baseLight;
+        let u = v[A * 11 + 3],
+          r = v[A * 11 + 4],
+          du = v[B * 11 + 3] - u,
+          dr = v[B * 11 + 4] - r,
+          eu = v[C * 11 + 3] - u,
+          er = v[C * 11 + 4] - r;
+        let left = Math.max(0, Math.ceil(x + Math.min(0, x1, x2))),
+          right = Math.min(w - 1, Math.floor(x + Math.max(0, x1, x2))),
+          top = Math.max(0, Math.ceil(y + Math.min(0, y1, y2))),
+          bottom = Math.min(h - 1, Math.floor(y + Math.max(0, y1, y2)));
+        for (let j = top; j <= bottom; j++)
+          for (let i = left; i <= right; i++) {
+            let f = ((i - x) * y2 - (j - y) * x2) / det,
+              q = ((j - y) * x1 - (i - x) * y1) / det;
+            if (f < -0.00001 || q < -0.00001 || f + q > 1.00001) continue;
+            let pos = j * w + i,
+              D = z + z1 * f + z2 * q;
+            if (D < depth[pos]) continue;
+            depth[pos] = D;
+            let U = u + du * f + eu * q,
+              V = r + dr * f + er * q,
+              index =
+                V >= 1
+                  ? ((((V - 1) * hsize) | 0) * hsize + ((U * hsize) | 0)) * 4
+                  : (((V * 1024) | 0) * 1024 + ((U * 1024) | 0)) * 4;
+            let cloth = V >= 1 ? head : tex,
+              R = cloth[index],
+              G = cloth[index + 1],
+              L = cloth[index + 2];
+            if (U < 0 && id === 1) {
+              R = 21;
+              G = 24;
+              L = 27;
+            }
+            let light = baseLight + dl * f + el * q;
+            if (kit && V < 1) {
+              const center = U > 0.302 && U < 0.698;
+              if ((center && V < 0.855) || (V > 0.31 && V < 0.56)) {
+                let lum = 0.79 + Math.min(1, G / 165) * 0.24;
+                let label =
+                  print[(((V * 256) | 0) * 256 + ((U * 256) | 0)) * 4 + 3];
+                if (
+                  V < 0.049 ||
+                  (Math.abs(U - 0.5) > 0.166 && center) ||
+                  (!center && (V < 0.332 || V > 0.535))
+                ) {
+                  R = 21;
+                  G = 35;
+                  L = 57;
+                } else if (label > 75 && (kit === 1 || V < 0.49)) {
+                  R = G = L = 246;
+                } else if (kit === 1) {
+                  R = 242 * lum;
+                  G = 95 * lum;
+                  L = 19 * lum;
+                } else if (kit === 4) {
+                  R = 9 * lum;
+                  G = 177 * lum;
+                  L = 102 * lum;
+                } else if (kit === 5) {
+                  R = 177 * lum;
+                  G = 71 * lum;
+                  L = 216 * lum;
+                } else if (kit === 2) {
+                  R = 24 * lum;
+                  G = 90 * lum;
+                  L = 193 * lum;
+                } else {
+                  R = 224 * lum;
+                  G = 241 * lum;
+                  L = 41 * lum;
+                }
+              } else if (
+                (V < 0.21 || V > 0.86) &&
+                G > 135 &&
+                Math.abs(R - G) < 30
+              ) {
+                R = G = 27;
+                L = 41;
+              } else if (id === 4 || id === 9 || id === 12) {
+                R *= 0.81;
+                G *= 0.78;
+                L *= 0.73;
+              }
+            } else if (id >= 5 && id <= 7 && V < 1) {
+              if ((U < 0.33 || U > 0.67) && V < 0.44) {
+                let v = 8 + G * 0.19;
+                R = v;
+                G = v + 1;
+                L = v + 5;
+              } else if ((U > 0.33 && U < 0.67) || (V > 0.44 && V < 0.8)) {
+                if (G < 104) {
+                  R = 14 + G * 0.18;
+                  G = 69 + G * 0.49;
+                  L = 142 + G * 0.89;
+                } else if (
+                  R > 100 &&
+                  G > 105 &&
+                  L > 108 &&
+                  Math.abs(U - 0.5) > 0.008
+                ) {
+                  R *= 0.14;
+                  G *= 0.47;
+                  L *= 0.94;
+                }
+              } else if (id !== 5 && V > 0.8 && R > G + 10) {
+                R *= 1.32;
+                G *= 1.46;
+                L *= 1.55;
+              }
+            }
+            if (id >= 16 && scale <= 62 && V < 1 && R > G * 1.81 && G < 108) {
+              const v = R / 158;
+              if (id === 16) {
+                R = 23 * v;
+                G = 28 * v;
+                L = 32 * v;
+              } else {
+                R = 14 * v;
+                G = 97 * v;
+                L = 181 * v;
+              }
+              if (
+                U > 0.535 &&
+                U < 0.559 &&
+                V > 0.577 &&
+                V < 0.615 &&
+                Math.abs(U - 0.547) < Math.min(0.012, (0.616 - V) * 0.72)
+              ) {
+                R = 246;
+                G = 228;
+                L = 196;
+                if (V > 0.582 && V < 0.606 && Math.abs(U - 0.547) < 0.008) {
+                  R = 239;
+                  G = 91;
+                  L = 16;
+                }
+              }
+            }
+            if (
+              id === 17 &&
+              V < 1 &&
+              (V < 0.44 || (U > 0.292 && U < 0.707 && V > 0.89))
+            ) {
+              R *= 0.49;
+              G *= 0.52;
+              L *= 0.61;
+            }
+            if (id === 16 && V >= 1 && v[A * 11 + 2] > 1.745 && R > 63) {
+              const hair = Math.max(0.24, 1 - (v[A * 11 + 2] - 1.745) * 25);
+              R *= hair;
+              G *= hair;
+              L *= hair;
+            }
+            if (fine) {
+              const grain =
+                ((Math.imul(index >> 2, 2654435761) >>> 24) - 128) * 0.00034;
+              if (V >= 1) {
+                light = 0.83 * light + 0.155 + grain * 0.46;
+                if (R > G + 16 && R > L + 13) {
+                  R *= 1.035;
+                  L *= 0.96;
+                }
+                if (wet) light *= 0.9;
+                if (V > 1.85 && U < 0.36 && U > 0.18) {
+                  light *= 1.075;
+                  if (G > 110 && U > 0.25 && U < 0.262) light += 0.14;
+                }
+              } else {
+                const rib =
+                  (Math.floor(U * 390) + Math.floor(V * (kit ? 513 : 697))) & 1;
+                light += grain * 0.85 + (rib ? 0.016 : -0.016);
+                if (wet) light = light * 0.83 + 0.23 * Math.max(0, light - 1);
+                if (kit && v[A * 11 + 2] < 0.21) {
+                  R *= 0.78 + 0.04 * (id % 5);
+                  L *= 0.88 + 0.07 * (id % 4);
+                }
+              }
+            }
+            if (id === 1 && V < 1 && R < 75 && G < 75) {
+              R *= 0.78;
+              G *= 1.02;
+              L *= 1.36;
+            }
+            let n = pos * 4;
+            const row = Math.min(255, Math.max(0, (light * 140) | 0)) << 8;
+            out[n] = lutR[row + Math.min(R | 0, 255)];
+            out[n + 1] = lutG[row + Math.min(G | 0, 255)];
+            out[n + 2] = lutB[row + Math.min(L | 0, 255)];
+            out[n + 3] = 255;
+          }
+      }
+      ctx.putImageData(image, 0, 0);
+      cut.getContext("2d").drawImage(surface, -left, -top);
+      surface.width = surface.height = 1;
+    }
     return {
       surface: cut,
+      feet,
       ox: ox - left,
       oy: oy - top,
       scale,
@@ -629,7 +679,7 @@ const Cast = (() => {
     tilt = 0.22,
     shirt,
   ) {
-    const motionName = clip.replace("sit-", "");
+    const motionName = clip === "sit-talk" ? "sit" : clip.replace("sit-", "");
     const length = info.clips[motionName][1];
     if (["trip", "kick", "bottle", "tumble", "card", "whistle"].includes(clip))
       time = Math.min(time, (length - 1) / 30);
@@ -641,30 +691,54 @@ const Cast = (() => {
           : Look.q === 0
             ? 3
             : 2;
+    if (!far && renderClose?.software) {
+      if (
+        clip === "sit" ||
+        clip === "relaxed" ||
+        clip === "scan" ||
+        clip === "nervous" ||
+        clip === "idle"
+      )
+        step = 8;
+      if (clip === "sit-talk") step = 3;
+    }
     let f = Math.floor(((Math.max(0, time) * 30) % length) / step) * step;
-    let a = Math.round((angle * (far ? 4 : 12)) / Math.PI) % (far ? 8 : 24),
-      scale = far
-        ? k < 38
-          ? 38
-          : 62
-        : Math.min(
-            [207, 286, 451, 546][Look.q],
-            k < 111
-              ? 110
-              : k < 198
-                ? 198
-                : k < 320
-                  ? 302
-                  : [288, 355, 451, 546][Look.q],
-          );
-    // Cap supporting characters by on-screen coverage, preserving full detail
-    // for Matthew, Nicky and the head coach in the closer two-shots.
+    const steps = far ? 4 : 24;
+    let a = Math.round((angle * steps) / Math.PI) % (2 * steps);
+    const density = ctx.getTransform().a;
+    const screen = k * Math.max(1, Math.abs(density));
     const lead = id === 1 || id === 16 || id === 17;
-    if (!far && k < 398 && !lead)
-      scale = Math.min(scale, [139, 169, 227, 312][Look.q]);
-    if (!far && k < 398 && lead)
-      scale = Math.min(scale, [175, 200, 285, 365][Look.q]);
+    const limit = lead
+      ? [405, 708, 840, 1000][Look.q]
+      : [304, 491, 620, 778][Look.q];
+    // Thumbnail cards and distant runners need no offscreen GL readback.
+    let scale = far
+      ? k < 38
+        ? 38
+        : 62
+      : screen < 102
+        ? 110
+        : Math.min(limit, Math.ceil((screen * 1.14) / 48) * 48);
+    if (
+      ctx.canvas.width === 192 &&
+      ctx.canvas.height === 120 &&
+      renderClose?.software
+    )
+      scale = 144;
+    if (renderClose?.software && !lead && scale < 250 && clip !== "sit-talk")
+      scale = Math.min(scale, 144);
+    // On CPU-backed WebGL a depth pass and synchronous readback for
+    // every moving player stalls a brawl or camera sweep. Rasterise
+    // those poses directly, keeping the high-quality path for the bench,
+    // the two speakers, and the red-card close-up.
+    const direct = !!(
+      renderClose?.software &&
+      g &&
+      ((g.view && g.chat === null) || (g.scene && g.scene.id !== "exit"))
+    );
+    if (direct && !far) scale = Math.min(scale, [190, 225, 288, 340][Look.q]);
     let key = [
+      direct,
       Look.serial,
       Math.round(Look.view * 4),
       id,
@@ -682,11 +756,12 @@ const Cast = (() => {
         id,
         clip,
         f,
-        (a * Math.PI) / (far ? 4 : 12),
+        (a * Math.PI) / steps,
         scale,
         kit,
         tilt,
         shirt,
+        direct,
       );
       pixels += o.surface.width * o.surface.height;
       while (
@@ -707,7 +782,11 @@ const Cast = (() => {
       ["sit", "relaxed", "scan", "nervous", "scratch", "shrug"].includes(
         clip,
       ) || clip.startsWith("sit-");
-    if (ctx.canvas.id === "pitch" && clip !== "tumble" && clip !== "exit")
+    if (
+      (ctx.canvas.id === "pitch" || (seated && ctx.canvas.width >= 300)) &&
+      clip !== "tumble" &&
+      clip !== "exit"
+    )
       Look.shadow(ctx, x, y, k, o, seated);
     let s = k / o.scale;
     ctx.drawImage(
@@ -726,7 +805,10 @@ const Cast = (() => {
         throw e;
       })),
     // Share the already decoded bind meshes and skeleton with the office.
-    venueRig: () => ({ people, info, motion, jersey }),
+    venueRig: () => ({ people, dressed, info, motion, jersey }),
+    get closeRenderer() {
+      return renderClose ? "webgl2" : "cpu";
+    },
     officeRig: () => ({ matt: people[1], polo: people[16], info, motion }),
     draw,
   };

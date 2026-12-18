@@ -104,6 +104,11 @@ const Hearing = (() => {
       if (!w || !h) return;
       portrait = w < h;
       compact = !portrait && h < 530;
+      const tools = $("officeTools");
+      tools.style.top =
+        portrait || compact
+          ? $("location").offsetTop + $("location").offsetHeight + 6 + "px"
+          : "";
       width = compact ? w - meeting.offsetWidth : w;
       heightPx = portrait ? h - meeting.offsetHeight : h;
       heightPx = Math.max(155, heightPx);
@@ -113,10 +118,10 @@ const Hearing = (() => {
       const maxArea =
         (cv.dataset.backend === "software"
           ? 390000
-          : [600000, 975000, 2090000, 2900000][Look.q]) * scale;
+          : [730000, 1480000, 2500000, 3650000][Look.q]) * scale;
       const d = Math.min(
         devicePixelRatio || 1,
-        1.65,
+        [2, 2.65, 3, 3][Look.q],
         Math.sqrt(maxArea / (width * heightPx)),
       );
       let W = Math.round(width * d),
@@ -130,8 +135,15 @@ const Hearing = (() => {
       const tight = portrait || compact;
       let viewMode =
         mode === "speaker" ? (stage === 1 ? "matt" : "justin") : mode;
-      const shift =
-        portrait && heightPx < 423 ? -0.233 : tight ? -0.125 : 0.128;
+      const shift = portrait
+        ? heightPx < 360
+          ? -0.35
+          : heightPx < 423
+            ? -0.256
+            : -0.148
+        : compact
+          ? -0.13
+          : 0.092;
       if (viewMode === "file")
         return {
           eye: [0.004, 1.242, 0.135],
@@ -171,7 +183,7 @@ const Hearing = (() => {
         ? 0.049 *
           Math.sin(Math.min(1, (elapsed - entered) * 0.44) * Math.PI * 0.5)
         : 0;
-      const lateral = portrait ? -0.421 : compact ? -0.467 : -0.444;
+      const lateral = portrait ? -0.402 : compact ? -0.467 : -0.444;
       const sway =
         cv.dataset.backend === "webgl" && Look.cfg.cinema
           ? 0.006 * Math.sin(elapsed * 0.78)
@@ -180,7 +192,7 @@ const Hearing = (() => {
         eye: [lateral + sway, 1.356 + sway, d * (1.24 - move)],
         focus: [m ? -0.018 : 0.015, 1.103, -0.74 * d],
         fov:
-          (tight ? Math.max(31, 22 / aspect) : 33.4) *
+          (tight ? Math.max(30, 22.8 / aspect) : 31.7) *
           (stage === 2 ? 0.939 : 1) *
           zoom,
         shift: stage === 2 ? shift - 0.044 : shift,
@@ -250,6 +262,11 @@ const Hearing = (() => {
           }
         }
       }
+      // Decoding may finish between canvas creation and the first visible frame.
+      if (textures[0] !== pictures.justin && pictures.justin.naturalWidth) {
+        textures[0] = pictures.justin;
+        renderer.upload[0](textures[0]);
+      }
       let beat = elapsed - entered;
       justin.animate(elapsed, beat, stage, cheeky, duration - beat);
       matt.animate(elapsed, beat, stage, cheeky, duration - beat);
@@ -272,7 +289,7 @@ const Hearing = (() => {
           if (samples === 12) {
             let newScale =
               spent > 0.53
-                ? Math.max(0.37, scale * 0.73)
+                ? Math.max(0.51, scale * 0.73)
                 : spent < 0.256
                   ? Math.min(1, scale + 0.09)
                   : scale;
@@ -459,6 +476,7 @@ const Hearing = (() => {
       if (!img.naturalWidth)
         on(img, "load", () => {
           let i = name === "justin" ? 0 : 4;
+          if (i === 0 && textures[0] === img) return;
           textures[i] = i === 0 ? img : officePrints(match, pictures);
           renderer.upload[i](textures[i]);
           render();

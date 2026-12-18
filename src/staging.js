@@ -121,9 +121,9 @@ function incidentShot(c, W, H, scene) {
       let matt = t >= 3.7 && t < 4.96;
       if (Look.cfg.cinema) {
         let near =
-            Math.min(H * 0.44, W * 0.47) *
+            Math.min(H * 0.47, W * 0.68) *
             (1 + 0.025 * Math.sin((t - 1.78) * 1.1)),
-          base = H * (W < H ? 0.7 : 1.01);
+          base = W < H ? H * 0.15 + 1.98 * near : H * 1.067;
         let a = matt ? 1 : -1;
         Cast.draw(
           c,
@@ -140,7 +140,7 @@ function incidentShot(c, W, H, scene) {
         Cast.draw(
           c,
           W * 0.5 + a * near * 0.72,
-          base + near * 0.57,
+          base + near * (matt ? 0.79 : 0.55),
           near * 1.28,
           matt ? 17 : 1,
           "idle",

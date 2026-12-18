@@ -42,10 +42,13 @@ function pitch() {
   function architecture(g, view, opts = {}, cast) {
     const frame = centenary(c, W, H, ratio, g, view, opts);
     if (!frame) return false;
-    plate(["centenary", ...frame.id, !!cast, Look.serial], () => {
-      c.drawImage(frame.canvas, 0, 0, W, H);
-      if (cast) cast(true, 0, true);
-    });
+    plate(
+      ["centenary", ...frame.id, !!cast, g.chat, g.seatIndex, Look.serial],
+      () => {
+        c.drawImage(frame.canvas, 0, 0, W, H);
+        if (cast) cast(true, 0, true);
+      },
+    );
     return true;
   }
   function walkingCamera(x, z) {
@@ -102,8 +105,18 @@ function pitch() {
     layer = null;
     W = innerWidth;
     H = innerHeight;
-    ratio = Math.min(1.5, devicePixelRatio, Math.sqrt(2250000 / (W * H)));
-    ratio = Math.min(1.65, ratio * Look.ratio);
+    // Render type, eyes and fine outlines at phone pixel density. The
+    // moving stadium pass has its own budget independent of this layer.
+    const density = Math.min(devicePixelRatio, [1.75, 2.4, 2.75, 3][Look.q]);
+    const maxPixels = [980000, 1750000, 2600000, 3600000][Look.q];
+    ratio = Math.min(
+      Math.sqrt(maxPixels / (W * H)),
+      density *
+        Math.max(
+          devicePixelRatio > 1.3 ? 0.89 : 0.78,
+          Look.ratio / (Look.q === 1 ? 0.88 : 1),
+        ),
+    );
     canvas.width = Math.round(W * ratio);
     canvas.height = Math.round(H * ratio);
     previousPlate = "";
@@ -900,7 +913,7 @@ function pitch() {
       }
       if (sc) {
         actors.sort((a, b) => a.z - b.z).forEach(actor);
-        lens.background(c, W, H, 1.65);
+        lens.background(c, W, H, 1.21);
         incidentShot(c, W, H, sc);
         return;
       }
@@ -980,32 +993,49 @@ function pitch() {
     if (close) {
       // Reverse angle facing the bench, with a closer lens for conversations.
       let chatting = g.chat !== null;
-      const closeF = focal(chatting ? 67 : 52, W, H);
-      let k = Math.min(
-          closeF / (chatting ? 7.2 : 6.65),
-          H * (chatting ? 0.453 : 0.402),
-          W * (chatting ? 0.51 : 0.385),
-        ),
-        base = H * (chatting ? 0.88 : 0.84);
-      if (narrow) base = H * (chatting ? 0.625 : 0.762);
-      if (seatedHere && chatting) base -= H * 0.018;
-      if (chatting && !seatedHere) {
-        k = Math.min(k, H * 0.37);
-        base = H * (narrow ? 0.62 : 0.884);
-      }
-      if (chatting && Look.cfg.cinema) {
-        k *= 1 + 0.021 * (1 - Math.exp(-g.sceneTime * 0.9));
-        base += k * 0.009 * Math.sin(g.sceneTime * 1.6);
-      }
-      let index = stadiumSeat(g),
+      const index = stadiumSeat(g),
         row = stadiumBench(index);
+      // A reverse angle keeps Nicky to Matt's left and Liam to his right.
+      // Guests called over from elsewhere take the adjacent seat for the chat.
+      const partner = chatting ? castList[g.chat] : null;
+      const side =
+        seatedHere && chatting
+          ? (g.venue
+              ? Math.sign(partner[1] - g.x)
+              : Math.sign(row.indexOf(g.chat) - index)) || 1
+          : 1;
+      const closeF = focal(61, W, H);
+      let k = Math.min(closeF / 5.75, H * 0.403, W * 0.502),
+        base = H * (narrow ? 0.81 : 0.843);
+      if (chatting) {
+        const portraitLimit = seatedHere ? 0.76 : 0.48;
+        k = Math.min(
+          H * (seatedHere ? (narrow ? 0.378 : 0.49) : narrow ? 0.28 : 0.386),
+          W * portraitLimit,
+        );
+        base =
+          H * (seatedHere ? (narrow ? 0.731 : 0.887) : narrow ? 0.659 : 0.865);
+      }
+      if (chatting && seatedHere) {
+        const adjacent = index + side,
+          old = row.indexOf(g.chat);
+        [row[adjacent], row[old]] = [row[old], row[adjacent]];
+      }
       function neighbours(real, clock, outer = false) {
         for (let i of benchCrew) {
-          if (real && outer !== Math.abs(row.indexOf(i) - index) > 1) continue;
+          if (chatting && (i === g.chat || !Look.cfg.extras)) continue;
+          if (
+            !chatting &&
+            real &&
+            outer !== Math.abs(row.indexOf(i) - index) > 1
+          )
+            continue;
           let p = castList[i];
-          const offset = real
-            ? (row.indexOf(i) - index) * CentenarySpec.dugout.seatPitch
-            : p[1] - g.x;
+          const offset =
+            real || chatting
+              ? (row.indexOf(i) - index - (chatting ? side * 0.5 : 0)) *
+                (real ? CentenarySpec.dugout.seatPitch : 0.85)
+              : p[1] - g.x;
           if (Math.abs(offset * k) > W / 2 + 0.41 * k) continue;
           Cast.draw(
             c,
@@ -1031,13 +1061,14 @@ function pitch() {
       }
       if (seatedHere && !g.venue) {
         const d = CentenarySpec.dugout;
-        const x = stadiumSeatX(1, index) + (chatting ? 0.5 * d.seatPitch : 0);
+        const x =
+          stadiumSeatX(1, index) + (chatting ? side * 0.5 * d.seatPitch : 0);
         const radius = 4.9,
           y = 1.21;
         // A fixed plate during dialogue lets the conversation camera breathe
         // without rebuilding the entire stadium every animation tick.
-        const size = chatting ? Math.min(closeF / 7.2, H * 0.453, W * 0.51) : k;
-        const foot = chatting ? H * ((narrow ? 0.625 : 0.88) - 0.018) : base;
+        const size = k;
+        const foot = base;
         const cam = stadiumCamera(
           [x, y, d.seatZ + radius],
           [x, y, d.seatZ],
@@ -1048,7 +1079,7 @@ function pitch() {
         // The two immediate neighbours breathe on their own clocks. The
         // outer row shares the cached plate, avoiding a full GL readback
         // for every change in a substitute's seated pose.
-        surveyed = architecture(g, cam, {}, chatting ? null : neighbours);
+        surveyed = architecture(g, cam, {}, neighbours);
       }
       if (seatedHere && !surveyed) {
         skies[g.venue] ??= load("ground" + g.venue + ".jpg");
@@ -1057,7 +1088,7 @@ function pitch() {
           floorUnderSeats();
           let width = 6.96 * k,
             height = width / 3;
-          let center = W / 2 - (chatting ? 0.425 * k : g.x * k);
+          let center = W / 2 - (chatting ? side * 0.425 * k : g.x * k);
           let top = base - k * 0.47 - height * 0.685;
           c.fillStyle = "#112035";
           c.fillRect(0, 0, W, base);
@@ -1103,37 +1134,14 @@ function pitch() {
         });
       }
       if (chatting) {
-        if (seatedHere && Look.cfg.extras && W > H) {
-          let group = [12, 15, 13, 20].filter((x) => x !== g.chat);
-          for (let j = 0; j < group.length; j++) {
-            let a = castList[group[j]],
-              right = j % 2;
-            let px =
-              W / 2 +
-              (right ? 1 : -1) *
-                ((1.5 + (j >> 1)) *
-                  (surveyed ? CentenarySpec.dugout.seatPitch : 0.85)) *
-                k;
-            if (px < -0.38 * k || px > W + 0.38 * k) continue;
-            Cast.draw(
-              c,
-              px,
-              base,
-              k,
-              a[3],
-              seatPose(group[j]),
-              benchClock(group[j], t),
-              right ? 0.26 : -0.26,
-              a[4],
-              0.03,
-            );
-          }
-        }
-        lens.background(c, W, H, 1.34);
+        if (seatedHere && !surveyed) neighbours(false, t);
+        if (!seatedHere) lens.background(c, W, H, 1.14);
         let p = castList[g.chat],
-          space = seatedHere
-            ? k * (surveyed ? CentenarySpec.dugout.seatPitch / 2 : 0.425)
-            : Math.min(W * 0.219, k * 0.63);
+          space =
+            side *
+            (seatedHere
+              ? k * (surveyed ? CentenarySpec.dugout.seatPitch / 2 : 0.425)
+              : Math.min(W * 0.219, k * 0.63));
         Cast.draw(
           c,
           W / 2 - space,
@@ -1148,7 +1156,7 @@ function pitch() {
               ? "talk"
               : "idle",
           g.sceneTime,
-          1.01,
+          seatedHere ? side * 0.98 : 0.93,
           0,
           0.03,
         );
@@ -1166,7 +1174,7 @@ function pitch() {
               ? "idle"
               : "talk",
           g.sceneTime,
-          -1.02,
+          seatedHere ? -side * 0.98 : -0.93,
           p[4],
           0.03,
           p[6],
