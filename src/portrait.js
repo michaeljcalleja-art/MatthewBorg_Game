@@ -42,7 +42,8 @@ in vec2 uv;
 uniform vec3 light,grade;
 uniform float key,wet,contrast;
 uniform int actor,kit;
-uniform sampler2D faceMap,clothMap,labels;
+uniform sampler2D faceMap,clothMap,labels,relief;
+${skinSurfaceGLSL}
 uniform sampler2DShadow blockers;
 out vec4 color;
 float shadows(float nl){
@@ -101,16 +102,20 @@ void main(){
   }
   vec3 cloth=team(texture(clothMap,uv,-.33).rgb);
   vec3 base=head?face:cloth;
-  if(actor==1){
-    if(!head&&base.r<.36&&base.g<.37)base*=vec3(.77,.91,1.1);
-    if(head&&uv.y<1.46)base*=mix(vec3(1.),vec3(.55,.53,.53),1.-smoothstep(1.12,1.194,uv.y));
+  float rough=.64;
+  if(actor==1&&head&&faceUV.y<.68){
+    vec3 surface=texture(relief,faceUV).rgb;
+    n=skinRelief(n,P,faceUV,surface.rg);
+    rough=surface.b;
   }
-  if(rim)base=vec3(.065,.085,.12);
+  bool wool=actor==1&&!head&&!rim&&base.b>base.r;
+  if(wool)n=woolNormal(n,uv);
+  if(rim)base=uv.x< -3.5?vec3(.18,.145,.12):uv.x< -1.5?vec3(.59,.62,.65):vec3(.05,.074,.12);
   bool eyes=head&&uv.y>1.85&&uv.x>.177&&uv.x<.36;
   float skin=smoothstep(.03,.12,base.r-base.b)*smoothstep(.19,.48,base.r);
   if(kit!=0&&!head)skin=0.;
   if(head&&actor>=16)base*=vec3(.99,1.056,1.092);
-  if(head&&actor==1)base*=vec3(.92,.9,.89);
+
   float nl=max(0.,dot(n,light));
   float vis=shadows(nl);
   vec3 halfV=normalize(light+vec3(0,0,1));
@@ -123,12 +128,26 @@ void main(){
   float ao=mix(.38,1.,smoothstep(.035,.38,P.y));
   if(!head)ao*=1.-.24*(1.-smoothstep(.24,.56,P.y))*(1.-smoothstep(.02,.23,abs(P.x)));
   vec3 albedo=pow(max(base,vec3(0.)),vec3(2.16));
-  float sheen=(.006+skin*.028+wet*.034)*pow(spec,20.+18.*skin);
+  float sheen=(.006+skin*.078*(1.-rough)+wet*.034)*pow(spec,20.+18.*skin);
   if(eyes||rim)sheen=.31*pow(spec,65.);
   vec3 result=(albedo*diffuse+sheen*vis+(.007+.012*bounce)*edge*vec3(.87,.94,1.)) * grade*ao;
   if(eyes)result*=actor>=16?vec3(1.,.85,.71):vec3(1.12);
   result=mix(result,mix(result,film(result*.71),.37),contrast);
-  color=vec4(pow(max(vec3(0.),result),vec3(1./2.2)),1.);
+  if(wool)result+=vec3(.024,.031,.047)*edge;
+  float opacity=1.;
+  if(actor==1&&uv.x< -3.5){
+    float hair=uv.x+5.;
+    float edgeProfile=min(hair,1.-hair);
+    opacity=smoothstep(.0,.2,edgeProfile)*smoothstep(.0,.17,min(uv.y,.95-uv.y));
+    opacity*=.83+.24*cos(hair*31.+sin(uv.y*8.));
+    if(opacity<.14)discard;
+  }
+  if(actor==1 && abs(uv.x+3.)<.1) {
+    float pane=pow(max(0.,dot(n,normalize(vec3(.29,.32,.9)))),14.);
+    color=vec4(.88,.93,.97,.014+.085*pane);
+    return;
+  }
+  color=vec4(pow(max(vec3(0.),result),vec3(1./2.2)),opacity);
 }`;
   const program = gl.createProgram();
   for (const [type, src] of [
@@ -160,6 +179,7 @@ void main(){
     norm = gl.createBuffer(),
     uv = gl.createBuffer(),
     index = gl.createBuffer();
+  const af = gl.getExtension("EXT_texture_filter_anisotropic");
   const maps = new Map(),
     T = gl.TEXTURE_2D;
   // Bound GPU copies on mobile. Never evict a texture currently sampled
@@ -176,10 +196,16 @@ void main(){
       gl.texParameteri(T, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
       gl.texParameteri(T, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(T, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      if (af && w >= 1024)
+        gl.texParameterf(
+          T,
+          af.TEXTURE_MAX_ANISOTROPY_EXT,
+          Math.min(4, gl.getParameter(af.MAX_TEXTURE_MAX_ANISOTROPY_EXT)),
+        );
       gl.generateMipmap(T);
       texels += pixels.length / 4;
       maps.set(pixels, obj);
-      while (texels > 11534336 && maps.size > 3) {
+      while (texels > 18350080 && maps.size > 4) {
         const old = maps.keys().next().value;
         gl.deleteTexture(maps.get(old));
         maps.delete(old);
@@ -195,6 +221,7 @@ void main(){
   gl.uniform1i(u.clothMap, 1);
   gl.uniform1i(u.labels, 2);
   gl.uniform1i(u.blockers, 3);
+  gl.uniform1i(u.relief, 4);
   const depth = gl.createTexture(),
     fb = gl.createFramebuffer(),
     D = 512;
@@ -251,6 +278,8 @@ void main(){
     tex,
     kit,
     print,
+    relief,
+    glass,
   ) => {
     if (lost || gl.isContextLost()) return false;
     const w = cut.width,
@@ -279,7 +308,7 @@ void main(){
       gl.useProgram(shadowProg);
       project(su);
       gl.uniform1i(su.shadow, 1);
-      gl.drawElements(gl.TRIANGLES, tri.length, gl.UNSIGNED_SHORT, 0);
+      gl.drawElements(gl.TRIANGLES, tri.length - glass, gl.UNSIGNED_SHORT, 0);
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, w, h);
@@ -306,7 +335,28 @@ void main(){
     texture(head, 0);
     texture(tex, 1);
     texture(print || empty, 2);
-    gl.drawElements(gl.TRIANGLES, tri.length, gl.UNSIGNED_SHORT, 0);
+    texture(relief || empty, 4);
+    if (id === 1) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+    gl.drawElements(gl.TRIANGLES, tri.length - glass, gl.UNSIGNED_SHORT, 0);
+    if (id === 1) gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+    if (glass) {
+      gl.enable(gl.BLEND);
+      gl.blendFuncSeparate(
+        gl.SRC_ALPHA,
+        gl.ONE_MINUS_SRC_ALPHA,
+        gl.ONE,
+        gl.ONE_MINUS_SRC_ALPHA,
+      );
+      gl.depthMask(false);
+      gl.drawElements(
+        gl.TRIANGLES,
+        glass,
+        gl.UNSIGNED_SHORT,
+        (tri.length - glass) * 2,
+      );
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
+    }
     cut
       .getContext("2d")
       .drawImage(target, 0, target.height - h, w, h, 0, 0, w, h);

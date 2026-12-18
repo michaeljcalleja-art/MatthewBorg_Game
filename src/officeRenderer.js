@@ -53,7 +53,8 @@ function officeGPU(canvas, meshes, textures) {
   const fragmentSource = `
  precision highp float;
  precision highp sampler2DShadow;
- uniform sampler2D justin,polo,matt,suit,art,relief;
+ uniform sampler2D justin,polo,matt,suit,art,relief,mainRelief;
+ ${skinSurfaceGLSL}
  uniform sampler2DShadow occluders;
  uniform vec3 eye,key;
  uniform vec2 viewport;
@@ -91,7 +92,7 @@ function officeGPU(canvas, meshes, textures) {
  void main(){
    vec3 V=normalize(eye-P),n=normalize(N);
    if(dot(n,V)<0.)n=-n;
-   if(kind==13||kind==16){
+   if(kind==13||kind==16||kind==17){
      float coverage;
      vec3 L=normalize(key-P),H=normalize(L+V),albedo=tint;
      float cosine=max(0.,dot(n,L)),vis=1.;
@@ -118,24 +119,21 @@ function officeGPU(canvas, meshes, textures) {
        vec3 fibre=texture(justin,hairUV).rgb;
        rgb=mix(rgb,fibre*fibre*(.6+.7*cosine),.34);
      }else{
-       float salt=step(.79,thread);
+       float salt=kind==17 ? 0. : step(.79,thread);
        rgb*=.86+salt*.93;
      }
-        pixel=vec4(sqrt(max(rgb,0.)),coverage);
+        pixel=vec4(sqrt(max(rgb,0.)),kind==17 ? smoothstep(.08,.47,coverage) : coverage);
      return;
    }
    vec3 albedo=surface();
    float rough=.64;
-   if(kind==1 && uv.y<.68 && textureSize(relief,0).x>=2048){
-     // Use actual deformed surface derivatives, including mirrored UVs.
-     vec3 dx=dFdx(P),dy=dFdy(P);
-     vec2 a=dFdx(uv),b=dFdy(uv);
-     vec3 t=dx*b.y-dy*a.y, bt=dy*a.x-dx*b.x;
-     float inv=inversesqrt(max(max(dot(t,t),dot(bt,bt)),1.e-24))*sign(a.x*b.y-b.x*a.y);
-     vec3 map=texture(relief,uv).rgb;
+   bool mapped=(kind==1 && textureSize(relief,0).x>=2048)||(kind==3 && textureSize(mainRelief,0).x>=2048);
+   if(mapped && uv.y<.68) {
+     vec3 map=kind==1?texture(relief,uv).rgb:texture(mainRelief,uv).rgb;
      rough=map.b;
-     n=normalize(n+inv*((map.r-.502)*t+(map.g-.502)*bt));
+     n=skinRelief(n,P,uv,map.rg);
    }
+   if(kind==4 && albedo.b>albedo.r) n=woolNormal(n,uv);
    vec3 L=normalize(key-P),D=normalize(vec3(1.29,1.3,-1.58)-P);
    float cosine=max(dot(n,L),0.);
    float vis=visibility(cosine);
@@ -154,7 +152,7 @@ function officeGPU(canvas, meshes, textures) {
      occlusion*=.64+.36*smoothstep(.104,.173,max(abs(P.x),abs(P.z-.06)*.8));
    }
    float diffuse=cosine*shadow;
-   bool bare=kind==12||(kind==2&&uv.x>.5&&uv.y>.33389);
+   bool bare=kind==12||(kind==4&&(uv.x<.25||uv.x>.75)&&uv.y>.822&&albedo.r>albedo.b)||(kind==2&&uv.x>.5&&uv.y>.33389);
    bool skin=kind==1||kind==3||bare;
    bool eyes=(kind==1||kind==3)&&uv.y>.84&&uv.x>.202;
    if(skin)diffuse=max(.0,dot(n,L)*.78+.22)*(.36+.64*vis);
@@ -204,11 +202,11 @@ function officeGPU(canvas, meshes, textures) {
    if(kind==15)rgb=albedo*albedo*(.55+diffuse)+.10*pow(max(dot(H,n),0.),33.);
    if(kind==14){
      float pane=pow(max(0.,dot(reflect(-V,n),normalize(vec3(-.72,.45,1.)))),12.);
-     coverage=.018+.087*pane;
+     coverage=.024+.096*pane;
      rgb=vec3(.87,.92,.99);
    }
    vec2 screen=gl_FragCoord.xy/viewport-.5;
-   float vignette=skin||kind==2||kind==13||kind==16?1.:1.-.53*dot(screen,screen);
+   float vignette=skin||kind==2||kind==13||kind==16||kind==17?1.:1.-.53*dot(screen,screen);
    vec3 display=sqrt(max(rgb,0.))*vignette;
    display= (display-.41)*1.042+.41;
    // Soft shoulder retains gradients in lamps and bright skin.
@@ -348,7 +346,7 @@ function officeGPU(canvas, meshes, textures) {
     key = [-3.25, 3.76, 1.94],
     light = OfficeMath.view(key, [0, 0.87, 0], 0, 1, 0, 2.55);
   const blocker = own(gl.createTexture(), "deleteTexture");
-  gl.activeTexture(gl.TEXTURE6);
+  gl.activeTexture(gl.TEXTURE7);
   gl.bindTexture(gl.TEXTURE_2D, blocker);
   gl.texImage2D(
     gl.TEXTURE_2D,
@@ -389,7 +387,7 @@ function officeGPU(canvas, meshes, textures) {
     gl.activeTexture(gl.TEXTURE0 + i);
     gl.bindTexture(gl.TEXTURE_2D, tex);
     param(gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    if (anisotropic && (i === 0 || i === 5 || i === 1 || i === 4)) {
+    if (anisotropic) {
       const samples = Math.min(
         Look.q === 0 ? 2 : 8,
         gl.getParameter(anisotropic.MAX_TEXTURE_MAX_ANISOTROPY_EXT),
@@ -404,7 +402,10 @@ function officeGPU(canvas, meshes, textures) {
     param(gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     param(gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.uniform1i(
-      loc(main, ["justin", "polo", "matt", "suit", "art", "relief"][i]),
+      loc(
+        main,
+        ["justin", "polo", "matt", "suit", "art", "relief", "mainRelief"][i],
+      ),
       i,
     );
     function write(source) {
@@ -423,20 +424,20 @@ function officeGPU(canvas, meshes, textures) {
     write(pic);
     return write;
   });
-  gl.uniform1i(loc(main, "occluders"), 6);
+  gl.uniform1i(loc(main, "occluders"), 7);
   gl.uniform3fv(loc(main, "key"), key);
   gl.uniformMatrix4fv(loc(main, "light"), false, light);
   gl.useProgram(room);
   gl.uniformMatrix4fv(loc(room, "light"), false, light);
   gl.uniform3fv(loc(room, "key"), key);
   gl.uniform1i(loc(room, "art"), 4);
-  gl.uniform1i(loc(room, "occluders"), 6);
+  gl.uniform1i(loc(room, "occluders"), 7);
   gl.useProgram(depth);
   gl.uniformMatrix4fv(loc(depth, "light"), false, light);
   const batches = meshes.map((m, i) => {
     let order = m.indices,
       clear = 0;
-    if (i === 1) {
+    if (i === 1 || i === 2) {
       let solid = [],
         glass = [];
       for (let k = 0; k < order.length; k += 3)
@@ -539,21 +540,21 @@ function officeGPU(canvas, meshes, textures) {
     gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     draw();
     gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
-    const actor = batches[1];
-    if (actor.clear) {
-      gl.bindVertexArray(actor.vao);
-      gl.enable(gl.BLEND);
-      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-      gl.depthMask(false);
-      gl.drawElements(
-        gl.TRIANGLES,
-        actor.clear,
-        gl.UNSIGNED_INT,
-        (actor.m.indices.length - actor.clear) * 4,
-      );
-      gl.depthMask(true);
-      gl.disable(gl.BLEND);
-    }
+    for (const actor of batches)
+      if (actor.clear) {
+        gl.bindVertexArray(actor.vao);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        gl.depthMask(false);
+        gl.drawElements(
+          gl.TRIANGLES,
+          actor.clear,
+          gl.UNSIGNED_INT,
+          (actor.m.indices.length - actor.clear) * 4,
+        );
+        gl.depthMask(true);
+        gl.disable(gl.BLEND);
+      }
     fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     submitted = performance.now();
     gl.flush();

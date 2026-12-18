@@ -26,9 +26,37 @@ function check(vertices, indices, suit) {
   const { vertices: v, blendNormals } = fit({ vertices, indices });
   assert.deepEqual(vertices, source);
   if (suit) {
+    const prepare = Function(
+      ["matchKit", "headField", "mainHead", "mainSuit"]
+        .map((n) => fs.readFileSync("src/" + n + ".js", "utf8"))
+        .join("\n") + ";return rig=>fitMainSuit(fitNeck(fitMainHead(rig)))",
+    )();
+    const fitted = prepare({ vertices: source, indices }).vertices;
+    checkNeckMotion(source, indices, fitted);
+    // The compressed m021 throat used to fold back on itself above the tie
+    // even with the two rim loops coincident. Follow its central meridian.
+    const throat = [
+      2730, 2731, 2733, 2734, 2747, 2744, 2716, 2717, 2762, 2779, 2780, 3448,
+      3443,
+    ];
+    for (let i = 1; i < throat.length; i++) {
+      const j = throat[i] * 11;
+      assert(v[j + 2] > v[throat[i - 1] * 11 + 2] + 0.0005, "Folded throat");
+      assert(v[j + 1] < -0.046, "Hollow throat");
+      const weights = [v[j + 6], v[j + 8], v[j + 10]];
+      assert(
+        weights.every((w) => w >= 0),
+        "Negative neck weight",
+      );
+      assert(Math.abs(weights.reduce((a, b) => a + b) - 1) < 1e-6);
+    }
     // At the nape, the folded white collar sits above the shared seam.
     // These are paired skin and inner shirt landmarks on the m021 suit.
-    for (const [skin, shirt] of [[2838, 535], [2848, 537], [2849, 539]]) {
+    for (const [skin, shirt] of [
+      [2838, 535],
+      [2848, 537],
+      [2849, 539],
+    ]) {
       const radius = (i) => Math.hypot(v[11 * i], v[11 * i + 1]);
       assert(radius(skin) + 0.002 < radius(shirt), "Nape pierces the collar");
     }
@@ -105,3 +133,98 @@ console.log(
   edges,
   "neck and shirt edges aligned. No inverted bind triangles.",
 );
+// Test the actual throat triangles, just above the shirt rim. A seam can
+// stay closed even if an adjacent triangle turns through the skin. Compare
+// its deformed normal with the bind normal rotated by the mean joint blend.
+function checkNeckMotion(vertices, indices, fitted) {
+  const local = new Map(),
+    faces = [];
+  for (let i = 0; i < indices.length; i += 3) {
+    const tri = [...indices.subarray(i, i + 3)];
+    if (
+      vertices[tri[0] * 11 + 4] < 1 ||
+      tri.every((p) => vertices[p * 11 + 2] >= 1.55)
+    )
+      continue;
+    for (const p of tri) if (!local.has(p)) local.set(p, local.size);
+    faces.push({
+      ids: tri.map((p) => local.get(p)),
+      n: normal(fitted, ...tri),
+    });
+  }
+  assert(faces.length > 200);
+  const posed = new Float64Array(11 * local.size),
+    transforms = new Float64Array(12 * local.size);
+  function checkFrame(m, label) {
+    for (const [p, i] of local) {
+      const j = 11 * p,
+        t = 12 * i;
+      for (let k = 0; k < 12; k++) {
+        let v = 0;
+        for (let l = j + 5; l < j + 11; l += 2)
+          v += m[fitted[l] * 12 + k] * fitted[l + 1];
+        transforms[t + k] = v;
+      }
+      for (let k = 0; k < 3; k++) {
+        const a = t + 4 * k;
+        posed[11 * i + k] =
+          transforms[a] * fitted[j] +
+          transforms[a + 1] * fitted[j + 1] +
+          transforms[a + 2] * fitted[j + 2] +
+          transforms[a + 3];
+      }
+    }
+    for (const { ids, n } of faces) {
+      const surface = normal(posed, ...ids);
+      let alignment = 0;
+      for (const i of ids)
+        for (let k = 0; k < 3; k++) {
+          const a = 12 * i + 4 * k;
+          alignment +=
+            surface[k] *
+            (transforms[a] * n[0] +
+              transforms[a + 1] * n[1] +
+              transforms[a + 2] * n[2]);
+        }
+      assert(alignment > 0, "Inverted throat in " + label);
+    }
+  }
+  const bytes = fs.readFileSync("dist/cast/plays.bin");
+  const { count, clips } = JSON.parse(
+    fs.readFileSync("dist/cast/plays.json", "utf8"),
+  );
+  for (const [clip, [offset, frames]] of Object.entries(clips)) {
+    for (let i = 0; i < frames; i++) {
+      const m = new Int16Array(
+        bytes.buffer,
+        bytes.byteOffset + 2 * (offset + i * count * 12),
+        count * 12,
+      );
+      // A common positive matrix scale does not change alignment sign.
+      checkFrame(m, clip + " " + i);
+    }
+  }
+  // Stress the bind pose with synthetic rotations about the base of the
+  // skull. The spine remains still and the neck takes 45% of head rotation.
+  for (const yaw of [-65, -45, 0, 45, 65])
+    for (const pitch of [-30, 0, 30]) {
+      const m = new Float64Array(12 * count),
+        pivot = [0, -0.008, 1.587];
+      for (let i = 0; i < count; i++) {
+        const f = (Math.PI / 180) * (i === 4 ? 0.45 : i === 5 ? 1 : 0);
+        const c = Math.cos(f * yaw),
+          s = Math.sin(f * yaw),
+          p = Math.cos(f * pitch),
+          q = Math.sin(f * pitch);
+        const rows = [
+          [c, -s * p, s * q],
+          [s, c * p, -c * q],
+          [0, q, p],
+        ];
+        rows.forEach((row, k) =>
+          m.set([...row, pivot[k] - dot(row, pivot)], i * 12 + k * 4),
+        );
+      }
+      checkFrame(m, yaw + "/" + pitch);
+    }
+}

@@ -3,6 +3,7 @@ const fs = require("node:fs"),
 const src = [
   "matchKit",
   "officeSet",
+  "headField",
   "presidentHead",
   "presidentGroom",
   "presidentOutfit",

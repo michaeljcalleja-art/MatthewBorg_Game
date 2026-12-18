@@ -1,0 +1,31 @@
+{'face': 2048, 'suit': 2048, 'relief': 2048}
+docs/characters/main/after/portrait-A.png
+docs/characters/main/after/portrait-B.png
+docs/characters/main/after/turntable.jpg
+docs/characters/main/after/body.jpg
+docs/characters/main/after/expressions.jpg
+docs/characters/main/after/speech.jpg
+docs/characters/main/after/open.jpg
+docs/characters/main/after/combined.jpg
+1920 1080 bench sphere 110 111 drift 0.0
+1920 1080 portrait sphere 134 135 drift 0.0
+1920 1080 dialogue sphere 106 106 drift 0.0
+1920 1080 coach sphere 132 132 drift 0.0
+390 844 bench sphere 150 149 drift 2.8073529653727114e-07
+390 844 portrait sphere 226 226 drift 2.947085466498134e-07
+390 844 dialogue sphere 143 142 drift 1.6348702560481376e-07
+390 844 coach sphere 206 206 drift 1.9816609175826727e-07
+844 390 bench sphere 120 120 drift 3.082583646119019e-07
+844 390 portrait sphere 146 146 drift 3.074115013657064e-07
+844 390 dialogue sphere 115 115 drift 2.3119377354913206e-07
+844 390 coach sphere 143 143 drift 2.375452508585063e-07
+390 844 bench sphere 150 149 drift 2.8073529653727114e-07
+390 844 portrait sphere 226 226 drift 2.947085466498134e-07
+390 844 dialogue sphere 143 142 drift 1.6348702560481376e-07
+390 844 coach sphere 206 206 drift 1.9816609175826727e-07
+1920 1080 1 sphere 371 371 normalized head drift 0.0
+390 844 3 sphere 402 403 normalized head drift 3.389423377034295e-08
+844 390 3 sphere 402 402 normalized head drift 4.335745157346693e-08
+390 844 3 sphere 402 403 normalized head drift 3.389423377034295e-08
+low {'uploads': [[2048, 2048, True]], 'shared': True, 'count': 34, 'nativeUV': True, 'triangles': 3747, 'error': 0, 'af': 4, 'units': 32, 'mipmap': True}
+high {'uploads': [[2048, 2048, True]], 'shared': True, 'count': 34, 'nativeUV': True, 'triangles': 3747, 'error': 0, 'af': 4, 'units': 32, 'mipmap': True}

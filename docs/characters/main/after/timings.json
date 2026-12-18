@@ -1,0 +1,226 @@
+{
+  "version": "156.0.8078.79",
+  "size": [
+    1920,
+    1080
+  ],
+  "bytes": 21634351,
+  "tiers": {
+    "low": {
+      "bench": {
+        "cpuMs": 12.8,
+        "frameMs": 24.64,
+        "fps": 40.6,
+        "drawOps": 19.21,
+        "triangles": 1618.33,
+        "sourceMiB": 154.64,
+        "poseCacheMiB": 8.74,
+        "payload": 17396122,
+        "lastBuildGlDraws": 24,
+        "lastBuildTriangles": 50132,
+        "stadiumBuilds": 2
+      },
+      "orbit": {
+        "cpuMs": 8.65,
+        "frameMs": 19.56,
+        "fps": 51.1,
+        "drawOps": 110.79,
+        "triangles": 10379.25,
+        "sourceMiB": 154.64,
+        "poseCacheMiB": 6.15,
+        "payload": 17396122,
+        "lastBuildGlDraws": 54,
+        "lastBuildTriangles": 105004,
+        "stadiumBuilds": 2
+      },
+      "touchline": {
+        "cpuMs": 13.19,
+        "frameMs": 24.62,
+        "fps": 40.6,
+        "drawOps": 81.75,
+        "triangles": 8314.83,
+        "sourceMiB": 154.64,
+        "poseCacheMiB": 2.96,
+        "payload": 17396122,
+        "lastBuildGlDraws": 45,
+        "lastBuildTriangles": 110166,
+        "stadiumBuilds": 2
+      },
+      "trip": {
+        "cpuMs": 12.53,
+        "frameMs": 34.71,
+        "fps": 28.8,
+        "drawOps": 98,
+        "triangles": 11696.92,
+        "sourceMiB": 198.64,
+        "poseCacheMiB": 8.61,
+        "payload": 13277717,
+        "lastBuildGlDraws": 44,
+        "lastBuildTriangles": 102890,
+        "stadiumBuilds": 4
+      }
+    },
+    "medium": {
+      "bench": {
+        "cpuMs": 17.49,
+        "frameMs": 30.02,
+        "fps": 33.3,
+        "drawOps": 19.21,
+        "triangles": 1618.33,
+        "sourceMiB": 154.64,
+        "poseCacheMiB": 13.09,
+        "payload": 10388665,
+        "lastBuildGlDraws": 24,
+        "lastBuildTriangles": 50132,
+        "stadiumBuilds": 2
+      },
+      "orbit": {
+        "cpuMs": 10.3,
+        "frameMs": 22.02,
+        "fps": 45.4,
+        "drawOps": 130.08,
+        "triangles": 12758.25,
+        "sourceMiB": 154.64,
+        "poseCacheMiB": 7.76,
+        "payload": 10388665,
+        "lastBuildGlDraws": 54,
+        "lastBuildTriangles": 105004,
+        "stadiumBuilds": 2
+      },
+      "touchline": {
+        "cpuMs": 12.74,
+        "frameMs": 22.4,
+        "fps": 44.6,
+        "drawOps": 105.5,
+        "triangles": 11959.46,
+        "sourceMiB": 154.64,
+        "poseCacheMiB": 3.85,
+        "payload": 10388665,
+        "lastBuildGlDraws": 45,
+        "lastBuildTriangles": 110166,
+        "stadiumBuilds": 2
+      },
+      "trip": {
+        "cpuMs": 23.48,
+        "frameMs": 48.92,
+        "fps": 20.4,
+        "drawOps": 126.33,
+        "triangles": 20026.71,
+        "sourceMiB": 198.64,
+        "poseCacheMiB": 15.2,
+        "payload": 13277717,
+        "lastBuildGlDraws": 44,
+        "lastBuildTriangles": 102890,
+        "stadiumBuilds": 3
+      }
+    },
+    "high": {
+      "bench": {
+        "cpuMs": 14.13,
+        "frameMs": 26.88,
+        "fps": 37.2,
+        "drawOps": 19.21,
+        "triangles": 1618.33,
+        "sourceMiB": 154.64,
+        "poseCacheMiB": 13.87,
+        "payload": 10388665,
+        "lastBuildGlDraws": 24,
+        "lastBuildTriangles": 50132,
+        "stadiumBuilds": 2
+      },
+      "orbit": {
+        "cpuMs": 12.39,
+        "frameMs": 25.92,
+        "fps": 38.6,
+        "drawOps": 148.71,
+        "triangles": 14266.38,
+        "sourceMiB": 154.64,
+        "poseCacheMiB": 10.13,
+        "payload": 10388665,
+        "lastBuildGlDraws": 69,
+        "lastBuildTriangles": 154752,
+        "stadiumBuilds": 1
+      },
+      "touchline": {
+        "cpuMs": 13.27,
+        "frameMs": 23.78,
+        "fps": 42.1,
+        "drawOps": 127,
+        "triangles": 13819.21,
+        "sourceMiB": 154.64,
+        "poseCacheMiB": 4.1,
+        "payload": 10388665,
+        "lastBuildGlDraws": 60,
+        "lastBuildTriangles": 159914,
+        "stadiumBuilds": 1
+      },
+      "trip": {
+        "cpuMs": 29.68,
+        "frameMs": 55.79,
+        "fps": 17.9,
+        "drawOps": 150,
+        "triangles": 22413.38,
+        "sourceMiB": 198.64,
+        "poseCacheMiB": 22.96,
+        "payload": 13277717,
+        "lastBuildGlDraws": 44,
+        "lastBuildTriangles": 102890,
+        "stadiumBuilds": 3
+      }
+    },
+    "ultra": {
+      "bench": {
+        "cpuMs": 18.78,
+        "frameMs": 34.03,
+        "fps": 29.4,
+        "drawOps": 19.21,
+        "triangles": 1618.33,
+        "sourceMiB": 154.64,
+        "poseCacheMiB": 13.87,
+        "payload": 10388665,
+        "lastBuildGlDraws": 24,
+        "lastBuildTriangles": 50132,
+        "stadiumBuilds": 2
+      },
+      "orbit": {
+        "cpuMs": 13.25,
+        "frameMs": 26.58,
+        "fps": 37.6,
+        "drawOps": 155.08,
+        "triangles": 15657.29,
+        "sourceMiB": 154.64,
+        "poseCacheMiB": 11.61,
+        "payload": 10388665,
+        "lastBuildGlDraws": 54,
+        "lastBuildTriangles": 105004,
+        "stadiumBuilds": 2
+      },
+      "touchline": {
+        "cpuMs": 16.86,
+        "frameMs": 28.79,
+        "fps": 34.7,
+        "drawOps": 144.17,
+        "triangles": 19573.38,
+        "sourceMiB": 154.64,
+        "poseCacheMiB": 5.15,
+        "payload": 10388665,
+        "lastBuildGlDraws": 60,
+        "lastBuildTriangles": 159914,
+        "stadiumBuilds": 1
+      },
+      "trip": {
+        "cpuMs": 35.76,
+        "frameMs": 65.97,
+        "fps": 15.2,
+        "drawOps": 166.38,
+        "triangles": 26959.63,
+        "sourceMiB": 198.64,
+        "poseCacheMiB": 30.91,
+        "payload": 13277717,
+        "lastBuildGlDraws": 44,
+        "lastBuildTriangles": 102890,
+        "stadiumBuilds": 3
+      }
+    }
+  }
+}

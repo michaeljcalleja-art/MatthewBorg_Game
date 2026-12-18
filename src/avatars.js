@@ -4,6 +4,9 @@
 const Cast = (() => {
   let renderClose,
     dressed,
+    mainBase,
+    mainMid,
+    plain,
     info,
     motion,
     people,
@@ -20,7 +23,8 @@ const Cast = (() => {
       which = [];
     for (let i = 0; i < v.length; i += 11) {
       const head = v[i + 4] >= 1;
-      const f = head ? 24 : 20;
+      const neck = v[i + 2] > 1.45 && v[i + 2] < 1.59 && Math.abs(v[i]) < 0.115;
+      const f = neck ? 10000 : head ? 24 : 20;
       const key = [
         Math.round(v[i] * f),
         Math.round(v[i + 1] * f),
@@ -51,7 +55,7 @@ const Cast = (() => {
     const progress = (value) => {
       completed++;
       document.getElementById("start").textContent =
-        "Loading squad " + Math.floor((100 * completed) / 9) + "%";
+        "Loading squad " + Math.floor((100 * completed) / 11) + "%";
       return value;
     };
     const get = async (path) => {
@@ -61,7 +65,7 @@ const Cast = (() => {
     };
     const atlas = async (name, size, count, cols) => {
       const image = new Image();
-      image.src = "cast/" + name + ".jpg";
+      image.src = "cast/" + name + (name.includes(".") ? "" : ".jpg");
       await image.decode();
       const canvas = document.createElement("canvas");
       canvas.width = canvas.height = size;
@@ -71,25 +75,36 @@ const Cast = (() => {
         return ctx.getImageData(0, 0, size, size).data;
       });
     };
-    let file, bodies, heads, extra, nicky, liam, matt;
-    [info, motion, file, bodies, heads, extra, nicky, liam, matt] =
-      await Promise.all(
-        [
-          get("plays.json").then((r) => r.json()),
-          get("plays.bin")
-            .then((r) => r.arrayBuffer())
-            .then((b) =>
-              Float32Array.from(new Int16Array(b), (v) => v / 10000),
-            ),
-          get("squad.bin").then((r) => r.arrayBuffer()),
-          atlas("uniforms", 1024, 7, 3),
-          atlas("faces", 512, 16, 4),
-          get("officials.bin").then((r) => r.arrayBuffer()),
-          atlas("nicky", 1024, 1, 1),
-          atlas("liam", 1024, 1, 1),
-          atlas("secretary", 2048, 1, 1),
-        ].map((job) => Promise.resolve(job).then(progress)),
-      );
+    let file, bodies, heads, extra, nicky, liam, matt, relief, suit;
+    [
+      info,
+      motion,
+      file,
+      bodies,
+      heads,
+      extra,
+      nicky,
+      liam,
+      matt,
+      relief,
+      suit,
+    ] = await Promise.all(
+      [
+        get("plays.json").then((r) => r.json()),
+        get("plays.bin")
+          .then((r) => r.arrayBuffer())
+          .then((b) => Float32Array.from(new Int16Array(b), (v) => v / 10000)),
+        get("squad.bin").then((r) => r.arrayBuffer()),
+        atlas("uniforms", 1024, 7, 3),
+        atlas("faces", 512, 16, 4),
+        get("officials.bin").then((r) => r.arrayBuffer()),
+        atlas("nicky", 1024, 1, 1),
+        atlas("liam", 1024, 1, 1),
+        atlas("main-face.webp", 2048, 1, 1),
+        atlas("main-relief.webp", 2048, 1, 1),
+        atlas("main-suit.webp", 2048, 1, 1),
+      ].map((job) => Promise.resolve(job).then(progress)),
+    );
     heads.push(nicky[0], liam[0]);
     if (matt) heads[1] = matt[0];
     let offset = 0;
@@ -107,12 +122,20 @@ const Cast = (() => {
         return { vertices, indices, tex: bodies[body], head: heads[id] };
       },
     );
+    people[1] = fitMainHead(people[1]);
+    people[1].relief = relief[0];
+    people[1].tex = suit[0];
     dressed = people.map(fitNeck);
     for (let i of [16, 17])
       dressed[i].tex = officialKit(people[i].tex, i === 17, bodies[0]);
     for (let i = 0; i < people.length; i++) people[i].far = lod(dressed[i]);
-    dressed[1] = fitSpectacles(dressed[1], info.head);
-    for (const id of [1, 16, 17]) {
+    mainBase = fitMainSuit(dressed[1]);
+    dressed[1] = addMainHair(mainBase, info.head);
+    mainMid = addMainHair(mainBase, info.head, true, 1);
+    // Keep distinct seam vertices and the frame silhouette in the lowest LOD.
+    people[1].far = addMainHair(lod(mainBase), info.head, true, 0);
+    mainMid.smooth = jointFilter(mainMid.vertices, mainMid.indices, 3);
+    for (let id = 0; id < dressed.length; id++) {
       const rig = dressed[id];
       rig.smooth = jointFilter(rig.vertices, rig.indices, 3);
     }
@@ -157,13 +180,30 @@ const Cast = (() => {
     badges.set(number, data);
     return data;
   }
-  function pose(id, clip, frame, angle, scale, kit, tilt, shirt, direct) {
-    const {
-      vertices: v,
-      indices: tri,
-      tex,
-      head,
-    } = scale <= 62 ? people[id].far : dressed[id];
+  // Poses are rasterised synchronously. The cache keeps the finished image,
+  // so all rigs can share these scratch buffers between draws.
+  let scratch = new Float32Array(0),
+    depth = new Float32Array(0);
+  function pose(
+    id,
+    clip,
+    frame,
+    angle,
+    scale,
+    kit,
+    tilt,
+    shirt,
+    direct,
+    performance,
+  ) {
+    const rig =
+      scale <= 62
+        ? people[id].far
+        : id === 1 && scale < 232
+          ? mainMid
+          : dressed[id];
+    let { vertices: v, indices: tri, tex, head } = rig;
+    const texWidth = Math.sqrt(tex.length / 4);
     const print = jersey(id, kit, shirt);
     const wet = Look.light.wet,
       lutR = Look.luts[0],
@@ -171,6 +211,8 @@ const Cast = (() => {
       lutB = Look.luts[2];
     const fine = Look.cfg.actors && scale >= 135,
       hsize = Math.sqrt(head.length * 0.25);
+    const distance = typeof tilt === "string" ? portraitDistance(tilt) : 0;
+    if (distance) tilt = 0;
     const seated =
       ["sit", "scan", "relaxed", "nervous", "scratch"].includes(clip) ||
       clip.startsWith("sit-");
@@ -180,7 +222,7 @@ const Cast = (() => {
         : id === 16
           ? 1.015
           : id === 1
-            ? 1.055
+            ? 1.05
             : 1 + 0.022 * (((id * 17) % 7) - 3);
     const height =
       id === 17
@@ -216,8 +258,10 @@ const Cast = (() => {
       h = Math.ceil(scale * 2.34),
       ox = w / 2,
       oy = scale * 2.04;
-    let xyz = new Float32Array((v.length / 11) * 3),
-      m = motion;
+    const count = v.length / 11;
+    if (scratch.length < count * 7) scratch = new Float32Array(count * 7);
+    const xyz = scratch.subarray(0, count * 3);
+    let m = motion;
     // Anchor the animated upper body to the seated pelvis. Bones 72–79 are legs.
     if (seatedGesture) {
       let seated = info.clips.sit[0],
@@ -258,7 +302,14 @@ const Cast = (() => {
     }
     // Rotate the rig's jaw, lower lip and tongue around their common
     // pivot. The jaw skin and any textured stubble use the same weights.
-    if (fine && Look.cfg.motion && mouth) {
+    if (performance && scale > 62) {
+      // Preserve the shared 30 Hz clips. Only this pose receives the
+      // expressive jaw, relaxed knuckles and shifts of the shoulders.
+      m = m.slice(start, start + stride);
+      start = 0;
+      rig.performMain ??= mainMotion(v);
+      v = rig.performMain(m, 0, performance);
+    } else if (fine && Look.cfg.motion && mouth) {
       m = m.slice(start, start + stride);
       start = 0;
       const c = Math.cos(mouth * 9),
@@ -280,10 +331,10 @@ const Cast = (() => {
         X = 0,
         Y = 0,
         Z = 0;
-      if (id >= 16 && v[j + 4] < 1 && a > 0.22 && d > 1.015) {
+      if (id >= 16 && v[j + 4] < 1 && Math.abs(a) > 0.22 && d > 1.015) {
         const fullness =
-          Math.min(1, (a - 0.22) * 10) *
-          Math.min(1, Math.max(0, (0.605 - a) * 8));
+          Math.min(1, (Math.abs(a) - 0.22) * 10) *
+          Math.min(1, Math.max(0, (0.605 - Math.abs(a)) * 8));
         b += (b + 0.011) * 0.18 * fullness;
       }
       if (id === 16 && v[j + 4] > 1) {
@@ -291,7 +342,7 @@ const Cast = (() => {
         a *= 1 + 0.09 * crown;
         d += 0.007 * crown;
       }
-      if (fine && Look.cfg.motion && v[j + 4] > 1 && b < -0.069) {
+      if (id !== 1 && fine && Look.cfg.motion && v[j + 4] > 1 && b < -0.069) {
         const eyes = Math.abs(Math.abs(a) - 0.034);
         if (eyes < 0.023 && Math.abs(d - 1.687) < 0.013) {
           if (blink) d += (1.687 - d) * 0.78;
@@ -312,10 +363,13 @@ const Cast = (() => {
       if (seated) {
         // The narrow seat is lower than the motion capture chair.
         Z -= 0.044 * Math.min(1, Math.max(0, Z * 2.35));
-        if (Z < 1.1 && Math.abs(X) > 0.24)
-          X =
+        if (Z < 1.19 && Math.abs(X) > 0.24) {
+          const sleeve =
             Math.sign(X) *
             (0.24 + 0.062 * Math.tanh((Math.abs(X) - 0.24) / 0.062));
+          // Feather the seated arm-rest correction into the upper sleeve.
+          X += (sleeve - X) * Math.min(1, (1.19 - Z) / 0.18);
+        }
       }
       Y *= 1 + (width - 1) * 0.77 * fit;
       if (seated) Z += Math.max(Z - 0.47, 0) * (height - 1);
@@ -338,7 +392,7 @@ const Cast = (() => {
       xyz[p + 1] = oy - (Z - z * tilt) * scale;
       xyz[p + 2] = z * scale;
     }
-    if (fine && dressed[id].smooth) dressed[id].smooth(xyz);
+    if (fine && rig.smooth) rig.smooth(xyz);
     // Keep the whole body above its receiving plane, including the last
     // frames of the forward fall. Retain the vertical motion of the run.
     if (clip === "tumble" && frame >= 25) {
@@ -350,8 +404,7 @@ const Cast = (() => {
     }
     // Average the face normals on the posed mesh before lighting. Use the
     // depth-buffer projection for both the surface and its per-vertex light.
-    let normals = new Float32Array(xyz.length),
-      lightAt = new Float32Array(xyz.length / 3);
+    const normals = scratch.subarray(count * 3, count * 6).fill(0);
     for (let j = 0; j < tri.length; j += 3) {
       let a = tri[j] * 3,
         b = tri[j + 1] * 3,
@@ -372,12 +425,15 @@ const Cast = (() => {
         normals[i + 2] += dz;
       }
     }
-    if (fine) dressed[id].blendNormals(normals);
+    if (scale > 62) rig.blendNormals(normals);
+    if (distance) projectPortrait(xyz, ox, oy, scale, distance);
     // Hand attachment for the referee’s card and Matthew’s bottle.
     const k = start + 56 * 12;
     let x = m[k] * -0.615 - m[k + 1] * 0.087 + m[k + 2] * 1.012 + m[k + 3],
       y = m[k + 4] * -0.615 - m[k + 5] * 0.087 + m[k + 6] * 1.012 + m[k + 7],
       z = m[k + 8] * -0.615 - m[k + 9] * 0.087 + m[k + 10] * 1.012 + m[k + 11];
+    // A held prop must track the wrist under the same perspective.
+    const palm = distance ? distance / (distance + y * co + x * si) : 1;
     const feet = [];
     if (scale >= 96) {
       for (const s of [-1, 1]) {
@@ -431,8 +487,11 @@ const Cast = (() => {
         tex,
         kit,
         print,
+        people[id].relief,
+        rig.lensIndexCount || 0,
       );
     if (!gpu) {
+      const lightAt = scratch.subarray(count * 6, count * 7);
       for (let i = 0; i < normals.length; i += 3) {
         const x = normals[i],
           y = normals[i + 1],
@@ -445,15 +504,17 @@ const Cast = (() => {
           z * inv * front,
         );
       }
-      let depth = new Float32Array(w * h);
-      depth.fill(-100000);
-      let surface = document.createElement("canvas");
-      surface.width = w;
-      surface.height = h;
-      let ctx = surface.getContext("2d"),
-        image = ctx.createImageData(w, h),
+      // Preserve the full projection coordinates and clip bounds. Only
+      // allocate and upload the visible rectangle, without a second canvas.
+      const stride = cut.width,
+        size = stride * cut.height;
+      const origin = top * stride + left;
+      const ctx = cut.getContext("2d"),
+        image = ctx.createImageData(stride, cut.height),
         out = image.data;
-      for (let t = 0; t < tri.length; t += 3) {
+      if (depth.length < size) depth = new Float32Array(size);
+      depth.fill(-100000, 0, size);
+      for (let t = 0; t < tri.length - (rig.lensIndexCount || 0); t += 3) {
         let A = tri[t],
           B = tri[t + 1],
           C = tri[t + 2],
@@ -490,7 +551,7 @@ const Cast = (() => {
             let f = ((i - x) * y2 - (j - y) * x2) / det,
               q = ((j - y) * x1 - (i - x) * y1) / det;
             if (f < -0.00001 || q < -0.00001 || f + q > 1.00001) continue;
-            let pos = j * w + i,
+            let pos = j * stride + i - origin,
               D = z + z1 * f + z2 * q;
             if (D < depth[pos]) continue;
             depth[pos] = D;
@@ -499,15 +560,18 @@ const Cast = (() => {
               index =
                 V >= 1
                   ? ((((V - 1) * hsize) | 0) * hsize + ((U * hsize) | 0)) * 4
-                  : (((V * 1024) | 0) * 1024 + ((U * 1024) | 0)) * 4;
+                  : (((V * texWidth) | 0) * texWidth + ((U * texWidth) | 0)) *
+                    4;
             let cloth = V >= 1 ? head : tex,
               R = cloth[index],
               G = cloth[index + 1],
               L = cloth[index + 2];
             if (U < 0 && id === 1) {
-              R = 21;
-              G = 24;
-              L = 27;
+              const hair = U < -3.5,
+                hinge = U === -2;
+              R = hair ? 46 : hinge ? 155 : 16;
+              G = hair ? 37 : hinge ? 162 : 22;
+              L = hair ? 32 : hinge ? 163 : 32;
             }
             let light = baseLight + dl * f + el * q;
             if (kit && V < 1) {
@@ -617,11 +681,6 @@ const Cast = (() => {
                 }
               }
             }
-            if (id === 1 && V < 1 && R < 75 && G < 75) {
-              R *= 0.78;
-              G *= 1.02;
-              L *= 1.36;
-            }
             let n = pos * 4;
             const row = Math.min(255, Math.max(0, (light * 140) | 0)) << 8;
             out[n] = lutR[row + Math.min(R | 0, 255)];
@@ -631,8 +690,6 @@ const Cast = (() => {
           }
       }
       ctx.putImageData(image, 0, 0);
-      cut.getContext("2d").drawImage(surface, -left, -top);
-      surface.width = surface.height = 1;
     }
     return {
       surface: cut,
@@ -640,8 +697,10 @@ const Cast = (() => {
       ox: ox - left,
       oy: oy - top,
       scale,
-      hx: x * co - y * si,
-      hy: -(z + (y * co + x * si) * tilt),
+      hx: (x * co - y * si) * palm,
+      hy: distance
+        ? (matchLens.eye - z) * palm - matchLens.eye
+        : -(z + (y * co + x * si) * tilt),
     };
   }
   function draw(
@@ -686,9 +745,12 @@ const Cast = (() => {
     const density = ctx.getTransform().a;
     const screen = k * Math.max(1, Math.abs(density));
     const lead = id === 1 || id === 16 || id === 17;
-    const limit = lead
-      ? [405, 708, 840, 1000][Look.q]
-      : [304, 491, 620, 778][Look.q];
+    const limit =
+      id === 1
+        ? [610, 924, 1104, 1260][Look.q]
+        : lead
+          ? [455, 745, 875, 1000][Look.q]
+          : [304, 491, 620, 778][Look.q];
     // Thumbnail cards and distant runners need no offscreen GL readback.
     let scale = far
       ? k < 38
@@ -714,8 +776,22 @@ const Cast = (() => {
       g &&
       ((g.view && g.chat === null) || (g.scene && g.scene.id !== "exit"))
     );
-    if (direct && !far) scale = Math.min(scale, [190, 225, 288, 340][Look.q]);
+    if (direct && !far) {
+      // The software brawl draws several full rigs every frame. At its
+      // widest cut the face is tiny. Keep the 2K map and use fewer ribbons.
+      const crowd = g.scene?.id === "trip" && g.scene.t > 1.57;
+      const limit =
+        id !== 1
+          ? [190, 225, 288, 340]
+          : crowd
+            ? [208, 230, 306, 360]
+            : [265, 372, 465, 515];
+      scale = Math.min(scale, limit[Look.q]);
+    }
+    const performance =
+      id === 1 && !far ? mainMatchPose(clip, f, angle, g) : null;
     let key = [
+      performance?.key,
       direct,
       Look.serial,
       Math.round(Look.view * 4),
@@ -740,6 +816,7 @@ const Cast = (() => {
         tilt,
         shirt,
         direct,
+        performance,
       );
       pixels += o.surface.width * o.surface.height;
       while (
@@ -787,7 +864,14 @@ const Cast = (() => {
     get closeRenderer() {
       return renderClose ? "webgl2" : "cpu";
     },
-    officeRig: () => ({ matt: people[1], polo: people[16], info, motion }),
+    officeRig: (glasses = true) => ({
+      matt: glasses
+        ? dressed[1]
+        : (plain ??= addMainHair(mainBase, info.head, false)),
+      polo: people[16],
+      info,
+      motion,
+    }),
     draw,
   };
 })();

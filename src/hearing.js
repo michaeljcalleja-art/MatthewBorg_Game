@@ -42,6 +42,7 @@ const Hearing = (() => {
       pictures.relief.naturalWidth
         ? pictures.relief
         : document.createElement("canvas"),
+      shirts.relief,
     ];
     const listeners = new AbortController(),
       on = (target, type, fn) =>

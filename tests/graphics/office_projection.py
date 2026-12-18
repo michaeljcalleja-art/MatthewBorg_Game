@@ -64,9 +64,14 @@ document.addEventListener("DOMContentLoaded", () => {
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path)
+    parser.add_argument("--person", choices=["main","president"], default="president")
     args = parser.parse_args()
     http = server()
-    url = f"http://127.0.0.1:{http.server_port}/harness.html?scene=office&frame=0&tier=high&venue=1"
+    scene = "reply" if args.person == "main" else "office"
+    probe = INSPECT
+    if args.person == "main":
+        probe = probe.replace("actors[1].data", "actors[2].data").replace("data[i+8]!==1","data[i+8]!==3")
+    url = f"http://127.0.0.1:{http.server_port}/harness.html?scene={scene}&frame=0&tier=high&venue=1"
     report = []
     errors = []
     reference = None
@@ -77,7 +82,7 @@ def main():
                                    device_scale_factor=ratio, is_mobile=ratio>1, has_touch=ratio>1)
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.on("console", lambda m: errors.append(m.text) if m.type=="error" else None)
-            page.add_init_script(INSPECT)
+            page.add_init_script(probe)
             page.goto(url)
             page.wait_for_function("capture.ready",polling=80,timeout=90000)
             for i, (w,h) in enumerate(sizes):
