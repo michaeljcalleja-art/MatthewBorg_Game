@@ -126,7 +126,7 @@ function home() {
 $("help").onclick = () =>
   modal(
     "How to play",
-    "Survive 90 match minutes in 90 seconds. Use <b>WASD, arrows or the joystick</b> to move Matthew. Keep off the playing surface. Follow the mint marker to cool down.<br><br><b>E · Sit or stand</b> at the dugout. <b>T · Talk</b> to the nearest person. Choose a reply with 1 or 2. <b>G · Walk</b> to a spot around the ground.<br><br><b>C · Clap</b> or <b>B · Berate</b> to vent. Wait until the ref looks away. He can still hear you shout!<br><br>Press <b>M · Mischief</b> for more ways to get into trouble. Two cautions or one red means a trip to the president’s office. Full rage triggers an outburst. Full suspicion earns a caution.<br><br>Drag the view or hold Q/R to orbit. Press V or tap 360° for a hands-free spin. Press again to reset. Open Squad while seated to talk to anyone on the bench. Esc pauses play.",
+    "Survive 90 match minutes in 90 seconds. Use <b>WASD, arrows or the joystick</b> to move Matthew. Keep off the playing surface. Follow the mint marker to cool down.<br><br><b>E · Sit or stand</b> at the dugout. <b>T · Talk</b> to the nearest person. Choose a reply with 1 or 2. <b>G · Walk</b> to a spot around the ground.<br><br><b>C · Clap</b> or <b>B · Berate</b> to vent. Wait until the ref looks away. He can still hear you shout!<br><br>Press <b>M · Mischief</b> for more ways to get into trouble. Two cautions or one red means a trip to the president’s office. There, drag to look around, tap a speaker or use <b>V · Wide</b> and <b>F · Report</b>. Full rage triggers an outburst. Full suspicion earns a caution.<br><br>Drag the view or hold Q/R to orbit. Press V or tap 360° for a hands-free spin. Press again to reset. <b>F · Squad</b> lets you speak to both teams, the officials or anyone around the ground. Esc pauses play.",
     "Kick off",
     choose,
     true,
@@ -160,6 +160,7 @@ $("venue").onkeydown = (e) => {
 $("start").onclick = choose;
 $("venue").onclick = choose;
 function start() {
+  if (typeof Hearing !== "undefined") Hearing.stop();
   if (!draw) draw = pitch();
   $("game").classList.remove("chatting", "sequence", "hearing");
   $("office").hidden = $("strip").hidden = true;
@@ -226,7 +227,7 @@ function start() {
     angle: Math.PI,
     until: 0,
     cool: 0,
-    story: "Meet the squad, try Mischief or drag to look around.",
+    story: "Talk to Nicky or open Squad to call someone over.",
     cause: "",
     hits: 0,
     venue,
@@ -257,6 +258,12 @@ function pauseGame() {
     resume,
     true,
   );
+  if (typeof Look !== "undefined") {
+    let b = document.createElement("button");
+    b.textContent = "Graphics settings";
+    b.onclick = Look.panel;
+    $("back").before(b);
+  }
 }
 $("pause").onclick = pauseGame;
 function reset() {
@@ -279,6 +286,17 @@ document.onvisibilitychange = () => {
 };
 onkeydown = (e) => {
   let k = e.key.toLowerCase();
+  if (
+    g?.hearing &&
+    !e.ctrlKey &&
+    !e.metaKey &&
+    !e.altKey &&
+    typeof Hearing !== "undefined" &&
+    Hearing.key(k)
+  ) {
+    e.preventDefault();
+    return;
+  }
   if (e.repeat) return;
   if (g?.hearing) {
     if (!$("answerJustin").hidden && (k === "1" || k === "2")) {
@@ -418,6 +436,7 @@ function step(dt) {
   let a = incidents[g.next];
   if (a && g.t >= a[0]) {
     g.next++;
+    if (g.goals !== a[1]) g.lastGoal = g.t;
     g.goals = a[1];
     g.story = a[2];
     g.rage += g.t < 60 ? 16 : 23;
@@ -426,12 +445,10 @@ function step(dt) {
         g.next === 10
           ? 5
           : g.next >= 5
-            ? Math.random() < 0.5
-              ? 4
-              : 6
-            : Math.random() < 0.5
-              ? 3
-              : 11,
+            ? g.cards || g.ref > 40
+              ? 24
+              : [4, 6, 23, 24, 25, 29][Math.floor(Math.random() * 6)]
+            : [3, 11, 23, 24, 12, 15][Math.floor(Math.random() * 6)],
       );
       return;
     }
@@ -470,7 +487,7 @@ function step(dt) {
     (dt * (g.route !== null ? 5.5 : keys.shift ? 4.5 : 2.2)) / Math.max(1, d);
   if (!g.sitting) {
     g.x = wrap(g.x + dx * v);
-    g.z = clamp(g.z + dz * v, -1.6, g.x > -7.3 && g.x < 15 ? 3.75 : 5.25);
+    g.z = clamp(g.z + dz * v, -1.6, g.x > -8.3 && g.x < 15 ? 3.75 : 5.25);
   }
   let ang = d > 0.1 ? Math.atan2(dx, dz) : g.angle;
   g.angle +=
@@ -492,7 +509,7 @@ function step(dt) {
   let label = g.sitting ? "Stand · E" : "Sit · E";
   if ($("sit").textContent !== label) $("sit").textContent = label;
   $("talk").disabled = $("squad").disabled = g.booking > 0;
-  $("squad").hidden = !g.sitting;
+  $("squad").hidden = false;
   $("mischief").disabled = g.cool > 0 || g.booking > 0;
   let destination =
     g.route === null
@@ -562,7 +579,11 @@ function step(dt) {
         ? "Ref watching · Stay calm"
         : "Ref looking away · Safe to clap") +
     "</small><br>" +
-    g.story;
+    (g.booking > 0
+      ? "Liam · Matt! My players are watching you. Sit down."
+      : g.cool > 1.5 && g.ref > 25
+        ? "Liam · Pack it in. I’m trying to make a change."
+        : g.story);
   if (notice !== g.notice) {
     $("event").innerHTML = notice;
     g.notice = notice;

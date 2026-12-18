@@ -1,0 +1,82 @@
+{
+  "low": {
+    "before": {
+      "cpuMs": 3.85,
+      "frameMs": 17.76,
+      "fps": 56.3,
+      "drawOps": 13.03,
+      "triangles": 2665,
+      "sourceMiB": 82.64,
+      "poseCacheMiB": 9.68
+    },
+    "after": {
+      "cpuMs": 3.27,
+      "frameMs": 17.31,
+      "fps": 57.8,
+      "drawOps": 7.77,
+      "triangles": 1649.67,
+      "sourceMiB": 106.64,
+      "poseCacheMiB": 7.36
+    }
+  },
+  "medium": {
+    "before": {
+      "cpuMs": 4.43,
+      "frameMs": 19.05,
+      "fps": 52.5,
+      "drawOps": 13.03,
+      "triangles": 2665,
+      "sourceMiB": 82.64,
+      "poseCacheMiB": 18.09
+    },
+    "after": {
+      "cpuMs": 4.19,
+      "frameMs": 16.69,
+      "fps": 59.9,
+      "drawOps": 7.77,
+      "triangles": 1649.67,
+      "sourceMiB": 106.64,
+      "poseCacheMiB": 13.76
+    }
+  },
+  "high": {
+    "before": {
+      "cpuMs": 9.94,
+      "frameMs": 26.73,
+      "fps": 37.4,
+      "drawOps": 13.03,
+      "triangles": 2665,
+      "sourceMiB": 98.64,
+      "poseCacheMiB": 44.01
+    },
+    "after": {
+      "cpuMs": 6.22,
+      "frameMs": 18.76,
+      "fps": 53.3,
+      "drawOps": 7.77,
+      "triangles": 1649.67,
+      "sourceMiB": 122.64,
+      "poseCacheMiB": 33.47
+    }
+  },
+  "ultra": {
+    "before": {
+      "cpuMs": 11.77,
+      "frameMs": 39.17,
+      "fps": 25.5,
+      "drawOps": 13.03,
+      "triangles": 2665,
+      "sourceMiB": 98.64,
+      "poseCacheMiB": 62.87
+    },
+    "after": {
+      "cpuMs": 7.93,
+      "frameMs": 21.49,
+      "fps": 46.5,
+      "drawOps": 7.77,
+      "triangles": 1649.67,
+      "sourceMiB": 122.64,
+      "poseCacheMiB": 48.76
+    }
+  }
+}

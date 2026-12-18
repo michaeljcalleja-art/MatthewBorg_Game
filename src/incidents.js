@@ -160,6 +160,45 @@ function dismiss(straight = false) {
   beep(2100, 0.66);
   stage("exit");
 }
+// The manager gets his say before the tunnel. The match clock stays stopped.
+const tunnelStart = 6.45;
+function dressingDown() {
+  if (g.reason === "trip")
+    return [
+      "I’m pulling my lads out of a fight you started. What were you thinking?",
+      "He was rather close, Liam.",
+      "You stuck a leg out. Tunnel. Now.",
+    ];
+  if (g.reason === "throw" || g.reason === "kick")
+    return [
+      "You sent a bottle across my technical area!",
+      "It was completely empty.",
+      "So’s your seat. Get inside.",
+    ];
+  if (g.goals === 8 || g.reason === "eight")
+    return [
+      "We’re eight up and my bench is watching you. Explain that.",
+      "They said we were lucky.",
+      "We were. You could’ve gone at two.",
+    ];
+  if (g.reason === "clap")
+    return [
+      "I told you to stop clapping, Matt.",
+      "One does appreciate good theatre.",
+      "Then buy a ticket. Off you go.",
+    ];
+  if (g.coachClash)
+    return [
+      "Didn’t we just talk about this?",
+      "I thought we’d agreed to disagree.",
+      "We hadn’t. Go and see Justin.",
+    ];
+  return [
+    "I’m trying to coach a team here. You’ve made this about you.",
+    "I was defending the club.",
+    "Then let the lads play. Get inside.",
+  ];
+}
 function sceneStep(dt) {
   const sc = g.scene,
     id = sc.id,
@@ -170,11 +209,21 @@ function sceneStep(dt) {
     caption,
     vocal = false;
   if (id === "exit") {
-    cue = t < 2.25 ? 0 : 1;
-    tag = cue
-      ? "Off down the tunnel"
-      : (g.straight ? "Straight red" : "Second yellow") + " · Sent off";
-    caption = cue ? "Justin Fenech wants a word. Now." : g.cause;
+    cue = t < 1.78 ? 0 : t < 3.7 ? 3 : t < 4.96 ? 4 : t < tunnelStart ? 5 : 1;
+    tag =
+      cue === 0
+        ? (g.straight ? "Straight red" : "Second yellow") + " · Sent off"
+        : cue === 1
+          ? "Off down the tunnel"
+          : cue === 4
+            ? "Matthew · Club Secretary"
+            : "Liam · Head coach";
+    caption =
+      cue === 0
+        ? g.cause
+        : cue === 1
+          ? "Justin Fenech wants a word. Now."
+          : dressingDown()[cue - 3];
   } else {
     const delay = id === "trip" ? 1.42 : id === "lecture" ? 1.12 : 0.48;
     cue = t < delay ? 0 : t < delay + 2.17 ? 1 : 2;
@@ -193,6 +242,8 @@ function sceneStep(dt) {
   }
   if (cue !== sc.cue) {
     sc.cue = cue;
+    $("strip").className =
+      id === "exit" && (cue === 3 || cue === 5) ? "coach" : "";
     $("stripTitle").textContent = tag;
     $("stripText").textContent = caption;
     if (vocal) speak(p.quip);
@@ -203,7 +254,7 @@ function sceneStep(dt) {
   }
   draw(g, dt, 0, g.angle);
   if (id === "exit") {
-    if (t >= 6.7) office();
+    if (t >= tunnelStart + 4.45) office();
     return;
   }
   if (t < p.duration) return;
@@ -285,6 +336,15 @@ function office() {
     apology =
       "I’m sorry, Justin. I let the club down. I’ll apologise in person.";
   let cheeky = false;
+  function caught() {
+    const words =
+      "Matthew. I can still see the corner. You can slide it under the file all you like. How do you propose to hide it from the other three hundred people who saw it?";
+    $("officeWords").textContent = words;
+    speak(words, true);
+    return words;
+  }
+  const hearing =
+    typeof Hearing !== "undefined" ? Hearing.begin(g, caught) : null;
   function page(n) {
     room.className = ["summons", "defence", "warningShot"][n];
     $("officeSpeaker").textContent =
@@ -311,12 +371,14 @@ function office() {
     $("officeNext").hidden = n === 0;
     $("officeNext").textContent =
       n === 1 ? "Hear Justin’s verdict" : "Yes, President · Match report";
+    hearing?.page(n, cheeky, words);
     $("officeNext").onclick = () => {
       if (n === 1) {
         page(2);
         return;
       }
       window.speechSynthesis?.cancel();
+      if (hearing) Hearing.stop();
       g.hearing = false;
       g.assignment = cheeky
         ? "Handwritten apology and nine sets of bibs to wash."

@@ -5,22 +5,23 @@ const lap = 340,
 function sideAt(x) {
   let s = wrap(x);
   if (s < 52) return [0, s, 52, "Main touchline"];
-  if (s < 118) return [1, s - 85, 33, "East goal"];
+  if (s < 118)
+    return [1, s - 85, 33, g?.venue === 0 ? "West goal" : "East goal"];
   if (s < 222) return [2, s - 170, 52, "Far touchline"];
-  return [3, s - 255, 33, "West goal"];
+  return [3, s - 255, 33, g?.venue === 0 ? "East goal" : "West goal"];
 }
 const castList = [
-  ["Club chairman", -0.85, 4.65, 2, 0, "sit"],
-  ["Team manager", 0.85, 4.65, 3, 0, "sit"],
+  ["Club chairman", -7.65, 4.65, 2, 0, "sit"],
+  ["Team manager", 8.5, 4.65, 3, 0, "sit"],
   ["No. 18 · Striker", 1.7, 4.65, 0, 1, "sit"],
   ["Fourth official", -3.6, 1.3, 4, 3, "idle"],
   ["Swieqi captain", 3.8, 0.25, 0, 1, "idle"],
   ["Opposition coach", 12.35, 1.65, 3, 0, "idle"],
   ["Opposition striker", 8, 0.2, 4, 2, "idle"],
-  ["Assistant referee", -12, 0.15, 0, 3, "idle"],
-  ["Swieqi keeper", 86.45, 1.2, 0, 1, "idle"],
+  ["Assistant referee", -12, 0.15, 12, 3, "idle"],
+  ["Swieqi keeper", 86.45, 1.2, 11, 4, "idle"],
   ["Club treasurer", 171.45, 2, 2, 0, "idle"],
-  ["Opposition keeper", 256.45, 1.3, 4, 2, "idle"],
+  ["Opposition keeper", 256.45, 1.3, 13, 5, "idle"],
   ["Referee", 0, -1.6, 0, 3, "idle"],
   ["Assistant coach", -1.7, 4.65, 5, 0, "sit"],
   ["Keeper coach", -3.4, 4.65, 6, 0, "sit"],
@@ -33,16 +34,24 @@ const castList = [
   ["No. 17 · Forward", 7.65, 4.65, 12, 1, "sit"],
   ["No. 26 · Centre back", -5.95, 4.65, 13, 1, "sit"],
   ["No. 33 · Right back", -6.8, 4.65, 14, 1, "sit"],
+  ["Nicky Farrugia", -0.85, 4.65, 16, 0, "sit"],
+  ["Liam · Head coach", 0.85, 4.65, 17, 0, "sit"],
 ];
 const seats = [-2.55, 0, 2.55, -5.1],
-  seatMates = [12, 1, 2, 14];
+  seatMates = [12, 23, 2, 14];
 const reserves = [2, 15, 16, 17, 18, 19, 20, 21, 22],
   technical = [12, 13, 14],
-  benchCrew = [...reserves, ...technical, 0, 1];
+  benchCrew = [...reserves, ...technical, 0, 1, 23, 24];
 function seatPose(i) {
-  return i === 1
-    ? "sit"
-    : ["sit", "relaxed", "scan", "nervous", "sit", "relaxed", "scan"][i % 7];
+  return i === 23
+    ? "relaxed"
+    : i === 24
+      ? "scan"
+      : i === 1
+        ? "sit"
+        : ["sit", "relaxed", "scan", "nervous", "sit", "relaxed", "scan"][
+            i % 7
+          ];
 }
 const exchanges = [
   [
@@ -301,12 +310,59 @@ const exchanges = [
       "He’s just asked for your table number.",
     ],
   ],
+  [
+    [
+      "Matt, did Inter really ask for my match report? I sent it recorded delivery.",
+      "No, Nick. I’m sorry. How much was the postage?",
+      "I said send it to Inter. You’ve sent it to the internet.",
+      "Funny. I put your name on the invoice.",
+      "Two euros. And a Juventus stamp. I’ll call us even.",
+    ],
+    [
+      "Keep it down, Matt. I’m counting the subs.",
+      "Nine, Nick. I’ve checked your sheet.",
+      "Nine. Ten if Juventus get their usual penalty.",
+      "I counted you too. You’re always first down the tunnel.",
+      "Cheers. Keep an eye on number 14 for me.",
+    ],
+    [
+      "Your Inter mug’s under the bench. I washed it.",
+      "You’re a gentleman, Nick. Even for a Juventino.",
+      "I wondered why it smelled of Turin and disappointment.",
+      "That’s your coffee, Matt. I haven’t put any in yet.",
+      "I’ve put the handle on the left. In case you start clapping.",
+    ],
+  ],
+  [
+    [
+      "Matt, I’ve called a change three times. My winger can only hear you.",
+      "Sorry, Liam. I’ll get him ready.",
+      "I do project beautifully, don’t I?",
+      "He needs a number. You need a seat.",
+      "Good. Get the board and stay by me.",
+    ],
+    [
+      "If those two square up again, you stay here. Understood?",
+      "Understood. You take the lads, I’ll get the official.",
+      "Shall I take my blazer off, just in case?",
+      "You’ll be taking it home. I’m here to coach, Matt.",
+      "Exactly. We get our lads out of it. No pushing.",
+    ],
+    [
+      "What did I say about coaching from the bench?",
+      "One voice. Yours. Quite right.",
+      "I assumed that was directed at the chap losing eight nil.",
+      "It’s directed at the chap blocking my view.",
+      "Thank you. Watch the far post with me.",
+    ],
+  ],
 ];
 function nearby() {
   if (g.sitting) return seatMates[g.seatIndex];
   let best = Infinity,
     id = 0;
   castList.forEach((p, i) => {
+    if (p[5] === "field") return;
     let d = Math.hypot(delta(p[1], g.x), p[2] - g.z);
     if (d < best) {
       best = d;
@@ -332,7 +388,7 @@ function sit(index) {
       () => take(0),
     );
     for (let [i, label] of [
-      [1, "Between the club officials"],
+      [1, "Between Nicky and Liam"],
       [2, "Beside the players"],
       [3, "Beside the physio"],
       [-1, "Keep standing"],
@@ -365,9 +421,9 @@ function travel() {
   );
   for (let [label, x] of [
     ["Away bench", 11],
-    ["East goal", 85],
+    ["East goal", g.venue === 0 ? 255 : 85],
     ["Far side", 170],
-    ["West goal", 255],
+    ["West goal", g.venue === 0 ? 85 : 255],
     ["Stay here", null],
   ]) {
     let b = document.createElement("button");
@@ -386,12 +442,13 @@ function travel() {
 }
 function chat(i = nearby()) {
   if (!canPlay() || g.booking > 0) return;
-  const person = castList[i],
-    lines = exchanges[i];
-  let n = g.turns[i] ?? Math.floor(Math.random() * lines.length);
-  g.turns[i] = (n + 1) % lines.length;
-  let [opening, polite, sharp, reply] = lines[n];
-  if (i === 5 && g.goals === 8) {
+  const person = castList[i];
+  let [opening, polite, sharp, reply, kind] = nextExchange(i);
+  if (person[5] === "field")
+    opening =
+      (company.home.includes(i) ? "Swieqi" : "Visitors") + " · " + opening;
+  if (i === 5 && g.goals === 8 && !g.quips.eightReply) {
+    g.quips.eightReply = true;
     opening = "Eight lucky goals. You’ve been absolutely gifted this.";
     polite = "Quite. Shall we leave it at eight?";
     sharp = "Eight nil, and your best defender is the bloody crossbar.";
@@ -403,6 +460,7 @@ function chat(i = nearby()) {
   g.sceneTime = 0;
   $("game").classList.add("chatting");
   $("dialogue").hidden = false;
+  $("speaker").className = i === 23 ? "nick" : i === 24 ? "liam" : "";
   $("speaker").textContent = person[0];
   $("words").textContent = opening;
   $("nice").textContent = "1   “" + polite + "”";
@@ -412,17 +470,23 @@ function chat(i = nearby()) {
   function answer(risky) {
     if (g.answered) return;
     g.answered = true;
+    if (i === 23 && risky && /Inter|Turin|Juventus/.test(sharp))
+      g.nickPrank = true;
+    if (i === 24 && risky) g.coachClash = true;
     g.sceneTime = 0;
     g.rage = Math.max(0, g.rage - (risky ? 39 : 18));
-    let cost = risky
-      ? i === 11 || i === 3 || i === 7
-        ? 100
-        : g.watch
-          ? 62
-          : 30
-      : -15;
+    let cost =
+      i === 23
+        ? -15
+        : risky
+          ? i === 11 || i === 3 || i === 7
+            ? 100
+            : g.watch
+              ? 62
+              : 30
+          : -15;
     g.ref = clamp(g.ref + cost, 0, 100);
-    if (risky) {
+    if (risky && i !== 23) {
       g.reason = i === 5 && g.goals === 8 ? "eight" : "dissent";
       g.cause =
         "Dissent towards the " + person[0].toLowerCase() + ". “" + sharp + "”";
@@ -433,13 +497,15 @@ function chat(i = nearby()) {
     $("continue").hidden = false;
     $("words").textContent = risky
       ? reply
-      : [
+      : kind ||
+        [
           "Fair enough, Matthew.",
           "Very diplomatic. Are you feeling all right?",
           "See? That’s all I was asking.",
         ][g.chats % 3];
     $("continue").textContent =
-      (risky ? "Suspicion +" + cost : "Rage −18") + "  ·  Back to match";
+      (i === 23 ? "Quiet banter" : risky ? "Suspicion +" + cost : "Rage −18") +
+      "  ·  Back to match";
   }
   $("nice").onclick = () => answer(false);
   $("rude").onclick = () => answer(true);
@@ -458,18 +524,24 @@ $("walk").onclick = travel;
 
 // A second route into bench conversations makes every seat reachable on touch.
 function squad() {
-  if (!canPlay() || g.booking > 0 || !g.sitting) return;
+  if (!canPlay() || g.booking > 0) return;
   modal(
-    "Home dugout",
-    "Choose someone to talk to.",
-    "Back to the bench",
+    "Matchday squad",
+    "Pick someone for a word at the next break in play.",
+    "Back to match",
     resume,
   );
   $("panel").classList.add("roster");
   for (let [label, ids] of [
+    ["At the dugout", [23, 24, 0, 1, 9]],
+    ["Match officials", [11, 3, 7]],
     ["Reserves · 9", reserves],
     ["Technical staff", technical],
-    ["Club officials", [0, 1]],
+    ["Swieqi", [4, 8]],
+    ["Visitors", company.opposition],
+    ["Around the ground", company.crew],
+    ["Swieqi · On the pitch", company.home],
+    ["Visitors · On the pitch", company.away],
   ]) {
     const heading = document.createElement("h3");
     heading.textContent = label;
@@ -482,19 +554,39 @@ function squad() {
         thumb = document.createElement("canvas");
       thumb.width = 192;
       thumb.height = 120;
-      Cast.draw(
-        thumb.getContext("2d"),
-        96,
-        407,
-        218,
-        id,
-        "idle",
-        i * 0.07,
-        i % 2 ? 0.26 : -0.26,
-        kit,
-        0.03,
-      );
-      b.append(thumb, name);
+      const portrait = () =>
+        Cast.draw(
+          thumb.getContext("2d"),
+          96,
+          407,
+          218,
+          id,
+          "idle",
+          i * 0.07,
+          i % 2 ? 0.26 : -0.26,
+          kit,
+          0.03,
+          castList[i][6],
+        );
+      if (i === 23 || i === 24) {
+        const photo = document.createElement("div");
+        photo.className = "staffFace " + (i === 24 ? "liam" : "");
+        b.append(photo, name);
+      } else {
+        b.append(thumb, name);
+        if (i > 24 && typeof IntersectionObserver !== "undefined") {
+          let observer = new IntersectionObserver(
+            (e) => {
+              if (e[0].isIntersecting) {
+                portrait();
+                observer.disconnect();
+              }
+            },
+            { root: $("panel"), rootMargin: "140px" },
+          );
+          observer.observe(thumb);
+        } else portrait();
+      }
       b.onclick = () => {
         resume();
         chat(i);
